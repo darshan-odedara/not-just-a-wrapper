@@ -13,7 +13,7 @@ quiz: [{"question":"What should a release pin?","options":["Code, model/config a
 lab: {"task":"Build CI pipeline that blocks failing tests and eval regressions.","acceptance":["Pin versions and simulate rollback."],"solution":"Define build/test/eval stages, immutable artifact metadata, canary gate and rollback decision with fake traffic."}
 references: [{"title":"Release Engineering","url":"https://sre.google/sre-book/release-engineering/","author":"Google SRE","type":"Primary source","version":"2016","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -31,8 +31,14 @@ A new prompt improves task success but invalidates a tool schema used by older w
 
 Record artifact digests and dependency lockfiles, maintain rollback paths, isolate tests from real effects and monitor release guardrails. Never deploy an incompatible workflow definition over active runs without version strategy.
 
+## Make rollback a reproducible operation
+
+A release changes the prompt, tool schema and retrieval index. Rolling back the prompt alone leaves the previous prompt reading a new schema. Package the model ID, prompt revision, schema version, policy revision, index snapshot and grader version in a release manifest.
+
+Replay compatibility fixtures before deployment. A canary receives a bounded fraction of traffic and is compared with a concurrent control. Block promotion on a severe policy failure even when mean quality improves. Keep the prior index and compatible readers available during the rollback window.
+
+A code rollback cannot reverse tickets already created. Reconcile the effect ledger and assign compensating actions separately. Test rollback with an in-flight task pinned to the previous workflow revision.
+
 ## Summary
 
-Explain canary rollout in the production AI system. Use the exercise to verify the numerical or operational consequence against a controlled environment.
-
-
+Release a compatible set of artifacts and rehearse rollback for existing tasks as well as new traffic.

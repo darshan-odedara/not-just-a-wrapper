@@ -13,7 +13,7 @@ quiz: [{"question":"Why pair tasks?","options":["Control task-difficulty differe
 lab: {"task":"Build a paired regression gate.","acceptance":["Test cases where aggregate success improves but severe errors worsen."],"solution":"Store task-level baseline/candidate outcomes and severity; compute paired deltas, uncertainty and declared threshold checks."}
 references: [{"title":"Demystifying evals for AI agents","url":"https://www.anthropic.com/research/demystifying-evals-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2026-01-09","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -47,9 +47,14 @@ delta = (improved - regressed) / len(baseline)
 assert (improved, regressed, delta) == (2, 1, .25)
 ```
 
+## Estimate a paired effect from disagreements
+
+On 100 paired tasks, both systems pass 70 and both fail ten. The candidate alone passes 14, while the baseline alone passes six. Success moves from 76% to 84%. Only 20 disagreements inform the direction of the difference.
+
+Assign each pair a value of +1, −1 or zero. Their mean is 0.08. The sample variance is (20 − 100 × 0.08²)/99 ≈ 0.196. The standard error is about 0.044. A rough normal interval spans approximately −0.007 to 0.167. The observed gain is promising but includes plausible small losses under this approximation.
+
+When tasks share a customer or repository, resample whole independent groups. Predeclare the tolerated regression and severe-failure rules before looking at candidate results.
+
 ## Summary
 
-Explain paired comparison in the production AI system. Use the exercise to verify the numerical or operational consequence against a controlled environment.
-
-
-
+Use paired differences and the right independent sampling unit when deciding whether a measured gain is reliable.

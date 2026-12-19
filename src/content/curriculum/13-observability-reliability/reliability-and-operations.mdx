@@ -13,7 +13,7 @@ quiz: [{"question":"What is an error budget?","options":["Allowed SLO shortfall"
 lab: {"task":"Run load and chaos tests and write a runbook.","acceptance":["Verify bounded retry, breaker, queue and recovery behavior."],"solution":"Use fake dependency failures and rate-limited workload, collect SLO metrics and execute mitigation steps against synthetic incidents."}
 references: [{"title":"Service Level Objectives","url":"https://sre.google/sre-book/service-level-objectives/","author":"Google SRE","type":"Primary source","version":"2016","verifiedAt":"2026-12-19","status":"verified"},{"title":"Handling Overload","url":"https://sre.google/sre-book/handling-overload/","author":"Google SRE","type":"Primary source","version":"2016","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -43,9 +43,14 @@ assert error_budget(100_000, .999) == 100
 assert error_budget(100_000, .999) - 80 == 20
 ```
 
+## Turn an objective into an incident trigger
+
+A request-based objective requires 99.9% success over one million eligible requests. The budget permits 1,000 failures. A release causes 250 failures in 10,000 requests. That interval consumes one quarter of the entire budget while serving only 1% of the expected traffic.
+
+The observed failure rate is 2.5%, or 25 times the allowed 0.1% rate. Examine both short and long windows to distinguish a sharp outage from a sustained leak. Freeze the rollout and inspect dependency health. If retries amplify load, limit attempts and shed optional work first.
+
+After rollback, check backlog age and uncertain operations before restoring concurrency. A healthy new-request rate can hide hours of stranded work.
+
 ## Summary
 
-Explain slo in the production AI system. Use the exercise to verify the numerical or operational consequence against a controlled environment.
-
-
-
+Measure budget consumption, contain amplification and verify recovery of work already admitted.

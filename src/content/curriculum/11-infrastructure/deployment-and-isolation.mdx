@@ -13,7 +13,7 @@ quiz: [{"question":"What manages long-lived replicated Pods?","options":["Deploy
 lab: {"task":"Deploy a mock runtime locally with limits, health checks and a controlled rollout.","acceptance":["Verify readiness, termination and denied network or filesystem access."],"solution":"Build pinned images and local manifests; apply least privilege, health probes and limits; simulate a worker termination."}
 references: [{"title":"Deployments","url":"https://kubernetes.io/docs/concepts/workloads/controllers/deployment/","author":"Kubernetes","type":"Primary source","version":"v1.38 docs","verifiedAt":"2026-12-19","status":"verified"},{"title":"Network Policies","url":"https://kubernetes.io/docs/concepts/services-networking/network-policies/","author":"Kubernetes","type":"Primary source","version":"v1.38 docs","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -31,8 +31,14 @@ A runtime with workers processing two jobs each needs 10 concurrent slots for a 
 
 Separate worker trust domains from control services. Apply egress restrictions, nonprivileged identities, read-only mounts and resource limits. Test graceful termination, rolling deployment and recovery. Begin with local reproducible deployments.
 
+## Size a worker pool for startup delay
+
+Six jobs arrive each second. Each worker completes two per second. Three workers match the mean with no spare capacity. Losing one grows the queue by two per second. If replacement takes 45 seconds, 90 jobs accumulate. Returning to three workers stops growth but cannot drain the backlog at that arrival rate.
+
+A fourth healthy worker provides two jobs per second of spare capacity, clearing the backlog in another 45 seconds. Scale on queue age and service time alongside resource utilization. A worker waiting on a provider can have low CPU while its queue grows.
+
+Use a long-lived deployment for queue consumers or finite jobs for bounded work. Drain consumers before termination, retain unacknowledged work for recovery and test that the deployed network policy is actually enforced.
+
 ## Summary
 
-Explain deployment in the production AI system. Use the exercise to verify the numerical or operational consequence against a controlled environment.
-
-
+Capacity planning includes time to replace workers and spare capacity to drain accumulated work.

@@ -13,7 +13,7 @@ quiz: [{"question":"What joins spans into a trace?","options":["Trace context an
 lab: {"task":"Instrument runtime and export traces to a local collector or trace UI.","acceptance":["Show model/tool spans, correlation and redacted errors."],"solution":"Create a root run span and children for model and tool operations, propagate context through workers and inspect fake requests."}
 references: [{"title":"OpenTelemetry traces","url":"https://opentelemetry.io/docs/concepts/signals/traces/","author":"OpenTelemetry","type":"Primary source","version":"Rolling documentation","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -31,8 +31,14 @@ A run's trace contains API span 20 ms, queue span 150 ms, model span 900 ms and 
 
 Use sampling and redaction to control overhead and sensitive data exposure. Record events at real boundaries, distinguish error status from successful refusal and export to a local collector. Monitor missing traces and cardinality.
 
+## Explain why span totals exceed elapsed time
+
+A request waits 80 ms in a queue. Two independent tools then take 300 and 500 ms concurrently. A model call consumes another 700 ms. Total wall time is 1,280 ms. Adding child durations gives 1,580 ms because 300 ms overlap. Adding the parent duration again would double count even more.
+
+Follow parent and child IDs and compare start and end timestamps. Put a separate span around each retry so backoff is visible. Track queue age as a metric across requests and use a trace to diagnose one outlier. Keep unbounded request IDs out of metric labels.
+
+Sample enough failed and slow requests for diagnosis, while measuring population rates from counters unaffected by trace selection. Remove sensitive fields before export.
+
 ## Summary
 
-Explain span in the production AI system. Use the exercise to verify the numerical or operational consequence against a controlled environment.
-
-
+Use spans for causal timing and population metrics for rates. Parallel durations cannot simply be summed.

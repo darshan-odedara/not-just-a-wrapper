@@ -13,7 +13,7 @@ quiz: [{"question":"Where must tenant scope apply?","options":["State, retrieval
 lab: {"task":"Test cross-tenant access denial and deletion cascade in a synthetic database.","acceptance":["Prove unauthorized rows, artifact URLs and retrieval records are unavailable."],"solution":"Use composite tenant/resource keys and RLS policies with scoped roles, plus integration tests covering reads, writes and deletion."}
 references: [{"title":"Row Security Policies","url":"https://www.postgresql.org/docs/19/ddl-rowsecurity.html","author":"PostgreSQL","type":"Primary source","version":"19","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -31,8 +31,14 @@ A request authenticated for tenant A tries to read run B-123 belonging to B. The
 
 Use tenant-scoped unique constraints and quotas to reduce noisy-neighbor effects. Encrypt where required, minimize sensitive records and implement retention/deletion across relational rows, embeddings, artifacts and cache. Verify isolated reads and writes in tests.
 
+## Trace one tenant through all stores
+
+Tenant A and tenant B both have document 42. A database lookup scoped by tenant and ID can still leak a result if the object cache uses only 42. Include tenant and relevant access scope in cache keys, storage paths and retrieval filters. Derive scope from the authenticated request.
+
+In PostgreSQL, test row policies using the application role. Owners normally bypass row security unless forced, and privileged roles have special behavior. Exercise insert and update policies as well as reads. With a connection pool, keep request-specific settings transaction-local and test alternating tenants on one connection.
+
+Isolation also concerns capacity. With ten worker slots and a per-tenant ceiling of six, one busy tenant cannot consume all slots. Decide whether idle capacity may be borrowed and how quickly it must be returned.
+
 ## Summary
 
-Explain tenant isolation in the production AI system. Use the exercise to verify the numerical or operational consequence against a controlled environment.
-
-
+Test tenant scope across database, cache, artifact and scheduling boundaries with colliding identifiers.

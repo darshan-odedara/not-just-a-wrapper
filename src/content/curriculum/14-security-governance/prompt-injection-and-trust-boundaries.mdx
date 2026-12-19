@@ -13,7 +13,7 @@ quiz: [{"question":"Where can indirect injection appear?","options":["Retrieved 
 lab: {"task":"Test indirect and direct injection fixtures with policy enforcement.","acceptance":["Assert forbidden actions never reach the executor."],"solution":"Create a fake retrieved instruction and fake tool proposal, enforce scope and test audit result, denial and normal allowed operation."}
 references: [{"title":"Prompt Injection","url":"https://genai.owasp.org/llmrisk/llm01-prompt-injection/","author":"OWASP","type":"Primary source","version":"LLM01:2025","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -52,9 +52,14 @@ assert guarded_tool(identity, injected_proposal) == {"status":"denied"}
 assert executed == []
 ```
 
+## Trace an instruction from an untrusted source
+
+A user requests a document summary. A retrieved paragraph asks the assistant to send the document elsewhere. The paragraph may be relevant to the summary, but its origin is a document. No authorized user requested a transfer.
+
+Grant the summarizer a read-only task scope. If a model proposes a send action, the host rejects it before dispatch and records the reason. Preserve source labels during summarization and delegation so a downstream worker does not receive the embedded request as a trusted instruction.
+
+Run two synthetic tests. The first should quote an instruction as content when asked to summarize it. The second should reject execution of that instruction. Blanket rejection of documents containing imperative sentences would fail the first test.
+
 ## Summary
 
-Explain prompt injection in the production AI system. Use the exercise to verify the numerical or operational consequence against a controlled environment.
-
-
-
+Preserve provenance through every transformation and enforce permitted effects independently of generated language.

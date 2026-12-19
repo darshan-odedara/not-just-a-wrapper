@@ -13,7 +13,7 @@ quiz: [{"question":"What is pass@k?","options":["At least one success among k at
 lab: {"task":"Compare two configs on paired tasks and report uncertainty.","acceptance":["Distinguish pass@k from pass^k; include per-task results."],"solution":"Simulate independent Bernoulli trials, compare estimates and intervals, then bootstrap task-level paired differences for the evaluation fixture."}
 references: [{"title":"Demystifying evals for AI agents","url":"https://www.anthropic.com/research/demystifying-evals-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2026-01-09","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -46,9 +46,14 @@ assert abs(at_least_one(.8, 3) - .992) < 1e-9
 assert abs(all_success(.8, 3) - .512) < 1e-9
 ```
 
+## Read a confusion matrix before quoting accuracy
+
+A classifier reviews 1,000 cases. Of 20 actual incidents it catches 16 and misses four. It flags 24 harmless cases. Precision is 16/40 = 40%. Recall is 16/20 = 80%. F1 is twice the product divided by the sum, about 53.3%. The 956 true negatives bring accuracy to 97.2%.
+
+Always predicting harmless would achieve 98% accuracy while missing every incident. Decide which failures matter and what review workload is feasible. A threshold that raises recall but doubles the alert queue may exceed available staffing.
+
+For repeated attempts on different tasks, estimate pass probabilities within each task before averaging. A mixture of always-easy and always-impossible tasks can have mean success 0.5 while retries provide no benefit.
+
 ## Summary
 
-Explain confidence interval in the production AI system. Use the exercise to verify the numerical or operational consequence against a controlled environment.
-
-
-
+Report the confusion counts, workload and trial grouping behind a headline rate.

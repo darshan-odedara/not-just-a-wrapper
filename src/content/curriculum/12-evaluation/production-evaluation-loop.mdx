@@ -13,7 +13,7 @@ quiz: [{"question":"What is shadow execution?","options":["Mirrored evaluation w
 lab: {"task":"Run capstone evaluation and compare a baseline under a synthetic canary.","acceptance":["Publish metrics, limitations and rollback decision."],"solution":"Create a fixed offline suite and synthetic online events, compare baseline/candidate by strata and apply a documented release gate."}
 references: [{"title":"Demystifying evals for AI agents","url":"https://www.anthropic.com/research/demystifying-evals-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2026-01-09","verifiedAt":"2026-12-19","status":"verified"},{"title":"Service Level Objectives","url":"https://sre.google/sre-book/service-level-objectives/","author":"Google SRE","type":"Primary source","version":"2016","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -31,8 +31,14 @@ An offline candidate improves fixture success from 82% to 87%, but a canary show
 
 Define release guardrails for quality, cost, latency, security and operational health. Stratify results by input type, language or workload; redact traces and collect only necessary data. Use incident analysis to update future fixtures.
 
+## Separate traffic shift from model regression
+
+Last week, easy tasks were 80% of traffic with 95% success, and hard tasks were 20% with 60% success. Overall success was 88%. This week the two classes are equally common. With identical per-class performance the overall rate falls to 77.5%.
+
+Reweight the current class rates using last week’s traffic shares. If that estimate returns to 88%, the aggregate change is explained by the mix. The user impact is still real. Investigate why difficult requests increased and whether routing capacity is adequate.
+
+Compare a canary with a concurrent control. Shadow runs should suppress real writes and cannot alone measure the consequences of user-visible behavior. Sample unlabeled traffic as well as voluntary complaints to reduce selection bias.
+
 ## Summary
 
-Explain canary in the production AI system. Use the exercise to verify the numerical or operational consequence against a controlled environment.
-
-
+Track both the experience of actual traffic and performance under a constant reference mix.

@@ -13,7 +13,7 @@ quiz: [{"question":"What determines steady-state average work in progress?","opt
 lab: {"task":"Write ADRs and capacity model for capstone.","acceptance":["Compare failure domains, latency, cost and operational overhead."],"solution":"Use workload rates and service times, estimate concurrency and deployment needs, then document uncertainty and recovery paths."}
 references: [{"title":"Service Level Objectives","url":"https://sre.google/sre-book/service-level-objectives/","author":"Google SRE","type":"Primary source","version":"2016","verifiedAt":"2026-12-19","status":"verified"},{"title":"Harness design for long-running apps","url":"https://www.anthropic.com/research/harness-design-long-running-apps","author":"Anthropic","type":"Primary source","version":"2026-03-24","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -43,9 +43,14 @@ assert mean_active_jobs(2, 5) == 10
 # This is a steady-state mean, not a tail-latency or burst guarantee.
 ```
 
+## Write a decision record for long jobs
+
+A report takes 90 seconds at the median while the client stops waiting after 30. Increasing a server timeout alone cannot change that client behavior. Compare a synchronous response with immediate acknowledgment plus a durable run ID. The second design requires state storage, idempotent submission, status retrieval, cancellation and retention.
+
+At two jobs per second and mean residence time 120 seconds, a stable system contains about 240 jobs on average by Little’s law. That count includes queued and waiting jobs. It is not a direct estimate of CPU cores. Size active workers using measured service demand and separate time spent waiting for approvals.
+
+Record the selected design, rejected alternative, failure domain, operating cost and observable threshold for revisiting it. Test a client reconnect while the worker continues.
+
 ## Summary
 
-Explain failure domain in the production AI system. Use the exercise to verify the numerical or operational consequence against a controlled environment.
-
-
-
+Choose an architecture against measured deadlines and recovery obligations. Separate resident jobs from active compute.

@@ -13,7 +13,7 @@ quiz: [{"question":"What does least privilege limit?","options":["Scope of permi
 lab: {"task":"Write a threat model and test access controls using synthetic data.","acceptance":["Test cross-tenant, path, egress and secret handling boundaries."],"solution":"List assets and entry points, assign policy to each action, use fake data and assert denied access never reaches executor or logs."}
 references: [{"title":"OWASP GenAI Security","url":"https://genai.owasp.org/","author":"OWASP","type":"Primary source","version":"Online project","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -31,8 +31,14 @@ A coding worker must read a fixture repository and run tests. It receives a narr
 
 Use scoped short-lived credentials, OS-enforced isolation, safe URL and redirect handling, dependencies pinned with integrity checks, and explicit deletion policies. Test authorization from every entry point. Minimize sensitive context and telemetry.
 
+## Review data movement across an entire request
+
+An assistant retrieves a customer record, sends selected fields to an approved model and stores a trace. The database permission check protects the first read. It says nothing about whether every returned field belongs in the model request or how long the trace can be retained.
+
+List each destination, purpose, allowed fields, retention period and deletion owner. For a delivery estimate, a region and shipment class may suffice. Strip unrelated identifiers before transmission. Use short-lived credentials scoped to the connector and keep credentials out of logs and model context.
+
+Create a synthetic record with distinct marker values per field. Inspect the outgoing request, captured errors, trace and exported artifacts. A forbidden marker in a diagnostic sink fails the test even if the final answer is clean.
+
 ## Summary
 
-Explain least privilege in the production AI system. Use the exercise to verify the numerical or operational consequence against a controlled environment.
-
-
+Check every copy of sensitive data, including error paths and derived artifacts.

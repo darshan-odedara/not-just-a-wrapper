@@ -13,7 +13,7 @@ quiz: [{"question":"How calculate token charge?","options":["Token counts times 
 lab: {"task":"Measure workload and compare caching, batching and model routing.","acceptance":["Normalize costs and report p50/p95 latency and cost per accepted outcome."],"solution":"Use a synthetic usage ledger, rate table and task grader; calculate total spend, latency percentiles and cost per successful task."}
 references: [{"title":"Service Level Objectives","url":"https://sre.google/sre-book/service-level-objectives/","author":"Google SRE","type":"Primary source","version":"2016","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -45,9 +45,14 @@ assert abs(cost - .0052) < 1e-12
 assert abs(20 * cost / 15 - .0069333333) < 1e-8
 ```
 
+## Compute the price of a completed task
+
+Each attempt consumes 2,000 input tokens at 2 per million and 500 output tokens at 8 per million. Model cost is 0.004 + 0.004 = 0.008 currency units. Add a tool fee of 0.002. At 120 attempts for 90 successful tasks, effective cost is 1.20/90 ≈ 0.0133 per success.
+
+For latency, sort 100 end-to-end observations. Under the nearest-rank convention p95 is observation 95. A handful of retries can move that value sharply while the median stays stable. Include timeout counts and explicit censoring rules when requests have no recorded completion time.
+
+A faster first token can improve perceived responsiveness while total completion slows. Track first output, generation cadence and verified completion separately.
+
 ## Summary
 
-Explain ttft in the production AI system. Use the exercise to verify the numerical or operational consequence against a controlled environment.
-
-
-
+Include failed attempts and tool fees in unit economics. Choose latency metrics aligned with what the user waits for.

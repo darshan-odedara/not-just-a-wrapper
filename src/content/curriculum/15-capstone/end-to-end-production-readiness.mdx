@@ -13,7 +13,7 @@ quiz: [{"question":"What must recovery prove?","options":["Correct outcome witho
 lab: {"task":"Deliver capstone with reproducible tests and a synthetic demo.","acceptance":["Demonstrate approval, crash recovery, evaluation and rollout/rollback."],"solution":"Create a versioned architecture and fixture suite, run integration and failure tests, capture trace and metrics, and publish the results plus runbook."}
 references: [{"title":"Harness design for long-running apps","url":"https://www.anthropic.com/research/harness-design-long-running-apps","author":"Anthropic","type":"Primary source","version":"2026-03-24","verifiedAt":"2026-12-19","status":"verified"},{"title":"Demystifying evals for AI agents","url":"https://www.anthropic.com/research/demystifying-evals-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2026-01-09","verifiedAt":"2026-12-19","status":"verified"},{"title":"NIST AI Risk Management Framework","url":"https://www.nist.gov/itl/ai-risk-management-framework","author":"NIST","type":"Primary source","version":"AI RMF","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -31,8 +31,14 @@ Execute a synthetic end-to-end run: accept request, queue and lease, assemble co
 
 Release evidence includes deployment manifests, pinned dependencies, tests, eval gate, threat model, SLO, incident runbook, recovery drills, artifact access and documented limitations. Use a public synthetic demo with safe fixtures and reproducible configuration. Never publish real credentials or unrestricted external effects.
 
+## Run the final acceptance exercise
+
+Start with an empty synthetic ticket service and a reviewer account permitted to approve only the current tenant. Submit one task twice under the same operation key. Observe the waiting state before approval. Change the proposed title and confirm the old approval cannot authorize that edit.
+
+Approve the exact current proposal and interrupt the worker after the remote commit but before the local result is durable. Restart from the saved intent. Reconcile the ticket and resume the viewer from a saved event cursor. Check one remote ticket, one terminal outcome and no new effect during replay. Repeat with missing permission and require zero tickets.
+
+Include the release manifest, redacted trace, before-and-after state, measured recovery time and failed assertions in the review packet. The local SQLite exercise covers a single worker. Add competing-worker, capacity and deployment rollback drills before making a production-readiness claim.
+
 ## Summary
 
-Explain production readiness in the production AI system. Use the exercise to verify the numerical or operational consequence against a controlled environment.
-
-
+A release decision needs independently observed effects, demonstrated recovery and a clear account of untested conditions.

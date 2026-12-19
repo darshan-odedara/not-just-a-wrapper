@@ -13,7 +13,7 @@ quiz: [{"question":"What does at-least-once delivery allow?","options":["Duplica
 lab: {"task":"Build a queue-backed worker with fake at-least-once delivery and a crash test.","acceptance":["Detect duplicate work and recover durable terminal state."],"solution":"Persist task ID, operation key, lease and outcome; acknowledge only after commit; inject crash before and after commit."}
 references: [{"title":"Temporal Workflow","url":"https://docs.temporal.io/workflows","author":"Temporal","type":"Primary source","version":"Rolling documentation","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -31,8 +31,14 @@ If a worker crashes after result persistence but before queue acknowledgement, t
 
 Design for queue backlog, worker failure, duplicate delivery and uneven tenant traffic. Fencing protects stale writes, and cancellation must be checked at execution boundaries. Measure queue age and throughput before scaling.
 
+## Recover an unacknowledged job
+
+A queue delivers job J to worker A. A stores its result and crashes before acknowledging. After the visibility timeout, worker B receives J. If B checks only its local memory, it will repeat the work. Look up J in the durable result store and acknowledge the existing terminal result.
+
+Now move the crash earlier, after a remote operation but before the result is stored. The same lookup finds nothing. Persist intent before dispatch and use the logical operation key for reconciliation. A unique local result row alone cannot prevent two remote writes.
+
+The control plane owns scheduling and reassignment. The data plane performs the work. During a control-plane interruption, a worker must respect its lease and stop committing after expiry. Count delivery attempts and unique effects separately.
+
 ## Summary
 
-Explain control plane in the production AI system. Use the exercise to verify the numerical or operational consequence against a controlled environment.
-
-
+Place a crash on each side of the commit and acknowledgment boundaries to test delivery semantics.

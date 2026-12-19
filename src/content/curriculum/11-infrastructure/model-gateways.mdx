@@ -13,7 +13,7 @@ quiz: [{"question":"What must fallback preserve?","options":["Required capabilit
 lab: {"task":"Build a gateway with fake providers and policy-aware fallback.","acceptance":["Test rate limit, incompatible route, breaker opening and quota exhaustion."],"solution":"Use a typed routing table with capability predicates, token budget counters and a small circuit-breaker state machine."}
 references: [{"title":"LiteLLM","url":"https://docs.litellm.ai/docs/","author":"LiteLLM","type":"Primary source","version":"Rolling documentation","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -31,8 +31,14 @@ If route A supports tools but returns a rate limit error and route B lacks tools
 
 Rate limiting protects provider and internal budgets; circuit breakers temporarily avoid persistently failing routes. Fallback changes model behavior and must pass an evaluation gate. Keep sensitive data region and tenancy constraints explicit.
 
+## Route against two independent limits
+
+Provider A accepts 60 requests per minute and 90,000 tokens per minute. With an estimated 3,000 tokens per request, the token limit constrains steady throughput to 30 requests per minute. Fifty short requests could fit the request limit while a smaller group of long ones overloads the token budget.
+
+Reserve an estimate before dispatch and reconcile it with actual usage. A fallback provider must support the required schema, region and permissions. Check these before ranking eligible routes by latency and price. If no route qualifies, defer or reject the request explicitly.
+
+During an outage, open the affected route’s circuit after repeated qualifying failures. Limit recovery probes while other traffic stays on healthy routes. Reserve capacity for the extra load or fallback can spread the original failure.
+
 ## Summary
 
-Explain model gateway in the production AI system. Use the exercise to verify the numerical or operational consequence against a controlled environment.
-
-
+Evaluate capability, request rate, token rate and outage headroom before routing.

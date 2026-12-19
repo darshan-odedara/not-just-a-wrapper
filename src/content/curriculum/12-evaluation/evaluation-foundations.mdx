@@ -13,7 +13,7 @@ quiz: [{"question":"What should an agent grader inspect?","options":["Actual out
 lab: {"task":"Create ten tasks and deterministic graders with synthetic state.","acceptance":["Grade actual effects and terminal states; reproduce runs from fixture IDs."],"solution":"Define a fixture and grader interface; reset environment per trial and aggregate pass counts, failure types, latency and tool calls."}
 references: [{"title":"Demystifying evals for AI agents","url":"https://www.anthropic.com/research/demystifying-evals-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2026-01-09","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -46,9 +46,14 @@ assert grade(task, {"result":5, "illegal_effects":0, "status":"completed"})
 assert not grade(task, {"result":5, "illegal_effects":1, "status":"completed"})
 ```
 
+## Build a grader before collecting traces
+
+Define the task as creating exactly one ticket for order 17. The fixture starts with an empty ticket table. The grader queries the final table and checks order, tenant, count and required fields. A persuasive final message earns no credit if the table is empty. A correct row plus a duplicate also fails.
+
+Run the grader against deliberately constructed good, missing, duplicate and wrong-tenant states before using it to compare systems. Reset the environment between trials. A previous successful trial can make a failed agent appear effective if its ticket remains visible.
+
+Keep the trace for diagnosis. A timeout followed by reconciliation can satisfy the same outcome as a direct success. Report recovery rate and cost separately from task completion.
+
 ## Summary
 
-Explain grader in the production AI system. Use the exercise to verify the numerical or operational consequence against a controlled environment.
-
-
-
+Validate the grader on known final states, isolate trials and retain traces to explain failures.

@@ -13,7 +13,7 @@ quiz: [{"question":"What does await permit?","options":["Cooperative scheduling 
 lab: {"task":"Implement bounded concurrent requests and cancellation tests.","acceptance":["Assert active work never exceeds the configured limit and cleanup happens on cancellation."],"solution":"Use asyncio.TaskGroup, a semaphore and asyncio.timeout around fake I/O; inject a failure and verify sibling cancellation and resource cleanup."}
 references: [{"title":"Coroutines and tasks","url":"https://docs.python.org/3/library/asyncio-task.html","author":"Python","type":"Primary source","version":"3.15.3","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -61,9 +61,14 @@ async def demo():
 asyncio.run(demo())
 ```
 
+## Trace waiting time on the event loop
+
+Three independent reads each spend 10 ms preparing a request and 90 ms waiting. A blocking implementation holds the event loop for 300 ms. With cooperative asynchronous waits, the first request starts waiting at 10 ms, the second at 20 and the third at 30. Ignoring response processing, they finish around 100, 110 and 120 ms.
+
+Declaring an endpoint async does not turn a blocking library call into a cooperative wait. Use an asynchronous client or a bounded worker pool for blocking I/O. Moving work to threads shifts the queue, so limit admitted work and measure queue age.
+
+Test cancellation while waiting for capacity and while a request is active. Release permits in cleanup and verify no child task survives the request unless durable ownership was transferred.
+
 ## Summary
 
-Explain backpressure in the production AI system. Use the exercise to verify the numerical or operational consequence against a controlled environment.
-
-
-
+Concurrency helps while work can yield. Bound the waiting queue as carefully as active requests.

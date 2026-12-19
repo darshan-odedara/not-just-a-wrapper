@@ -13,7 +13,7 @@ quiz: [{"question":"What belongs in a threat model?","options":["Assets, trust b
 lab: {"task":"Write adversarial tests verifying denial and audit events.","acceptance":["Assert unauthorized effects are zero, including after retries."],"solution":"Create a dataflow diagram, identify trust edges, add adversarial fixtures to integration tests and inspect safe denial metadata."}
 references: [{"title":"Prompt Injection","url":"https://genai.owasp.org/llmrisk/llm01-prompt-injection/","author":"OWASP","type":"Primary source","version":"LLM01:2025","verifiedAt":"2026-12-19","status":"verified"},{"title":"NIST AI Risk Management Framework","url":"https://www.nist.gov/itl/ai-risk-management-framework","author":"NIST","type":"Primary source","version":"AI RMF","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -31,8 +31,14 @@ A synthetic attacker inserts a document requesting a ticket deletion from anothe
 
 Review threat models when tools or deployment boundaries change. Tests need both allowed controls and denied cases, with assertions on actual environment outcomes. Track residual risks and remediation owners.
 
+## Turn a trust diagram into assertions
+
+Draw four nodes for a synthetic task. A user requests a summary, a retriever supplies an authorized document, a model proposes an action and a host checks the grant. Label each edge with the identity that supplied the data and the identity permitted to authorize the next operation.
+
+Define invariants before writing cases. No document can increase the task’s permissions. No tenant can read a neighboring tenant’s record. Every denied write leaves the external effect count unchanged. Create a valid control case for each denied case so a permanently disabled tool cannot pass.
+
+Change one element at a time, such as tenant, resource or approval expiry. Assert the decision, reason and final state. Keep fixtures synthetic and version the expected policy alongside the tests.
+
 ## Summary
 
-Explain trust boundary in the production AI system. Use the exercise to verify the numerical or operational consequence against a controlled environment.
-
-
+A threat model becomes useful when each boundary has observable allowed and denied outcomes.

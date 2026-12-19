@@ -13,7 +13,7 @@ quiz: [{"question":"What does risk tier guide?","options":["Required controls an
 lab: {"task":"Create a release checklist and simulated incident response.","acceptance":["Document ownership, risk tier, approvals and evidence of rollback."],"solution":"Use synthetic action cases, assign risk tiers and expected policy decisions, test approval binding and verify a mock incident record."}
 references: [{"title":"NIST AI Risk Management Framework","url":"https://www.nist.gov/itl/ai-risk-management-framework","author":"NIST","type":"Primary source","version":"AI RMF","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -31,8 +31,14 @@ A read-only FAQ and an agent that can alter production records have distinct con
 
 Avoid approval fatigue by grouping only safe, genuinely equivalent actions and requiring review at meaningful boundaries. Preserve audit trails with retention and access control. Track incidents, remediation and accountable decisions.
 
+## Decide when a human can intervene effectively
+
+A drafting tool suggests text for review. A publishing tool sends that text to thousands of subscribers. The model may be identical, but the impact and reversibility differ. Define review requirements at the action level. A reviewer needs the audience, final content, source references and change since the last decision.
+
+Suppose 120 requests arrive hourly and a meaningful review takes three minutes. One reviewer can complete at most 20 per hour. Six reviewers match the mean without spare capacity. If the queue grows, pause publication or restrict admission. Automatically approving expired requests defeats the control.
+
+Record the decision, reviewer authority, approved revision and outcome. Rehearse revocation and escalation when a problematic publication has already occurred.
+
 ## Summary
 
-Explain risk tier in the production AI system. Use the exercise to verify the numerical or operational consequence against a controlled environment.
-
-
+Human oversight needs time, decision context, authority and a safe default when review is unavailable.

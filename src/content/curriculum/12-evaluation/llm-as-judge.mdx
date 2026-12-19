@@ -13,7 +13,7 @@ quiz: [{"question":"What can position swapping reveal?","options":["Order bias",
 lab: {"task":"Calibrate a judge against labeled human fixtures.","acceptance":["Test position swapping and report agreement."],"solution":"Create pairwise and rubric prompts, randomize response order, compare judge/human labels and analyze disagreement strata."}
 references: [{"title":"Judging LLM-as-a-Judge","url":"https://arxiv.org/abs/2306.05685v4","author":"Zheng et al.","type":"Primary source","version":"v4","verifiedAt":"2026-12-19","status":"verified","publishedAt":"9 Jun 2023"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -31,8 +31,14 @@ A judge prefers answer A in order A/B but answer B when swapped. This indicates 
 
 A judge score is a noisy measurement, not ground truth. Calibrate with human ratings and deterministic tests. Pin judge model, rubric and configuration, redact sensitive content and report uncertainty. Keep separate graders for factual correctness and writing quality.
 
+## Measure position bias independently of preference
+
+Grade 50 answer pairs in both orders. After mapping positions back to answer identity, suppose the judge selects A both times on 28 pairs, B both times on 12 and the first position both times on ten. Order consistency is 40/50 = 80%. The ten unstable cases should not count as unambiguous wins.
+
+Blind the model identity and provide the same supporting evidence and rubric. Require a criterion-level verdict before aggregation. Compare a stratified sample with human ratings, including near ties and cases where a polished answer contains an unsupported claim.
+
+Changing the judge, rubric or reference text changes the measuring instrument. Regrade a fixed calibration set and report disagreements before joining results to an older time series.
+
 ## Summary
 
-Explain rubric in the production AI system. Use the exercise to verify the numerical or operational consequence against a controlled environment.
-
-
+Check order consistency and human agreement independently. A stable judge can still be systematically wrong.
