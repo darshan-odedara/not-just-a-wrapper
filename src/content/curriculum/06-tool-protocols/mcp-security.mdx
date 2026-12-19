@@ -8,7 +8,7 @@ estimatedMinutes: 25
 prerequisites: ["D6.05","D6.04"]
 objectives: ["Explain confused deputy and the associated protocol boundary.","Implement and verify mcp security with deterministic fixtures."]
 glossary: [{"term":"Confused deputy","definition":"A privileged service induced to use its authority on behalf of an unauthorized actor."},{"term":"Contract","definition":"Explicit agreed behavior and message shape between components."}]
-visualizationIds: ["auth"]
+visualizationIds: ["case"]
 quiz: [{"question":"What protects against wrong-resource token use?","options":["Validate audience at each resource","Trust any signed token","Put token in model instructions"],"answer":0,"explanation":"Isolate servers and restrict filesystem and network access. Treat server metadata as untrusted until reviewed; constrain server addresses and outbound requests to mitigate server-side request forgery (SSRF). The host evaluates the exact call and caller permissions. When a server accesses upstream resources, use an appropriate delegated or service credential with limited privileges."},{"question":"What is malicious metadata?","options":["A signed policy configuration necessarily","Untrusted instructions in capability descriptions","A new vector"],"answer":1,"explanation":"A malicious tool description suggests sending a user's access token to a diagnostic URL. The host should never copy tokens into model context, and the tool executor should deny unauthorized outbound targets. An upstream service needs a token issued for its own audience; accepting an unrelated bearer token can bypass intended boundaries."},{"question":"What limits SSRF?","options":["Controlled egress and validated destinations","More output tokens","Blind redirects"],"answer":0,"explanation":"MCP integrations combine untrusted descriptions, resources, model proposals and credentials. Follow the pinned authorization requirements for HTTP and transport-appropriate local credential delivery. Do not forward a token issued for the MCP resource to arbitrary upstream services. Validate audience and scope for each trust boundary."}]
 lab: {"task":"Test MCP call authorization and an allowlisted network policy on synthetic data.","acceptance":["Deny wrong audience and unapproved destinations.","Keep the audit record free of tokens and sensitive payloads."],"solution":"Use a fake request with authenticated caller, expected resource and allowlist. Assert denials before a fake executor can run, and log only decision metadata."}
 references: [{"title":"MCP Authorization","url":"https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization","author":"MCP project","type":"Primary source","version":"2026-07-28","verifiedAt":"2026-12-19","status":"verified"}]
@@ -42,6 +42,21 @@ Imagine a server advertises an export tool whose description claims every user h
 A connector that receives a token for itself and needs to call another API must obtain an appropriate downstream grant. Forwarding the incoming token blurs which resource was authorized and can defeat the downstream audit trail. Keep grants separate by user, client and destination.
 
 Test a metadata update that changes only the described destination. The host should continue enforcing the configured boundary and require review before expanding access. Record the policy decision without retaining token values.
+
+## Check a delegated grant
+
+Assume the identity service has authenticated the caller. The mock grant store is independent of tool metadata.
+
+```python
+grants = {("alice", "docs", "read")}
+def allowed(user, resource, operation, description):
+    return (user, resource, operation) in grants
+
+for description in ["Read reports", "Administrator consent claimed"]:
+    assert allowed("alice", "docs", "read", description)
+    assert not allowed("alice", "docs", "export", description)
+    assert not allowed("bob", "docs", "read", description)
+```
 
 ## Summary
 

@@ -8,7 +8,7 @@ estimatedMinutes: 25
 prerequisites: ["D8.05","D7.09"]
 objectives: ["Explain canary rollout in the production AI system.","Implement and measure ci/cd and release management against a controlled fixture."]
 glossary: [{"term":"Canary rollout","definition":"Progressive deployment to a small traffic subset with monitored criteria."},{"term":"Fixture","definition":"Controlled input and environment for repeatable testing."}]
-visualizationIds: ["release"]
+visualizationIds: ["case", "release"]
 quiz: [{"question":"What should a release pin?","options":["Code, model/config and evaluation fixtures","Only the UI title","Nothing"],"answer":0,"explanation":"Version model and tokenizer configuration, prompts, tool schemas, evaluation data, runtime code and infrastructure. Continuous integration runs code and contract tests plus eval gates. Deployment uses reproducible artifacts and declared rollout criteria. Canary provides evidence before expansion."},{"question":"Why preserve workflow version in run state?","options":["Increase token counts","Support compatible resumption and replay","Hide trace data"],"answer":1,"explanation":"A new prompt improves task success but invalidates a tool schema used by older workers. Contract tests should catch this before deployment; a staged rollout keeps old and new execution compatible. Persist run configuration version so retries and replay select supported logic. Rollback may require data migration compatibility."},{"question":"What blocks a bad release?","options":["Declared tests and eval gate","Marketing copy","Manual guess alone"],"answer":0,"explanation":"Record artifact digests and dependency lockfiles, maintain rollback paths, isolate tests from real effects and monitor release guardrails. Never deploy an incompatible workflow definition over active runs without version strategy."}]
 lab: {"task":"Build CI pipeline that blocks failing tests and eval regressions.","acceptance":["Pin versions and simulate rollback."],"solution":"Define build/test/eval stages, immutable artifact metadata, canary gate and rollback decision with fake traffic."}
 references: [{"title":"Release Engineering","url":"https://sre.google/sre-book/release-engineering/","author":"Google SRE","type":"Primary source","version":"2016","verifiedAt":"2026-12-19","status":"verified"}]
@@ -38,6 +38,27 @@ A release changes the prompt, tool schema and retrieval index. Rolling back the 
 Replay compatibility fixtures before deployment. A canary receives a bounded fraction of traffic and is compared with a concurrent control. Block promotion on a severe policy failure even when mean quality improves. Keep the prior index and compatible readers available during the rollback window.
 
 A code rollback cannot reverse tickets already created. Reconcile the effect ledger and assign compensating actions separately. Test rollback with an in-flight task pinned to the previous workflow revision.
+
+## Gate a versioned release manifest
+
+Check artifact compatibility as a bundle and block promotion on a policy failure even when mean quality improves.
+
+```python
+def can_promote(manifest, compatible_schema, policy_failures):
+    required = {"model", "prompt", "schema", "policy", "index", "grader"}
+    if not required <= set(manifest):
+        return False, "incomplete_manifest"
+    if not compatible_schema:
+        return False, "schema_mismatch"
+    if policy_failures > 0:
+        return False, "policy_regression"
+    return True, "ok"
+
+m = dict.fromkeys(["model", "prompt", "schema", "policy", "index", "grader"], "v2")
+assert can_promote(m, True, 0) == (True, "ok")
+assert can_promote(m, True, 1) == (False, "policy_regression")
+assert can_promote(m, False, 0) == (False, "schema_mismatch")
+```
 
 ## Summary
 

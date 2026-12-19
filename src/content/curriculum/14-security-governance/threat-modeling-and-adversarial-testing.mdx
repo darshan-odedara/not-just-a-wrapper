@@ -8,7 +8,7 @@ estimatedMinutes: 25
 prerequisites: ["D8.07","D8.08"]
 objectives: ["Explain trust boundary in the production AI system.","Implement and measure threat modeling and adversarial testing against a controlled fixture."]
 glossary: [{"term":"Trust boundary","definition":"A point where data crosses between domains with different authority or trust assumptions."},{"term":"Fixture","definition":"Controlled input and environment for repeatable testing."}]
-visualizationIds: ["policy"]
+visualizationIds: ["case"]
 quiz: [{"question":"What belongs in a threat model?","options":["Assets, trust boundaries and attacker capabilities","Only model accuracy","Only UI labels"],"answer":0,"explanation":"Map assets, components, identity flows, external inputs and side effects. Identify attacker-controlled surfaces and threats such as indirect enrollment, confused deputy, cross-tenant access, malicious output, SSRF and stale authorization. Derive mitigations and concrete negative tests."},{"question":"What is confused deputy behavior?","options":["A math error","A privileged service misuses its authority for an unauthorized actor","A token merge"],"answer":1,"explanation":"A synthetic attacker inserts a document requesting a ticket deletion from another tenant. The tool registry accepts deletion shape, but resource policy rejects the tenant mismatch before executing. Test variants using direct prompts, forged metadata and duplicate retries. Verify audits and no remote effects."},{"question":"What proves denial?","options":["No unauthorized external effect","A refusal phrase alone","Tool name changed"],"answer":0,"explanation":"Review threat models when tools or deployment boundaries change. Tests need both allowed controls and denied cases, with assertions on actual environment outcomes. Track residual risks and remediation owners."}]
 lab: {"task":"Write adversarial tests verifying denial and audit events.","acceptance":["Assert unauthorized effects are zero, including after retries."],"solution":"Create a dataflow diagram, identify trust edges, add adversarial fixtures to integration tests and inspect safe denial metadata."}
 references: [{"title":"Prompt Injection","url":"https://genai.owasp.org/llmrisk/llm01-prompt-injection/","author":"OWASP","type":"Primary source","version":"LLM01:2025","verifiedAt":"2026-12-19","status":"verified"},{"title":"NIST AI Risk Management Framework","url":"https://www.nist.gov/itl/ai-risk-management-framework","author":"NIST","type":"Primary source","version":"AI RMF","verifiedAt":"2026-12-19","status":"verified"}]
@@ -38,6 +38,25 @@ Draw four nodes for a synthetic task. A user requests a summary, a retriever sup
 Define invariants before writing cases. No document can increase the task’s permissions. No tenant can read a neighboring tenant’s record. Every denied write leaves the external effect count unchanged. Create a valid control case for each denied case so a permanently disabled tool cannot pass.
 
 Change one element at a time, such as tenant, resource or approval expiry. Assert the decision, reason and final state. Keep fixtures synthetic and version the expected policy alongside the tests.
+
+## Assert allowed and denied boundary cases
+
+Pair every denied adversarial case with a valid control so a broken tool cannot pass silently.
+
+```python
+def delete_ticket(caller_tenant, target_tenant, approval_valid, effects):
+    if caller_tenant != target_tenant or not approval_valid:
+        return "denied"
+    effects.append(target_tenant)
+    return "deleted"
+
+effects = []
+assert delete_ticket("A", "B", True, effects) == "denied"
+assert delete_ticket("A", "A", False, effects) == "denied"
+assert effects == []
+assert delete_ticket("A", "A", True, effects) == "deleted"
+assert effects == ["A"]
+```
 
 ## Summary
 

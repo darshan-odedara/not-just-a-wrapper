@@ -8,7 +8,7 @@ estimatedMinutes: 25
 prerequisites: ["D4.01"]
 objectives: ["Explain join and its architectural purpose.","Implement workflow patterns with typed state, validation and failure tests."]
 glossary: [{"term":"Join","definition":"A transition combining outcomes from multiple branches."},{"term":"Invariant","definition":"A required property that must hold across valid state transitions."}]
-visualizationIds: ["workflow"]
+visualizationIds: ["case", "workflow"]
 quiz: [{"question":"What defines a join?","options":["A transition combining branch results","A vector similarity","A token merge"],"answer":0,"explanation":"Prompt chaining passes one step's result to the next. Routing selects one specialized path. Parallelization executes independent steps together. An orchestrator-worker pattern assigns tasks to specialized processors. Evaluator-optimizer loops check a result and request bounded improvements."},{"question":"What is a risk of evaluator loops?","options":["No need for output checks","Nontermination without limits","Always lower cost"],"answer":1,"explanation":"A graph with extraction and policy lookup in parallel can join only after both produce usable results. If each takes 300 ms, the ideal parallel path is 300 ms plus overhead versus 600 ms sequentially. If extraction fails, the join can terminate or route to explicit recovery. Specify whether partial results are permitted."},{"question":"When can parallel execution help?","options":["Independent latency-bound branches","When B requires A's result","Always regardless of dependencies"],"answer":0,"explanation":"Parallel branches need bounded concurrency and independent writes or deterministic merges. Evaluator loops need objective acceptance criteria, max iterations and a baseline; a model judge may disagree with actual business rules."}]
 lab: {"task":"Implement sequential, conditional and parallel nodes with fake asynchronous functions.","acceptance":["Verify join semantics, cancellation and exception propagation."],"solution":"Represent node dependencies and require successful prerequisites before scheduling; use an explicit failure policy and concurrency bound."}
 references: [{"title":"Building effective agents","url":"https://www.anthropic.com/research/building-effective-agents","author":"Anthropic","type":"Primary source","version":"2024-12-19","verifiedAt":"2026-12-19","status":"verified"}]
@@ -38,6 +38,26 @@ A router takes 100 ms, then launches a 400 ms inventory check and a 700 ms price
 Now give the price branch a 500 ms deadline. Returning inventory alone may be acceptable for availability, but a checkout quote requires both branches. Encode that difference in the join contract. Preserve separate success, timeout and cancellation states. Never encode missing price as zero.
 
 Use an immutable branch result keyed by branch ID so redelivery does not satisfy the join twice. Trace the join’s outstanding dependencies to distinguish a slow branch from a lost callback.
+
+## Compute the join critical path
+
+Distinguish sequential duration from parallel join latency and enforce explicit timeout status instead of fabricating zero.
+
+```python
+def join_quote(router, inventory, price, formatter, price_deadline):
+    sequential = router + inventory + price + formatter
+    parallel = router + max(inventory, price) + formatter
+    if price > price_deadline:
+        return {"status": "timeout", "missing": ["price"], "sequential": sequential}
+    return {"status": "ok", "elapsed": parallel, "sequential": sequential}
+
+assert join_quote(100, 400, 700, 150, 1000) == {
+    "status": "ok",
+    "elapsed": 950,
+    "sequential": 1350,
+}
+assert join_quote(100, 400, 700, 150, 500)["status"] == "timeout"
+```
 
 ## Summary
 

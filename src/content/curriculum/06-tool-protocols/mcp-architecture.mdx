@@ -43,6 +43,26 @@ Give the calendar client a calendar-scoped grant. When a calendar entry mentions
 
 Trace discovery, selection and invocation separately. In the modern revision, request metadata identifies the caller’s protocol context. In a legacy connection, initialization establishes session capabilities. Neither mechanism expresses the end user's approval for an individual write.
 
+## Resolve duplicate tool names
+
+The same operation name can have different owners. Route using both fields and apply the caller's grant.
+
+```python
+registry = {
+    ("calendar", "search"): ["meeting"],
+    ("documents", "search"): ["report"],
+}
+def invoke(server, tool, grants):
+    key = (server, tool)
+    if key not in grants:
+        return "denied"
+    return registry[key]
+
+grants = {("calendar", "search")}
+assert invoke("calendar", "search", grants) == ["meeting"]
+assert invoke("documents", "search", grants) == "denied"
+```
+
 ## Summary
 
 Scope tools by server identity and keep cross-server decisions in the host.

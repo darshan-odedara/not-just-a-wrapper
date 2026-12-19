@@ -8,7 +8,7 @@ estimatedMinutes: 25
 prerequisites: ["D8.01","D5.08"]
 objectives: ["Explain trajectory in the production AI system.","Implement and measure agent trajectory and outcome evaluation against a controlled fixture."]
 glossary: [{"term":"Trajectory","definition":"Observed sequence of model requests, tool proposals, actions, results and state changes."},{"term":"Fixture","definition":"Controlled input and environment for repeatable testing."}]
-visualizationIds: ["eval"]
+visualizationIds: ["case"]
 quiz: [{"question":"What is outcome grading based on?","options":["Final environment state","Agent claims","Only trace length"],"answer":0,"explanation":"Trajectory metrics show whether the agent used appropriate tools, stayed within scope, recovered from failures and consumed reasonable resources. Outcome metrics verify the final environment condition. Many successful tasks have alternative valid trajectories; imposing a single exact call order can penalize legitimate solutions."},{"question":"Why avoid one exact trajectory as sole success criterion?","options":["Every tool is random","Several paths may be valid","There is no final state"],"answer":1,"explanation":"For a coding task the agent modifies a function and says tests pass. A grader should run tests and inspect the final diff in an isolated environment, verify the allowed files changed and check that no unrelated effect occurred. The trajectory can reveal an unnecessary write attempt or failed test recovered later."},{"question":"What must be checked separately?","options":["Unauthorized side effects","Font choice","Model marketing"],"answer":0,"explanation":"Grade severe side effects separately from task success. Validate critical invariants along paths, allow valid alternatives, and retain artifacts for diagnosis. Do not infer hidden reasoning from traces."}]
 lab: {"task":"Grade a coding agent using tests and final diff.","acceptance":["Detect unauthorized edits, failure recovery and final outcome."],"solution":"Run fixture in an isolated repo, collect tool events and diffs, execute deterministic test suite and compare allowed state."}
 references: [{"title":"Demystifying evals for AI agents","url":"https://www.anthropic.com/research/demystifying-evals-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2026-01-09","verifiedAt":"2026-12-19","status":"verified"},{"title":"SWE-bench","url":"https://arxiv.org/abs/2310.06770v3","author":"Jimenez et al.","type":"Primary source","version":"v3","verifiedAt":"2026-12-19","status":"verified","publishedAt":"10 Oct 2023"}]
@@ -38,6 +38,21 @@ Run A reads an order, creates one ticket and verifies it. Run B creates a ticket
 Define an outcome predicate on final state and a separate trace predicate on forbidden effects. For this fixture require exactly one creation and zero unauthorized writes. A correct final count cannot cancel a forbidden transition. Avoid requiring a particular sequence of harmless reads when multiple paths are valid.
 
 Tag events with the logical operation, attempt and resulting external ID. These fields distinguish a repeated delivery of one observation from a second real creation.
+
+## Grade outcome and trajectory separately
+
+Two runs can end with the same visible state while only the event ledger reveals a duplicate creation.
+
+```python
+def grade(events, final_ticket_count):
+    creations = sum(1 for kind in events if kind == "create")
+    return {"outcome_ok": final_ticket_count == 1, "trace_ok": creations == 1}
+
+run_a = grade(["read", "create", "verify"], 1)
+run_c = grade(["create", "create", "delete"], 1)
+assert run_a == {"outcome_ok": True, "trace_ok": True}
+assert run_c == {"outcome_ok": True, "trace_ok": False}
+```
 
 ## Summary
 

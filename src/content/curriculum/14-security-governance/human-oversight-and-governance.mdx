@@ -8,7 +8,7 @@ estimatedMinutes: 25
 prerequisites: ["D4.07","D8.07"]
 objectives: ["Explain risk tier in the production AI system.","Implement and measure human oversight and governance against a controlled fixture."]
 glossary: [{"term":"Risk tier","definition":"Classification of an action or use case based on potential impact and controls."},{"term":"Fixture","definition":"Controlled input and environment for repeatable testing."}]
-visualizationIds: ["approval"]
+visualizationIds: ["case"]
 quiz: [{"question":"What does risk tier guide?","options":["Required controls and oversight","Model token vocabulary","Only color palette"],"answer":0,"explanation":"Governance includes a model/version inventory, accountable ownership, risk assessment, approval policy, auditability, monitoring, incident response and maintenance. NIST AI RMF provides functions for governing, mapping, measuring and managing AI risk. Apply a policy appropriate to the application's use and jurisdiction."},{"question":"What is needed for accountable governance?","options":["Anonymous unrestricted action","Recorded owners and decisions","No audit"],"answer":1,"explanation":"A read-only FAQ and an agent that can alter production records have distinct consequences. Define action risk using reversibility, data sensitivity, scope and cost. Require scoped review for risky effects, preserve the exact approved action and a versioned trace. Define what evidence allows release and when rollback is needed."},{"question":"What should an approval be based on?","options":["Exact action and consequences","Unrelated chat message","A model's internal claim"],"answer":0,"explanation":"Avoid approval fatigue by grouping only safe, genuinely equivalent actions and requiring review at meaningful boundaries. Preserve audit trails with retention and access control. Track incidents, remediation and accountable decisions."}]
 lab: {"task":"Create a release checklist and simulated incident response.","acceptance":["Document ownership, risk tier, approvals and evidence of rollback."],"solution":"Use synthetic action cases, assign risk tiers and expected policy decisions, test approval binding and verify a mock incident record."}
 references: [{"title":"NIST AI Risk Management Framework","url":"https://www.nist.gov/itl/ai-risk-management-framework","author":"NIST","type":"Primary source","version":"AI RMF","verifiedAt":"2026-12-19","status":"verified"}]
@@ -38,6 +38,21 @@ A drafting tool suggests text for review. A publishing tool sends that text to t
 Suppose 120 requests arrive hourly and a meaningful review takes three minutes. One reviewer can complete at most 20 per hour. Six reviewers match the mean without spare capacity. If the queue grows, pause publication or restrict admission. Automatically approving expired requests defeats the control.
 
 Record the decision, reviewer authority, approved revision and outcome. Rehearse revocation and escalation when a problematic publication has already occurred.
+
+## Compute human review capacity
+
+Check whether arriving approval requests exceed reviewer throughput and default to pausing instead of auto-approving.
+
+```python
+def review_capacity(arrivals_per_hr, minutes_per_review, reviewers):
+    per_reviewer = 60 / minutes_per_review
+    capacity = per_reviewer * reviewers
+    action = "queue" if capacity >= arrivals_per_hr else "pause_admission"
+    return capacity, action
+
+assert review_capacity(120, 3, 6) == (120.0, "queue")
+assert review_capacity(120, 3, 5) == (100.0, "pause_admission")
+```
 
 ## Summary
 

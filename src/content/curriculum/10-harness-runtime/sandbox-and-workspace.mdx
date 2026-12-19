@@ -8,10 +8,10 @@ estimatedMinutes: 25
 prerequisites: ["D5.01","D6.06"]
 objectives: ["Explain sandbox and its architectural purpose.","Implement sandbox and workspace with typed state, validation and failure tests."]
 glossary: [{"term":"Sandbox","definition":"Enforced limits on an execution environment's resources and access."},{"term":"Invariant","definition":"A required property that must hold across valid state transitions."}]
-visualizationIds: ["workflow"]
+visualizationIds: ["case"]
 quiz: [{"question":"What do containers typically share?","options":["Host kernel","All credentials necessarily","Every model context"],"answer":0,"explanation":"Tool execution can run code or commands with side effects. Process isolation, containers and microVMs provide different isolation properties. Containers usually share a host kernel; stronger boundaries may use virtualized kernels. Security depends on configuration, host exposure and threat model."},{"question":"How to validate a requested file path?","options":["Check substring only","Resolve and enforce workspace boundary","Trust model claim"],"answer":1,"explanation":"Create an ephemeral workspace rooted in a permitted directory with explicit mounts, nonprivileged identity, limited CPU, memory, time and outbound connectivity. Resolve symlinks and paths against the workspace boundary, and exclude host secrets. On completion or cancellation, collect intended artifacts and clean up transient resources."},{"question":"Why set resource limits?","options":["Bound runaway execution","Increase vocabulary","Automatically authorize writes"],"answer":0,"explanation":"A tool proposes reading ../secret.txt from a workspace root. The executor resolves the target and rejects it before opening the file. A path prefix string match alone is insufficient against sibling directories or symlink escapes. Test both direct and indirect boundary violations."}]
 lab: {"task":"Run benign commands in an isolated local fixture and test restrictions.","acceptance":["Deny outside paths, network targets and resource limit violations."],"solution":"Use a dedicated restricted execution environment; resolve paths safely, apply OS-level enforcement and test resource/time bounds."}
-references: [{"title":"Harness engineering","url":"https://openai.com/index/harness-engineering/","author":"OpenAI","type":"Primary source","version":"2026-02-11","verifiedAt":"2026-12-19","status":"verified"}]
+references: [{"title":"Harness engineering","url":"https://openai.com/index/harness-engineering/","author":"OpenAI","type":"Primary source","version":"2026-02-11","verifiedAt":"2026-12-19","status":"verified"},{"title":"Resource constraints","url":"https://docs.docker.com/engine/containers/resource_constraints/","author":"Docker","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"}]
 lastReviewed: "2026-12-19"
 contentVersion: 2
 status: "draft"
@@ -50,6 +50,27 @@ An automated build needs source, dependencies, temporary disk and time. It typic
 Give the job a 60-second wall deadline and a storage allowance. Test a benign fixture that exceeds each limit independently. Verify the worker terminates its process group, reports the correct cause and releases the workspace. A timeout returned to the caller is insufficient if the process keeps consuming resources.
 
 Collect only explicitly selected output files after checking location, type and size. Treat output bytes as untrusted. A separate publication step can evaluate approval and provenance before granting access to the release destination.
+
+## Enforce resource limits and output allowlists
+
+Reject oversized artifacts and timeouts explicitly instead of returning partial output as success.
+
+```python
+def collect_outputs(files, allowlist, max_bytes, elapsed_s, deadline_s):
+    if elapsed_s > deadline_s:
+        return {"status": "timeout", "artifacts": []}
+    kept = []
+    for name, size in files.items():
+        if name in allowlist and size <= max_bytes:
+            kept.append(name)
+    return {"status": "ok", "artifacts": sorted(kept)}
+
+assert collect_outputs({"dist.whl": 500, "secret.env": 10}, {"dist.whl"}, 1000, 12, 60) == {
+    "status": "ok",
+    "artifacts": ["dist.whl"],
+}
+assert collect_outputs({"dist.whl": 500}, {"dist.whl"}, 1000, 61, 60)["status"] == "timeout"
+```
 
 ## Summary
 

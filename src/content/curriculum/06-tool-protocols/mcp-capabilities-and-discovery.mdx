@@ -8,7 +8,7 @@ estimatedMinutes: 25
 prerequisites: ["D6.02"]
 objectives: ["Explain capability declaration and the associated protocol boundary.","Implement and verify mcp capabilities and discovery with deterministic fixtures."]
 glossary: [{"term":"Capability declaration","definition":"Structured metadata advertising a supported feature under a protocol revision."},{"term":"Contract","definition":"Explicit agreed behavior and message shape between components."}]
-visualizationIds: ["protocol"]
+visualizationIds: ["case"]
 quiz: [{"question":"What distinguishes tools from resources?","options":["Tools are invocable capabilities; resources are addressable data","Both are always model weights","Resources always write data"],"answer":0,"explanation":"Load descriptions for available features, retain their provenance and schemas, and expose only allowed operations to the model. For supported server tools, tools/list discovers descriptions and tools/call invokes an approved named tool. A protocol client should distinguish unsupported feature, invalid parameters, authorization denial and execution failure."},{"question":"Does discovery grant access?","options":["Yes, always","No, authorization is separate","Only when a server name is known"],"answer":1,"explanation":"A server publishes search_docs and create_ticket. A read-only user is permitted search_docs only, even if the other tool is discoverable. An extension requiring a client capability should be selected only if the current client supports it. For older server-initiated sampling, elicitation or roots, consult that revision instead of assuming legacy message directions apply to modern MCP."},{"question":"What should unsupported extensions cause?","options":["Explicit unsupported-feature handling","Silent undefined behavior","Unlimited fallback"],"answer":0,"explanation":"Tool discovery supplies named operations and input schemas. Resources provide addressable data, while prompts provide reusable prompt templates. Their exact methods, metadata and extension contracts depend on the pinned MCP revision. Modern 2026-07-28 protocol messages carry version and capability metadata per request; legacy revisions negotiated them during initialization."}]
 lab: {"task":"Implement discovery and typed invocation with unsupported-feature tests.","acceptance":["Validate tool schemas and capability metadata.","Verify unavailable or forbidden features are denied."],"solution":"Create a fake discovery response and registry filtered by host policy; test invocation success, unknown capability, malformed args and cross-scope resources."}
 references: [{"title":"MCP Tools","url":"https://modelcontextprotocol.io/specification/2026-07-28/server/tools","author":"MCP project","type":"Primary source","version":"2026-07-28","verifiedAt":"2026-12-19","status":"verified"}]
@@ -42,6 +42,32 @@ Suppose a server advertises tool support and returns two pages of tools. Page on
 Associate the inventory with server, authorized identity, protocol revision and a local generation number. If the tool schema changes while an approval dialog is open, compare the new version with the displayed one. Require a new decision when meaning or scope changes. Capability support only tells you that an operation can be expressed.
 
 Simulate a server with tools but no resource support. A client should omit resource actions or report the missing capability before invocation. Treat optional extensions the same way.
+
+## Traverse a paginated inventory
+
+Try a repeated cursor. Discovery must fail explicitly instead of looping forever.
+
+```python
+def discover(pages):
+    cursor, seen, tools = "first", set(), []
+    while cursor is not None:
+        if cursor in seen:
+            raise ValueError("Repeated cursor")
+        seen.add(cursor)
+        names, cursor = pages[cursor]
+        tools.extend(names)
+    return tools
+
+pages = {"first": (["search"], "p2"), "p2": (["export"], None)}
+assert discover(pages) == ["search", "export"]
+pages["p2"] = ([], "p2")
+try:
+    discover(pages)
+except ValueError:
+    pass
+else:
+    raise AssertionError("Missed cycle")
+```
 
 ## Summary
 

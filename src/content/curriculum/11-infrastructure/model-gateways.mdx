@@ -8,7 +8,7 @@ estimatedMinutes: 25
 prerequisites: ["D5.02","D7.02"]
 objectives: ["Explain model gateway in the production AI system.","Implement and measure model gateways against a controlled fixture."]
 glossary: [{"term":"Model gateway","definition":"A service routing model requests through policy, provider adapters and capacity controls."},{"term":"Fixture","definition":"Controlled input and environment for repeatable testing."}]
-visualizationIds: ["infra"]
+visualizationIds: ["case"]
 quiz: [{"question":"What must fallback preserve?","options":["Required capabilities and policy","Only model name","Nothing"],"answer":0,"explanation":"A gateway centralizes provider compatibility, model selection, credentials, per-tenant quotas, rate limits, tracing and fallback. It accepts an internal model request contract and selects a route based on required capabilities, policy, cost and available capacity. Keep provider credentials on trusted infrastructure."},{"question":"What does a circuit breaker do?","options":["Removes authorization","Temporarily avoids failing dependency","Trains a provider"],"answer":1,"explanation":"If route A supports tools but returns a rate limit error and route B lacks tools, the request cannot safely fall back to B when tool use is required. If C supports tools with sufficient permissions and quota, fallback may be allowed. Count attempts and preserve distinct request IDs."},{"question":"Where keep API credentials?","options":["Trusted gateway environment","Client bundle","Model prompt"],"answer":0,"explanation":"Rate limiting protects provider and internal budgets; circuit breakers temporarily avoid persistently failing routes. Fallback changes model behavior and must pass an evaluation gate. Keep sensitive data region and tenancy constraints explicit."}]
 lab: {"task":"Build a gateway with fake providers and policy-aware fallback.","acceptance":["Test rate limit, incompatible route, breaker opening and quota exhaustion."],"solution":"Use a typed routing table with capability predicates, token budget counters and a small circuit-breaker state machine."}
 references: [{"title":"LiteLLM","url":"https://docs.litellm.ai/docs/","author":"LiteLLM","type":"Primary source","version":"Rolling documentation","verifiedAt":"2026-12-19","status":"verified"}]
@@ -38,6 +38,28 @@ Provider A accepts 60 requests per minute and 90,000 tokens per minute. With an 
 Reserve an estimate before dispatch and reconcile it with actual usage. A fallback provider must support the required schema, region and permissions. Check these before ranking eligible routes by latency and price. If no route qualifies, defer or reject the request explicitly.
 
 During an outage, open the affected route’s circuit after repeated qualifying failures. Limit recovery probes while other traffic stays on healthy routes. Reserve capacity for the extra load or fallback can spread the original failure.
+
+## Apply both request and token quotas
+
+Take the minimum of the request limit and token-derived capacity, and filter fallbacks by required capability.
+
+```python
+def steady_rpm(max_rpm, max_tpm, tokens_per_request):
+    return min(max_rpm, max_tpm // tokens_per_request)
+
+def choose_route(routes, need_tools, region):
+    eligible = [r for r in routes if (r["tools"] or not need_tools) and r["region"] == region and not r["open"]]
+    return eligible[0]["name"] if eligible else None
+
+assert steady_rpm(60, 90000, 3000) == 30
+assert steady_rpm(60, 90000, 1000) == 60
+routes = [
+    {"name": "A", "tools": True, "region": "EU", "open": True},
+    {"name": "B", "tools": False, "region": "EU", "open": False},
+    {"name": "C", "tools": True, "region": "EU", "open": False},
+]
+assert choose_route(routes, True, "EU") == "C"
+```
 
 ## Summary
 

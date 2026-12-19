@@ -8,10 +8,10 @@ estimatedMinutes: 25
 prerequisites: ["D4.08"]
 objectives: ["Explain activity and its architectural purpose.","Implement durable workflows and storage with typed state, validation and failure tests."]
 glossary: [{"term":"Activity","definition":"An externally executed operation whose result is recorded by a workflow engine."},{"term":"Invariant","definition":"A required property that must hold across valid state transitions."}]
-visualizationIds: ["workflow"]
+visualizationIds: ["case"]
 quiz: [{"question":"What should be deterministic in replay?","options":["Workflow decisions given recorded history","Remote side effects themselves","All external timing"],"answer":0,"explanation":"A workflow engine such as Temporal can reconstruct workflow state using deterministic execution and recorded event history. Workflow code orchestrates; external I/O belongs in activities whose scheduled results are recorded. Retries can occur at activity boundaries."},{"question":"What does an outbox transaction combine?","options":["Model weights and embeddings","Business state and a pending event","Private reasoning and messages"],"answer":1,"explanation":"A workflow requests charge invoice I-7, records the planned activity and later captures its result. A crash after scheduling permits replay of the workflow history without rescheduling the effect as a new intent. The activity may still execute more than once, so use an operation key at the remote boundary."},{"question":"Why make activities idempotent?","options":["Delivery and retries can repeat","It prevents all outages","It changes context size"],"answer":0,"explanation":"In a relational design, transactional outbox writes business state and a pending event together, then relays it asynchronously. Consumers deduplicate because relay delivery may repeat. Version workflow code and handle replay compatibility when logic changes."}]
 lab: {"task":"Implement durable workflow with an idempotent activity.","acceptance":["Replay preserved history without duplicating effects."],"solution":"Use a fake activity service with unique keys, record activity result events and reconstruct the orchestrator from history after a simulated restart."}
-references: [{"title":"Temporal Workflow","url":"https://docs.temporal.io/workflows","author":"Temporal","type":"Primary source","version":"Rolling documentation","verifiedAt":"2026-12-19","status":"verified"}]
+references: [{"title":"Temporal Workflow","url":"https://docs.temporal.io/workflows","author":"Temporal","type":"Primary source","version":"Rolling documentation","verifiedAt":"2026-12-19","status":"verified"},{"title":"Transactional outbox pattern","url":"https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html","author":"AWS","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"},{"title":"Transactions","url":"https://www.postgresql.org/docs/19/tutorial-transactions.html","author":"PostgreSQL","type":"Technical documentation","version":"19","status":"verified","verifiedAt":"2026-12-19"},{"title":"Activities","url":"https://docs.temporal.io/activities","author":"Temporal","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"},{"title":"Event History","url":"https://docs.temporal.io/encyclopedia/event-history","author":"Temporal","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"}]
 lastReviewed: "2026-12-19"
 contentVersion: 2
 status: "draft"
@@ -38,6 +38,37 @@ A worker updates a run to approved and then publishes a queue message. A crash b
 Write the state transition and an outbox row in one database transaction. A relay reads committed rows, publishes each message and marks delivery. A crash after publishing but before marking can duplicate the message. Give each event a stable ID. The consumer can store that ID alongside its own state update in a local transaction.
 
 In a history-based workflow, replay reconstructs past decisions from recorded outcomes. Put network calls and other variable work behind activities. Preserve the operation identity across activity retries because the history store cannot atomically commit a remote service’s effect.
+
+## Commit state and outbox atomically
+
+Model a relay that may publish the same event twice and a consumer that deduplicates by stable event ID.
+
+```python
+db = {"status": "pending", "outbox": []}
+delivered = []
+consumer_seen = set()
+
+def approve(event_id):
+    db["status"] = "approved"
+    db["outbox"].append((event_id, "run.approved"))
+
+def relay_once(event_id, payload, mark_delivered=True):
+    delivered.append((event_id, payload))
+    if mark_delivered:
+        db["outbox"] = [row for row in db["outbox"] if row[0] != event_id]
+
+def consume(event_id):
+    if event_id in consumer_seen:
+        return "duplicate"
+    consumer_seen.add(event_id)
+    return "processed"
+
+approve("evt-1")
+relay_once("evt-1", "run.approved", mark_delivered=False)
+relay_once("evt-1", "run.approved", mark_delivered=True)
+assert [consume(e) for e, _ in delivered] == ["processed", "duplicate"]
+assert db["outbox"] == []
+```
 
 ## Summary
 

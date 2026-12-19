@@ -29,6 +29,15 @@ if (root / "dist").is_dir():
         path = root / "dist" / "learn" / module.lower() / slug / "index.html"
         assert path.is_file(), f"Missing route for {identity}"
     print("All 88 generated core lesson routes exist.")
+    labs_executed = 0
+    for identity, (_, slug) in expected.items():
+        lab_path = root / "dist" / "labs" / f"{slug}.py"
+        assert lab_path.is_file(), f"Missing downloadable Python lab for {identity}: {lab_path}"
+        result = subprocess.run([sys.executable, str(lab_path)], capture_output=True, text=True, timeout=10)
+        if result.returncode:
+            raise AssertionError(f"Generated lab {identity} ({slug}.py) failed: {result.stderr}")
+        labs_executed += 1
+    print(f"Executed all {labs_executed} generated downloadable Python labs.")
 
 from html.parser import HTMLParser
 from urllib.parse import urlsplit, unquote

@@ -8,7 +8,7 @@ estimatedMinutes: 25
 prerequisites: ["D4.05","D2.08"]
 objectives: ["Explain supervisor and its architectural purpose.","Implement multi-agent coordination with typed state, validation and failure tests."]
 glossary: [{"term":"Supervisor","definition":"A coordinator that assigns tasks and merges worker results."},{"term":"Invariant","definition":"A required property that must hold across valid state transitions."}]
-visualizationIds: ["workflow"]
+visualizationIds: ["case"]
 quiz: [{"question":"What is a supervisor's role?","options":["Coordinate tasks and merge results","Become the embedding model","Grant unrestricted access"],"answer":0,"explanation":"Multi-agent designs can use supervisor-worker, handoff or peer collaboration. Each worker needs an explicit role, bounded input, output contract and resource ownership. More workers create extra communication, latency and potentially correlated errors."},{"question":"Why might multiple agents fail similarly?","options":["They are always independent","Correlated training and context errors","They share no information"],"answer":1,"explanation":"An implementer edits a local fixture; a reviewer checks the diff and tests and returns structured findings. The coordinator verifies findings against the source and applies a limited revision cycle. Two independent workers may both inherit the same model's blind spots; agreement is insufficient evidence of correctness."},{"question":"How to judge the final outcome?","options":["Objective acceptance tests","Worker consensus alone","Longest transcript"],"answer":0,"explanation":"Compare with a single-agent baseline and objective graders. Parallelize independent subtasks, manage shared files with ownership or isolated workspaces, bound messaging and cancellations, and audit any delegated capabilities."}]
 lab: {"task":"Build a reviewer/implementer pair and compare a single-agent baseline.","acceptance":["Use objective tests, scoped inputs and bounded revision."],"solution":"Provide typed findings, isolate artifact ownership and evaluate the final fixture rather than accepting agreement."}
 references: [{"title":"Building effective agents","url":"https://www.anthropic.com/research/building-effective-agents","author":"Anthropic","type":"Primary source","version":"2024-12-19","verifiedAt":"2026-12-19","status":"verified"}]
@@ -38,6 +38,34 @@ A coordinator asks two workers to update the same document. One edits the cost s
 The coordinator merges nonoverlapping changes, verifies shared totals and publishes one new revision. If both edits change the executive summary, send that conflict to a designated owner. Preserve the worker artifacts so a failed merge need not rerun both models.
 
 Count communication cost too. Three workers each receiving a 4,000-token transcript duplicate 12,000 input tokens before doing any work. Measure a scoped alternative with a shared artifact reference and a 500-token task brief per worker.
+
+## Merge disjoint section edits safely
+
+Reject stale base revisions and conflicting edits to the same section while allowing nonoverlapping updates.
+
+```python
+def merge_edits(base_rev, doc, proposals):
+    merged = dict(doc)
+    touched = set()
+    for owner, rev, section, text in proposals:
+        if rev != base_rev:
+            raise ValueError(f"Stale revision from {owner}")
+        if section in touched:
+            raise ValueError(f"Conflict on {section}")
+        merged[section] = text
+        touched.add(section)
+    return base_rev + 1, merged
+
+doc = {"cost": "v7", "risk": "v7", "summary": "v7"}
+rev, out = merge_edits(7, doc, [("w1", 7, "cost", "new"), ("w2", 7, "risk", "new")])
+assert rev == 8 and out["cost"] == "new" and out["risk"] == "new"
+try:
+    merge_edits(7, doc, [("w1", 7, "summary", "a"), ("w2", 7, "summary", "b")])
+except ValueError as err:
+    assert "Conflict" in str(err)
+else:
+    raise AssertionError("Missed overlapping section edit")
+```
 
 ## Summary
 

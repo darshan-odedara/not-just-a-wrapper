@@ -39,6 +39,21 @@ Blind the model identity and provide the same supporting evidence and rubric. Re
 
 Changing the judge, rubric or reference text changes the measuring instrument. Regrade a fixed calibration set and report disagreements before joining results to an older time series.
 
+## Measure judge order consistency
+
+Swap pair order and separate consistent wins from position-biased flips.
+
+```python
+def order_consistency(a_both, b_both, first_pos_both):
+    total = a_both + b_both + first_pos_both
+    consistent = a_both + b_both
+    return consistent / total, first_pos_both / total
+
+consistency, flip_rate = order_consistency(28, 12, 10)
+assert consistency == 0.8
+assert flip_rate == 0.2
+```
+
 ## Summary
 
 Check order consistency and human agreement independently. A stable judge can still be systematically wrong.

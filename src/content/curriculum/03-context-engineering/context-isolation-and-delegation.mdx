@@ -41,6 +41,29 @@ A parent comparing two vendor proposals needs price, renewal date and exclusions
 
 One child returns 120 per month, the other 1,200 per year. Comparing raw amounts favors the monthly quote. The parent converts to 1,440 and 1,200 per year only after checking currency and duration. A missing currency produces an unresolved comparison. Verify all returned spans against the document assigned to that child. A syntactically valid reference to the sibling document fails that check.
 
+## Validate the worker handoff
+
+The caller supplies the assigned document independently. Try substituting a sibling worker's source.
+
+```python
+def annual(assigned, result):
+    if result["source"] != assigned:
+        raise ValueError("Source outside assignment")
+    months = {"month": 12, "year": 1}
+    if result["currency"] != "USD":
+        raise ValueError("Cannot compare currencies")
+    return result["price"] * months[result["period"]]
+
+quote = dict(source="a", price=120, period="month", currency="USD")
+assert annual("a", quote) == 1440
+try:
+    annual("b", quote)
+except ValueError as error:
+    print(error)
+else:
+    raise AssertionError("Accepted a sibling source")
+```
+
 ## Summary
 
 Delegate bounded evidence extraction and keep cross-document normalization and authorization in the parent.

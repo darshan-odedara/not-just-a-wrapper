@@ -8,10 +8,10 @@ estimatedMinutes: 25
 prerequisites: ["D5.01","D5.05"]
 objectives: ["Explain source trace and its architectural purpose.","Implement harness source-code study with typed state, validation and failure tests."]
 glossary: [{"term":"Source trace","definition":"A documented execution path through actual versioned code and runtime events."},{"term":"Invariant","definition":"A required property that must hold across valid state transitions."}]
-visualizationIds: ["workflow"]
+visualizationIds: ["source"]
 quiz: [{"question":"What makes source study reproducible?","options":["Pinned commits and exact code locations","Project names alone","Unverified descriptions"],"answer":0,"explanation":"Compare Codex, OpenHands, OpenCode, Cline and Aider by tracing public repositories. Their entry points, interfaces and feature sets evolve; use a pinned Git commit for each study. Record where the request enters, how context and model adapters are built, where tool proposals are received and which boundary enforces execution policy."},{"question":"What should a source trace follow?","options":["Invented hidden reasoning","Actual call and state path","Only UI screenshots"],"answer":1,"explanation":"Trace a simple read-only task across each system: command input→session initialization→model request→tool routing→executor→result/state→display. Inspect actual functions and files at the chosen revision and run a local synthetic fixture when possible. Compare shell, structured patch, repository map, streaming and approval interfaces."},{"question":"What proves a recovery claim?","options":["Code plus restart tests","README adjectives","Maximum context length"],"answer":0,"explanation":"Do not infer durable execution merely from a persisted transcript. Locate recovery state, error handling and tests. Record architectural tradeoffs, verified code locations and known unknowns. Improve one feature in your own harness using measured behavior."}]
 lab: {"task":"Write a comparative source report for all five repositories.","acceptance":["Include immutable commit IDs and file/function links for each path."],"solution":"Use git checkout at a chosen commit, follow call graphs and verify observed events with fixture tests; compare concrete interfaces and recovery behavior."}
-references: [{"title":"openai/codex / codex-rs/core/src/tools/router.rs","url":"https://github.com/openai/codex/blob/8aedba0c4f5e0f52abb8e49388d9cc8b1f84ec1e/codex-rs/core/src/tools/router.rs","author":"openai","type":"Source code","version":"8aedba0c4f5e","verifiedAt":"2026-12-19","status":"verified"},{"title":"OpenHands/OpenHands / src/hooks/query/use-workspace-session.ts","url":"https://github.com/OpenHands/OpenHands/blob/ef8cc0d4707a153ca2a7eb3a642c6682bac441ae/src/hooks/query/use-workspace-session.ts","author":"OpenHands","type":"Source code","version":"ef8cc0d4707a","verifiedAt":"2026-12-19","status":"verified"},{"title":"anomalyco/opencode / packages/core/src/session/prompt.ts","url":"https://github.com/anomalyco/opencode/blob/7b6028ad2931825226c77bc2c5ab694b04c68808/packages/core/src/session/prompt.ts","author":"anomalyco","type":"Source code","version":"7b6028ad2931","verifiedAt":"2026-12-19","status":"verified"},{"title":"cline/cline / apps/cli/src/session/session.ts","url":"https://github.com/cline/cline/blob/9989d14323e87ca176c90916100e9437751b9129/apps/cli/src/session/session.ts","author":"cline","type":"Source code","version":"9989d14323e8","verifiedAt":"2026-12-19","status":"verified"},{"title":"Aider-AI/aider / aider/coders/base_coder.py","url":"https://github.com/Aider-AI/aider/blob/5dc9490bb35f9729ef2c95d00a19ccd30c26339c/aider/coders/base_coder.py","author":"Aider-AI","type":"Source code","version":"5dc9490bb35f","verifiedAt":"2026-12-19","status":"verified"}]
+references: [{"title":"openai/codex / codex-rs/core/src/tools/router.rs","url":"https://github.com/openai/codex/blob/8aedba0c4f5e0f52abb8e49388d9cc8b1f84ec1e/codex-rs/core/src/tools/router.rs#L106","author":"openai","type":"Source code","version":"8aedba0c4f5e","verifiedAt":"2026-12-19","status":"verified"},{"title":"OpenHands/OpenHands / src/hooks/query/use-workspace-session.ts","url":"https://github.com/OpenHands/OpenHands/blob/ef8cc0d4707a153ca2a7eb3a642c6682bac441ae/src/hooks/query/use-workspace-session.ts#L46","author":"OpenHands","type":"Source code","version":"ef8cc0d4707a","verifiedAt":"2026-12-19","status":"verified"},{"title":"anomalyco/opencode / packages/core/src/session/prompt.ts","url":"https://github.com/anomalyco/opencode/blob/7b6028ad2931825226c77bc2c5ab694b04c68808/packages/core/src/session/prompt.ts#L34","author":"anomalyco","type":"Source code","version":"7b6028ad2931","verifiedAt":"2026-12-19","status":"verified"},{"title":"cline/cline / apps/cli/src/session/session.ts","url":"https://github.com/cline/cline/blob/9989d14323e87ca176c90916100e9437751b9129/apps/cli/src/session/session.ts#L29","author":"cline","type":"Source code","version":"9989d14323e8","verifiedAt":"2026-12-19","status":"verified"},{"title":"Aider-AI/aider / aider/coders/base_coder.py","url":"https://github.com/Aider-AI/aider/blob/5dc9490bb35f9729ef2c95d00a19ccd30c26339c/aider/coders/base_coder.py#L88","author":"Aider-AI","type":"Source code","version":"5dc9490bb35f","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
 contentVersion: 2
 status: "draft"
@@ -42,6 +42,23 @@ Use the exact source links below. Begin with a read-only request to inspect a pr
 - Aider’s Coder class is an entry into edit-format selection. Compare the requested edit format with the class selected for the task.
 
 For each repository, record the revision, symbol, input, returned value and next unresolved call. A UI session surviving a restart tells you little about a pending write. Require a restart trace and independent workspace diff before marking recovery verified.
+
+## Separate code facts from runtime claims
+
+Record what a pinned snapshot establishes versus what still requires a restart test.
+
+```python
+evidence = {
+    "codex": {"symbol": "ToolRouter", "proves_dispatch": True, "proves_restart": False},
+    "openhands": {"symbol": "useWorkspaceSession", "proves_dispatch": False, "proves_restart": False},
+}
+
+def can_claim_recovery(record, restart_test_passed):
+    return bool(record["proves_restart"] or restart_test_passed)
+
+assert not can_claim_recovery(evidence["openhands"], False)
+assert can_claim_recovery(evidence["openhands"], True)
+```
 
 ## Summary
 

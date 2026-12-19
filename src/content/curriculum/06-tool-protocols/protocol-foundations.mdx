@@ -41,6 +41,23 @@ Suppose a client has requests 7 and 8 in flight. Response 8 arrives first. Resol
 
 A notification omits the ID entirely. Even if its method is missing, the server must not send a JSON-RPC response to the notification. A transport acknowledgment can still exist. Use a request when the application needs evidence that the operation succeeded.
 
+## Correlate response IDs
+
+These already parsed messages have valid envelopes. Only the request ID decides which outstanding operation can finish.
+
+```python
+pending = {7: "invoice", 8: "shipment"}
+def receive(response):
+    if ("result" in response) == ("error" in response):
+        raise ValueError("Require one result or error")
+    return pending.pop(response["id"], None)
+
+assert receive({"id": 8, "result": 0}) == "shipment"
+assert receive({"id": 8, "result": 0}) is None
+assert set(pending) == {7}
+assert receive({"id": 7, "error": {"code": -32601}}) == "invoice"
+```
+
 ## Summary
 
 Apply the protocol contract at the trusted application boundary and independently verify outcomes with representative fixtures.

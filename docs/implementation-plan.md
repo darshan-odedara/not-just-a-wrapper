@@ -54,19 +54,21 @@ Current limitations include draft-level depth for many M03–M15 lessons, limite
 
 ## Verification record
 
-- Astro static build generates 96 HTML pages, including all 88 required lesson routes and an optional prerequisite primer.
-- The content verifier confirms all 88 master IDs, executes 42 independent Python fixtures and checks 9,614 generated internal links including anchors.
-- The standalone capstone fixture passes assertions for stale approval rejection, denial before execution, crash recovery with one remote ticket, and replay.
-- ESLint and Astro type checking pass; IndexedDB tests cover persistence, validated backup round trips and configurable review intervals.
-- npm audit reports five moderate and four low dependency advisories in the SVG/CSS selector and KaTeX build-time chains; the reported automatic fixes require major downgrades of the selected Astro/MDX and math tooling. Re-evaluate as compatible upstream fixes become available.
+- Astro static build generates 96 HTML pages, including all 88 required lesson routes and an optional prerequisite primer, plus 88 downloadable Python labs under `/labs/`.
+- The content verifier (`scripts/verify-curriculum.py`, Python 3.13) confirms all 88 master IDs, executes all 88 embedded Python fixtures, executes all 88 generated downloadable Python labs in `dist/labs/`, and checks 9,925 generated internal links including anchors.
+- The standalone capstone fixture (`public/labs/agent-runtime.py`) passes assertions for stale approval rejection, denial before execution, crash recovery with one remote ticket, and replay.
+- ESLint and Astro type checking pass (43 files, 0 errors, 0 warnings, 0 hints); unit tests pass 6/6 (`storage.test.ts`, `quiz.test.ts`, `cases.test.ts`), covering IndexedDB persistence, validated backup round trips, configurable review intervals, quiz answer shuffling, and all 45 lesson-specific simulations.
+- `npm audit` reports 0 vulnerabilities after patching `css-what` and `katex` via `package.json` overrides.
 
-Correctness of all lesson-specific production integrations, pinned third-party SDK releases and full accessibility conformance are still pending. Source records are live-checked where used, with dated standards pinned when possible; rolling docs and repository references still need release/commit pinning. Do not promote draft status to reviewed without a content-level acceptance review.
+Correctness of all lesson-specific production integrations, pinned third-party SDK releases and full accessibility conformance are still pending. All 88 unique reference URLs are recorded with verification dates; rolling docs still need periodic re-verification. Do not promote draft status to reviewed without a content-level acceptance review.
 
-- Playwright ran ten passing tests, including all 88 lesson routes, full-text search, notes/progress reload, backup export/import, mobile navigation and theme, lifecycle controls, crash-recovery effects, quiz scoring and mastery. Regression checks include keyboard focus restoration, 320px layouts, 44 playground figures, retrieval eligibility, replay, exact transition budgets and protocol behavior.
+- Playwright ran 11 passing browser tests (1.0m), including the full 88-lesson phone-width sweep (360×800) verifying hydration, zero horizontal overflow, working `CaseLab` / `SourceLab` / `VisualLab` controls, solution reveals, 100% quiz scoring, and citations, plus full-text search, notes/progress reload, backup export/import, mobile navigation and theme, lifecycle controls, crash-recovery effects, and protocol exercises.
 
 ## Review follow-up
 
 The build varies quiz options deterministically while retaining the authored answer key. Immediate successful retries leave the current review date unchanged. The capstone resumes a saved intent without requesting another proposal. D6.01 and D6.07 now have separate JSON-RPC and A2A 1.0 exercises. Both lessons are at content version 2. Existing progress is preserved.
 
-All 88 lessons remain drafts. Shared fixtures still simplify several topics, especially provider abstraction, production evaluation and distributed infrastructure. Automated checks validate structure and selected behavior. They do not establish the correctness of every explanation, reference or lab solution.
+All 88 lessons now include a runnable, downloadable Python fixture, 45 lessons include dedicated interactive `CaseLab` scenarios (`experiments.ts` / `traces.ts`), and 2 lessons (`D4.09`, `D5.10`) include the pinned snapshot `SourceLab` comparison view. Header search and theme controls now wait for React hydration before accepting clicks.
+
+All 88 lessons remain drafts until a full content-level acceptance review, production SDK integration check, and accessibility audit are completed. Automated checks validate structure, links, executable fixtures, and selected runtime behaviors. They do not establish the correctness of every prose explanation or external integration.
 

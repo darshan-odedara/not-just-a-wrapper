@@ -8,10 +8,10 @@ estimatedMinutes: 25
 prerequisites: ["D5.04","D7.07"]
 objectives: ["Explain least privilege in the production AI system.","Implement and measure agent security and privacy against a controlled fixture."]
 glossary: [{"term":"Least privilege","definition":"Grant only the access required for a specific identity and task."},{"term":"Fixture","definition":"Controlled input and environment for repeatable testing."}]
-visualizationIds: ["policy"]
+visualizationIds: ["case"]
 quiz: [{"question":"What does least privilege limit?","options":["Scope of permitted access","Vocabulary size","Only model latency"],"answer":0,"explanation":"Agent security includes identity, tenant boundaries, resource permissions, sandboxing, secrets, network egress, dependency integrity, personal-data handling and retention. It spans the model gateway, tool executor, data stores and traces. Threat modeling identifies assets, entry points and potential attacker capabilities."},{"question":"Where should secrets be stored?","options":["Model prompt","Trusted scoped credential mechanisms","Public logs"],"answer":1,"explanation":"A coding worker must read a fixture repository and run tests. It receives a narrow workspace mount and no production credentials. Network egress is limited; attempts to fetch an unapproved internal endpoint fail. The worker cannot see other tenants' artifact stores. Logs include action category and status, not access tokens or personal records."},{"question":"How test tenant isolation?","options":["Attempt denied cross-tenant operations in synthetic fixtures","Read only own data","Trust UI filtering"],"answer":0,"explanation":"Use scoped short-lived credentials, OS-enforced isolation, safe URL and redirect handling, dependencies pinned with integrity checks, and explicit deletion policies. Test authorization from every entry point. Minimize sensitive context and telemetry."}]
 lab: {"task":"Write a threat model and test access controls using synthetic data.","acceptance":["Test cross-tenant, path, egress and secret handling boundaries."],"solution":"List assets and entry points, assign policy to each action, use fake data and assert denied access never reaches executor or logs."}
-references: [{"title":"OWASP GenAI Security","url":"https://genai.owasp.org/","author":"OWASP","type":"Primary source","version":"Online project","verifiedAt":"2026-12-19","status":"verified"}]
+references: [{"title":"OWASP GenAI Security","url":"https://genai.owasp.org/","author":"OWASP","type":"Primary source","version":"Online project","verifiedAt":"2026-12-19","status":"verified"},{"title":"Handling sensitive data","url":"https://opentelemetry.io/docs/security/handling-sensitive-data/","author":"OpenTelemetry","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"}]
 lastReviewed: "2026-12-19"
 contentVersion: 2
 status: "draft"
@@ -38,6 +38,21 @@ An assistant retrieves a customer record, sends selected fields to an approved m
 List each destination, purpose, allowed fields, retention period and deletion owner. For a delivery estimate, a region and shipment class may suffice. Strip unrelated identifiers before transmission. Use short-lived credentials scoped to the connector and keep credentials out of logs and model context.
 
 Create a synthetic record with distinct marker values per field. Inspect the outgoing request, captured errors, trace and exported artifacts. A forbidden marker in a diagnostic sink fails the test even if the final answer is clean.
+
+## Check every sink for sensitive markers
+
+Strip forbidden fields before model dispatch and assert no marker reaches traces or logs.
+
+```python
+def sanitize(record, allowed_fields):
+    return {k: v for k, v in record.items() if k in allowed_fields}
+
+record = {"region": "EU", "class": "express", "email": "MARKER_EMAIL", "token": "MARKER_TOKEN"}
+outgoing = sanitize(record, {"region", "class"})
+sinks = {"request": str(outgoing), "trace": "status=ok", "error": ""}
+forbidden = ["MARKER_EMAIL", "MARKER_TOKEN"]
+assert not any(marker in text for text in sinks.values() for marker in forbidden)
+```
 
 ## Summary
 

@@ -8,7 +8,7 @@ estimatedMinutes: 25
 prerequisites: ["D8.04","D5.01","D8.07"]
 objectives: ["Explain architecture decision record in the production AI system.","Implement and measure agent design review against a controlled fixture."]
 glossary: [{"term":"Architecture decision record","definition":"A concise record of a consequential decision, context, alternatives and evidence."},{"term":"Fixture","definition":"Controlled input and environment for repeatable testing."}]
-visualizationIds: ["release"]
+visualizationIds: ["case"]
 quiz: [{"question":"What should autonomy selection depend on?","options":["Measured task need and constraints","Framework popularity","Number of agents"],"answer":0,"explanation":"Review a proposed agent architecture against task uncertainty, available tools, action impact, runtime durability, latency, cost, data policy, evaluation and operations. Consider whether a deterministic workflow or simple model call can meet the requirement. Record tradeoffs using comparable fixture outcomes."},{"question":"What belongs in an ADR?","options":["Only code output","Decision, context, alternatives and evidence","All raw secrets"],"answer":1,"explanation":"A fixed workflow solves 85 of 100 tasks at lower cost, while a dynamic agent solves 90 but makes two unauthorized action proposals that the host blocks. The architecture review examines which tasks require flexibility, whether increased latency/cost is acceptable, and whether policy controls and evaluation evidence support deployment."},{"question":"What validates a design?","options":["Outcome and failure tests","Component diagram alone","Agent claims"],"answer":0,"explanation":"Select the smallest adequate autonomy and scope, require task acceptance and realistic failure testing, and track unresolved risks. Use explicit ADRs for authorization, memory, persistence and routing; revisit when evidence or requirements change."}]
 lab: {"task":"Write an ADR and benchmark a workflow against a bounded agent.","acceptance":["Record actual task success, cost and policy outcomes."],"solution":"Compare identical tasks, evaluate constraints, write a decision with rejected alternatives and evidence."}
 references: [{"title":"Building effective agents","url":"https://www.anthropic.com/research/building-effective-agents","author":"Anthropic","type":"Primary source","version":"2024-12-19","verifiedAt":"2026-12-19","status":"verified"},{"title":"Harness design for long-running apps","url":"https://www.anthropic.com/research/harness-design-long-running-apps","author":"Anthropic","type":"Primary source","version":"2026-03-24","verifiedAt":"2026-12-19","status":"verified"}]
@@ -38,6 +38,22 @@ A deterministic workflow resolves 760 of 1,000 cases at 0.01 each. An agent reso
 The hybrid estimate depends on actual routing. An agent that succeeds on easy tasks may fail on exactly those cases the workflow escalates. Replay the unresolved subset rather than multiplying by overall agent accuracy. Include human review costs, duplicate effects and escalation delays.
 
 Document the decision and the trigger to reconsider it, such as rising unresolved volume or declining safety on a critical slice.
+
+## Calculate hybrid design economics
+
+Price the hybrid path by routing only the unresolved fraction of cases to the agent.
+
+```python
+total = 1000
+workflow_ok = 760
+wf_cost = total * 0.01
+agent_cost_all = total * 0.04
+hybrid_cost = wf_cost + (total - workflow_ok) * 0.04
+incremental_resolutions = 850 - workflow_ok
+assert round(agent_cost_all - wf_cost, 2) == 30.0
+assert round((agent_cost_all - wf_cost) / incremental_resolutions, 2) == 0.33
+assert round(hybrid_cost, 2) == 19.6
+```
 
 ## Summary
 

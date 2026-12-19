@@ -8,7 +8,7 @@ estimatedMinutes: 25
 prerequisites: ["D7.02","D5.07"]
 objectives: ["Explain tenant isolation in the production AI system.","Implement and measure multi-tenancy and data architecture against a controlled fixture."]
 glossary: [{"term":"Tenant isolation","definition":"Preventing one organization's data or resource access from crossing into another scope."},{"term":"Fixture","definition":"Controlled input and environment for repeatable testing."}]
-visualizationIds: ["policy"]
+visualizationIds: ["case"]
 quiz: [{"question":"Where must tenant scope apply?","options":["State, retrieval, artifacts and caches","Only UI color","Only user instructions"],"answer":0,"explanation":"Data architecture must scope runs, messages, artifacts, indexes, cache keys and usage to authenticated tenants. Database row-level security can enforce allowed rows using access policies; application-level checks and separate credentials complement it. Object storage references require authorization before retrieval."},{"question":"What is RLS?","options":["A sampling algorithm","Database row-level security","A model family"],"answer":1,"explanation":"A request authenticated for tenant A tries to read run B-123 belonging to B. The database policy checks tenant_id using a trusted identity mapping and returns no unauthorized row. A vector search must also restrict candidates and cache by tenant. Administrative bypass roles and connection pooling require special consideration."},{"question":"What can deletion need to cover?","options":["Original and derived data","UI transcript only","Only cache metadata"],"answer":0,"explanation":"Use tenant-scoped unique constraints and quotas to reduce noisy-neighbor effects. Encrypt where required, minimize sensitive records and implement retention/deletion across relational rows, embeddings, artifacts and cache. Verify isolated reads and writes in tests."}]
 lab: {"task":"Test cross-tenant access denial and deletion cascade in a synthetic database.","acceptance":["Prove unauthorized rows, artifact URLs and retrieval records are unavailable."],"solution":"Use composite tenant/resource keys and RLS policies with scoped roles, plus integration tests covering reads, writes and deletion."}
 references: [{"title":"Row Security Policies","url":"https://www.postgresql.org/docs/19/ddl-rowsecurity.html","author":"PostgreSQL","type":"Primary source","version":"19","verifiedAt":"2026-12-19","status":"verified"}]
@@ -38,6 +38,25 @@ Tenant A and tenant B both have document 42. A database lookup scoped by tenant 
 In PostgreSQL, test row policies using the application role. Owners normally bypass row security unless forced, and privileged roles have special behavior. Exercise insert and update policies as well as reads. With a connection pool, keep request-specific settings transaction-local and test alternating tenants on one connection.
 
 Isolation also concerns capacity. With ten worker slots and a per-tenant ceiling of six, one busy tenant cannot consume all slots. Decide whether idle capacity may be borrowed and how quickly it must be returned.
+
+## Prevent colliding IDs across tenants
+
+Include tenant scope in cache keys and enforce per-tenant slot caps.
+
+```python
+cache = {}
+def put_doc(tenant, doc_id, body):
+    cache[(tenant, doc_id)] = body
+
+def get_doc(tenant, doc_id):
+    return cache.get((tenant, doc_id))
+
+put_doc("A", 42, "alpha")
+put_doc("B", 42, "beta")
+assert get_doc("A", 42) == "alpha"
+assert get_doc("B", 42) == "beta"
+assert get_doc("C", 42) is None
+```
 
 ## Summary
 

@@ -8,7 +8,7 @@ estimatedMinutes: 25
 prerequisites: ["D5.04","D6.09"]
 objectives: ["Explain repository map and its architectural purpose.","Implement coding agent interfaces with typed state, validation and failure tests."]
 glossary: [{"term":"Repository map","definition":"A compact index of files, symbols and relationships used to guide repository navigation."},{"term":"Invariant","definition":"A required property that must hold across valid state transitions."}]
-visualizationIds: ["workflow"]
+visualizationIds: ["case"]
 quiz: [{"question":"What reduces repository context load?","options":["Targeted symbol and file search","Sending every file every turn","Saving all files in model weights"],"answer":0,"explanation":"A coding agent needs tools to inspect a project, locate definitions and usages, edit files precisely, run tests and inspect diffs. A repository map helps find relevant paths without placing every file in context. Symbol search is often more precise than unrestricted directory traversal."},{"question":"Why inspect git diff?","options":["Increase prompt cost","Verify actual changes and scope","Skip tests"],"answer":1,"explanation":"For a bug in parse_config, search symbol definitions and call sites, read bounded ranges, reproduce the failing test, prepare a patch, apply it against the expected version and run targeted verification. Inspect git diff to ensure no unrelated edits. Return observed test outputs and source references."},{"question":"What makes a patch safer?","options":["Expected context and bounded path checks","Blind replacement","Unlimited write authority"],"answer":0,"explanation":"Structured patch tools constrain edits and can detect stale context. Shell commands are expressive but may be broad or unstable across environments. Provide clear errors, output limits and stable file/line identifiers. Verify actual state after failure or context reset."}]
 lab: {"task":"Build read/search/patch tools for a synthetic repo.","acceptance":["Reject path escapes and stale patch context."],"solution":"Use bounded file readers, indexed symbol search and patch preconditions; run deterministic tests and inspect diffs."}
 references: [{"title":"SWE-agent","url":"https://arxiv.org/abs/2405.15793v3","author":"Yang et al.","type":"Primary source","version":"v3","verifiedAt":"2026-12-19","status":"verified","publishedAt":"6 May 2024"}]
@@ -38,6 +38,22 @@ A bug report says a parser drops a final line without a trailing newline. Search
 Apply a narrow change against an expected file revision. If the file changed during the read, reload and recompute the patch. Run cases with a trailing newline, no trailing newline, empty input and consecutive blank lines. Preserve the original meaning of an intentional empty line.
 
 Inspect the final diff and rerun in a clean checkout. A test that passed only because of an untracked fixture is evidence of an incomplete patch.
+
+## Preserve trailing and blank lines
+
+Bind the patch to a revision and verify behavior with and without a trailing newline.
+
+```python
+def split_records(text):
+    if text == "":
+        return []
+    return text.splitlines()
+
+assert split_records("a\nb\n") == ["a", "b"]
+assert split_records("a\nb") == ["a", "b"]
+assert split_records("") == []
+assert split_records("a\n\nb") == ["a", "", "b"]
+```
 
 ## Summary
 

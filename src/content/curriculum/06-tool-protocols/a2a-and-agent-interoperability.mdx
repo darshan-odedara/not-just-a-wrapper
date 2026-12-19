@@ -46,6 +46,26 @@ Cancellation is a request. If completion wins the race, the service can reject c
 
 Pin a supported interface revision, implement typed task records and deterministic status transitions, validate permissions and write contract tests.
 
+## Reduce task updates
+
+Use simplified local state names. A duplicate snapshot must leave the artifact set unchanged. Actual bindings use their own wire representations.
+
+```python
+def project(events):
+    state, artifacts = "working", set()
+    for status, artifact in events:
+        if state in {"completed", "canceled"} and status != state:
+            raise ValueError("Terminal task")
+        state = status
+        if artifact:
+            artifacts.add(artifact)
+    return state, artifacts
+
+done = ("completed", "A2")
+assert project([("input_required", None), ("working", None), done, done]) == ("completed", {"A2"})
+assert project([("canceled", None)]) == ("canceled", set())
+```
+
 ## Summary
 
 Apply the protocol contract at the trusted application boundary and independently verify outcomes with representative fixtures.

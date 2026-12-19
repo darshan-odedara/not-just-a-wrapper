@@ -43,6 +43,24 @@ Resolve item identity first. Search the allowed policy revision for both general
 
 Remove the catalog record in a second test. The correct response now requests the missing classification. Treating every discount as final sale would introduce an unsupported business rule.
 
+## Require the right evidence set
+
+A missing classification requires a follow-up even when the general policy is available.
+
+```python
+def answer(category, spans):
+    if category not in {"standard", "final"}:
+        return "ask for classification"
+    required = {"general"} if category == "standard" else {"general", "exception"}
+    if not required <= spans:
+        return "insufficient evidence"
+    return "excluded" if category == "final" else "30 days"
+
+assert answer(None, {"general"}) == "ask for classification"
+assert answer("final", {"general"}) == "insufficient evidence"
+assert answer("final", {"general", "exception"}) == "excluded"
+```
+
 ## Summary
 
 A grounded answer may depend on joining a policy with a separately verified fact about the user’s case.

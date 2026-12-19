@@ -11,7 +11,7 @@ glossary: [{"term":"Webhook","definition":"An external event notification delive
 visualizationIds: ["webhook"]
 quiz: [{"question":"What should drive pagination?","options":["Provider continuation links or cursors","Guessing the last URL","A random model response"],"answer":0,"explanation":"Use provider-supplied continuation links or cursor tokens rather than inventing page URLs. Respect rate limits, use conditional requests when available and back off on transient errors. Verify webhook authentication and event identity before handling, record deduplication keys and acknowledge after durable acceptance. Scope credentials to the minimal operation set."},{"question":"How should rate limits be handled?","options":["Immediate unlimited retry","Honor provider hints and bounded retries","Disable auth"],"answer":1,"explanation":"Three pages contain 25, 25 and 7 issues; a service must follow the final continuation and return 57 unique records. A duplicate webhook delivered twice must trigger one logical effect. If a page request receives a temporary rate limit response, wait based on provider hints rather than retrying immediately."},{"question":"What protects repeated webhook processing?","options":["Deduplication and idempotent handler design","Longer descriptions","No event IDs"],"answer":0,"explanation":"Agent integrations with issue trackers, repositories and databases need more than a successful API call. Pagination, rate limits, subscription delivery, access scope and error handling determine whether an adapter is robust."}]
 lab: {"task":"Implement a read-only issue adapter over deterministic fixtures.","acceptance":["Test all pages, rate-limit retry and duplicate deliveries.","Avoid state-changing API calls in the lab."],"solution":"Represent a page with records and next cursor, loop with a maximum and deduplicate stable IDs. Simulate a transient error and honor the supplied retry delay."}
-references: [{"title":"GitHub API best practices","url":"https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api","author":"GitHub","type":"Primary source","version":"Rolling documentation","verifiedAt":"2026-12-19","status":"verified"}]
+references: [{"title":"GitHub API best practices","url":"https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api","author":"GitHub","type":"Primary source","version":"Rolling documentation","verifiedAt":"2026-12-19","status":"verified"},{"title":"Best practices for using webhooks","url":"https://docs.github.com/en/webhooks/using-webhooks/best-practices-for-using-webhooks","author":"GitHub","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"}]
 lastReviewed: "2026-12-19"
 contentVersion: 2
 status: "draft"
@@ -42,6 +42,27 @@ A connector receives issue updates 42, 44 and 43 in that order. The numbers here
 If the provider exposes no reliable revision, use a notification as a hint to fetch current state. A periodic paginated scan can recover missed events. Persist the next cursor in the same transaction as the processed page so a restart neither skips data nor requires a full rescan.
 
 For a rate-limited page, retain the cursor and respect the provider’s retry guidance. Bound concurrent page fetches per installation. A busy repository should not consume the entire connector budget.
+
+## Process reordered deliveries
+
+Use synthetic monotone source versions. Repeating a delivery and receiving an older revision should both preserve the current state.
+
+```python
+seen = set()
+state = {}
+for delivery, revision, label in [
+    ("a", 42, "open"),
+    ("c", 44, "closed"),
+    ("b", 43, "pending"),
+    ("c", 44, "closed"),
+]:
+    if delivery in seen:
+        continue
+    if revision > state.get("revision", -1):
+        state = {"revision": revision, "label": label}
+    seen.add(delivery)
+assert len(seen) == 3 and state["label"] == "closed"
+```
 
 ## Summary
 

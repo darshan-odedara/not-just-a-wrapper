@@ -8,7 +8,7 @@ estimatedMinutes: 20
 prerequisites: ["D2.01"]
 objectives: ["Write clear task and failure contracts.","Evaluate instruction changes against ambiguous and adversarial fixtures."]
 glossary: [{"term":"Output contract","definition":"Explicit shape and semantics an application expects."},{"term":"Provenance","definition":"Recorded origin and identity of information."}]
-visualizationIds: ["context"]
+visualizationIds: ["case"]
 quiz: [{"question":"What is the purpose of an example?","options":["Clarify patterns and edge cases","Grant new permissions","Change model weights at inference"],"answer":0,"explanation":"In-context examples specify expected behavior."},{"question":"How should missing evidence be handled?","options":["Invent plausible values","Use the declared abstention or null behavior","Always output an empty string"],"answer":1,"explanation":"A meaningful failure contract avoids ungrounded values."},{"question":"Are delimiters a security boundary?","options":["No","Yes, if XML","Always with Markdown"],"answer":0,"explanation":"Trusted runtime checks enforce actual boundaries."}]
 lab: {"task":"Design a structured extraction prompt and test ten ambiguous/adversarial fixtures.","acceptance":["Report schema and semantic accuracy separately.","Include missing fields and injection-like text as input data."],"solution":"Define a JSON schema plus written evidence rules; label fixtures and compare prompt revisions with a fixed test set. Add a business-rule validator."}
 references: [{"title":"Effective context engineering for AI agents","url":"https://www.anthropic.com/research/effective-context-engineering-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2025-09-29","verifiedAt":"2026-12-19","status":"verified"}]
@@ -42,6 +42,26 @@ Do not rely on prompts to enforce access control or secrets. Version instruction
 Try this contract. Return a date only for an explicit delivery event with a full calendar date. Copy the supporting phrase. Return missing for estimates, and conflict when two actual delivery dates disagree. A parser checks the calendar date and verifies that the quoted text occurs in the input.
 
 Use three examples with the same date but different verbs. “Ordered on May 3, 2026” and “Expected May 3, 2026” both yield missing. “Delivered May 3, 2026” yields 2026-05-03. Vary one cue at a time so the next failure tells you which rule to revise.
+
+## Turn examples into a regression suite
+
+This small reference parser accepts one English date format. It establishes expected behavior for the fixture before evaluating a model.
+
+```python
+import re
+from datetime import datetime
+
+def extract(text):
+    dates = re.findall(r"Delivered ([A-Za-z]+ \d{1,2}, \d{4})", text)
+    values = {datetime.strptime(d, "%B %d, %Y").date() for d in dates}
+    if len(values) > 1:
+        return "conflict"
+    return str(next(iter(values))) if values else "missing"
+
+assert extract("Expected May 3, 2026") == "missing"
+assert extract("Delivered May 3, 2026") == "2026-05-03"
+assert extract("Delivered May 3, 2026. Delivered May 4, 2026") == "conflict"
+```
 
 ## Summary
 

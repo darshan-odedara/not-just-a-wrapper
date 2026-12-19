@@ -43,6 +43,27 @@ Run the original query and a synonym branch for “telephone assistance”. Merg
 
 A hypothetical generated answer can serve as a search vector. Keep that text outside the evidence set. To assess the rewrite, count new relevant plans found and newly introduced constraint violations on the same questions.
 
+## Apply exact constraints after expansion
+
+The candidate lists overlap. An absent support flag is unknown and cannot establish exclusion.
+
+```python
+records = {
+    "A": ("EU", 40, False),
+    "B": ("EU", 45, None),
+    "C": ("EU", 50, False),
+    "D": ("US", 20, False),
+}
+branches = [["B", "A"], ["A", "C", "D"]]
+ids = dict.fromkeys(key for branch in branches for key in branch)
+eligible = []
+for key in ids:
+    region, price, phone = records[key]
+    if region == "EU" and price < 50 and phone is False:
+        eligible.append(key)
+assert eligible == ["A"]
+```
+
 ## Summary
 
 A rewrite may change search vocabulary while the original constraints remain binding.

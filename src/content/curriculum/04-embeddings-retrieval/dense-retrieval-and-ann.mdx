@@ -41,6 +41,24 @@ For one query the exact top four are A, B, C and D. A graph search returns A, C,
 
 In a hierarchical graph, sparse upper layers provide long jumps. Search descends toward a promising region, then explores more candidates at the dense base layer. A small candidate frontier can stop near a locally attractive point. Increase query-time breadth and measure exact overlap and tail latency with indexing parameters fixed. Apply identical eligibility filters to the exact baseline. Otherwise an apparent ANN miss may be an intentional permission exclusion.
 
+## Compute two kinds of recall
+
+Replace the approximate list with the exact neighbors. Observe whether utility to a human improves.
+
+```python
+def recall(results, gold):
+    if not gold:
+        raise ValueError("Define an empty-label policy")
+    return len(set(results) & gold) / len(gold)
+
+exact = set("ABCD")
+useful = set("CEF")
+approx = list("ACEF")
+assert recall(approx, exact) == 0.5
+assert recall(approx, useful) == 1
+assert recall(exact, useful) == 1 / 3
+```
+
 ## Summary
 
 Benchmark graph approximation against exact search and semantic relevance against independent labels.

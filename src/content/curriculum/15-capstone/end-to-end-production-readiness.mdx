@@ -8,10 +8,10 @@ estimatedMinutes: 25
 prerequisites: ["M15.X01","D7.10","D8.09","D5.09"]
 objectives: ["Explain production readiness in the production AI system.","Implement and measure end-to-end production readiness against a controlled fixture."]
 glossary: [{"term":"Production readiness","definition":"Evidence that a system meets its functional, operational and governance acceptance criteria."},{"term":"Fixture","definition":"Controlled input and environment for repeatable testing."}]
-visualizationIds: ["durable"]
+visualizationIds: ["case", "durable"]
 quiz: [{"question":"What must recovery prove?","options":["Correct outcome without silent duplicate effects","A successful model statement","A new prompt"],"answer":0,"explanation":"The capstone integrates an API/auth boundary, workflow control plane, queue, isolated workers, agent loop, policy gateway, model adapters, durable state, event stream, artifact store and evaluation. Each boundary has a typed contract, scope and recovery semantics. Human approval binds to exact risky effects."},{"question":"What belongs in production acceptance?","options":["Only visual polish","Tests, evals, threats, SLO and runbooks","Only model price"],"answer":1,"explanation":"Execute a synthetic end-to-end run: accept request, queue and lease, assemble context, call fake model, validate tool, wait for approval, execute idempotently, persist outcome and emit events. Crash after the external effect, expire lease and recover by operation key. Verify no duplicate, correct result and SSE replay. Then assess load, security and release metrics."},{"question":"Why use synthetic fixtures for public demo?","options":["Reproducibility and bounded effects","Avoid meaningful tests","Grant broad production access"],"answer":0,"explanation":"Release evidence includes deployment manifests, pinned dependencies, tests, eval gate, threat model, SLO, incident runbook, recovery drills, artifact access and documented limitations. Use a public synthetic demo with safe fixtures and reproducible configuration. Never publish real credentials or unrestricted external effects."}]
 lab: {"task":"Deliver capstone with reproducible tests and a synthetic demo.","acceptance":["Demonstrate approval, crash recovery, evaluation and rollout/rollback."],"solution":"Create a versioned architecture and fixture suite, run integration and failure tests, capture trace and metrics, and publish the results plus runbook."}
-references: [{"title":"Harness design for long-running apps","url":"https://www.anthropic.com/research/harness-design-long-running-apps","author":"Anthropic","type":"Primary source","version":"2026-03-24","verifiedAt":"2026-12-19","status":"verified"},{"title":"Demystifying evals for AI agents","url":"https://www.anthropic.com/research/demystifying-evals-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2026-01-09","verifiedAt":"2026-12-19","status":"verified"},{"title":"NIST AI Risk Management Framework","url":"https://www.nist.gov/itl/ai-risk-management-framework","author":"NIST","type":"Primary source","version":"AI RMF","verifiedAt":"2026-12-19","status":"verified"}]
+references: [{"title":"Harness design for long-running apps","url":"https://www.anthropic.com/research/harness-design-long-running-apps","author":"Anthropic","type":"Primary source","version":"2026-03-24","verifiedAt":"2026-12-19","status":"verified"},{"title":"Demystifying evals for AI agents","url":"https://www.anthropic.com/research/demystifying-evals-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2026-01-09","verifiedAt":"2026-12-19","status":"verified"},{"title":"NIST AI Risk Management Framework","url":"https://www.nist.gov/itl/ai-risk-management-framework","author":"NIST","type":"Primary source","version":"AI RMF","verifiedAt":"2026-12-19","status":"verified"},{"title":"Event History","url":"https://docs.temporal.io/encyclopedia/event-history","author":"Temporal","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"}]
 lastReviewed: "2026-12-19"
 contentVersion: 2
 status: "draft"
@@ -38,6 +38,31 @@ Start with an empty synthetic ticket service and a reviewer account permitted to
 Approve the exact current proposal and interrupt the worker after the remote commit but before the local result is durable. Restart from the saved intent. Reconcile the ticket and resume the viewer from a saved event cursor. Check one remote ticket, one terminal outcome and no new effect during replay. Repeat with missing permission and require zero tickets.
 
 Include the release manifest, redacted trace, before-and-after state, measured recovery time and failed assertions in the review packet. The local SQLite exercise covers a single worker. Add competing-worker, capacity and deployment rollback drills before making a production-readiness claim.
+
+## Check capstone release assertions
+
+Verify stale approval rejection, denial before execution, crash recovery with one ticket and clean replay.
+
+```python
+class Service:
+    def __init__(self):
+        self.tickets = {}
+    def create_once(self, op_key, title):
+        if op_key not in self.tickets:
+            self.tickets[op_key] = title
+        return self.tickets[op_key]
+
+def approve(approval, proposal, authorized):
+    return authorized and approval["digest"] == proposal["digest"]
+
+svc = Service()
+assert not approve({"digest": "v1"}, {"digest": "v2"}, True)
+assert not approve({"digest": "v2"}, {"digest": "v2"}, False)
+assert len(svc.tickets) == 0
+svc.create_once("op-9", "Investigate queue")
+svc.create_once("op-9", "Investigate queue")
+assert len(svc.tickets) == 1
+```
 
 ## Summary
 

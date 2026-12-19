@@ -8,10 +8,10 @@ estimatedMinutes: 25
 prerequisites: ["D5.09","D7.01"]
 objectives: ["Explain control plane in the production AI system.","Implement and measure distributed execution against a controlled fixture."]
 glossary: [{"term":"Control plane","definition":"Services coordinating work, policy, routing and state rather than performing each job's computation."},{"term":"Fixture","definition":"Controlled input and environment for repeatable testing."}]
-visualizationIds: ["infra"]
+visualizationIds: ["case", "infra"]
 quiz: [{"question":"What does at-least-once delivery allow?","options":["Duplicate messages","Exactly one effect guarantees","No failures"],"answer":0,"explanation":"A distributed runtime separates control-plane admission and scheduling from data-plane workers. Durable queues buffer load and may deliver tasks at least once. Each work item has a stable ID, attempt number, lease owner and deadline. Workers heartbeat, record results and acknowledge only after durable state."},{"question":"When acknowledge a durable job?","options":["Before any work","After result commit or defined responsibility transfer","After deleting state"],"answer":1,"explanation":"If a worker crashes after result persistence but before queue acknowledgement, the message may be delivered again. The next worker checks the durable operation record and completes without repeating the effect. Use unique constraints or compare-and-set for state, plus remote idempotency/reconciliation for external services."},{"question":"What protects stale worker writes?","options":["Ownership epoch/fencing","A model prompt","Queue length"],"answer":0,"explanation":"Design for queue backlog, worker failure, duplicate delivery and uneven tenant traffic. Fencing protects stale writes, and cancellation must be checked at execution boundaries. Measure queue age and throughput before scaling."}]
 lab: {"task":"Build a queue-backed worker with fake at-least-once delivery and a crash test.","acceptance":["Detect duplicate work and recover durable terminal state."],"solution":"Persist task ID, operation key, lease and outcome; acknowledge only after commit; inject crash before and after commit."}
-references: [{"title":"Temporal Workflow","url":"https://docs.temporal.io/workflows","author":"Temporal","type":"Primary source","version":"Rolling documentation","verifiedAt":"2026-12-19","status":"verified"}]
+references: [{"title":"Temporal Workflow","url":"https://docs.temporal.io/workflows","author":"Temporal","type":"Primary source","version":"Rolling documentation","verifiedAt":"2026-12-19","status":"verified"},{"title":"Transactional outbox pattern","url":"https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html","author":"AWS","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"},{"title":"Activities","url":"https://docs.temporal.io/activities","author":"Temporal","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"}]
 lastReviewed: "2026-12-19"
 contentVersion: 2
 status: "draft"
@@ -38,6 +38,32 @@ A queue delivers job J to worker A. A stores its result and crashes before ackno
 Now move the crash earlier, after a remote operation but before the result is stored. The same lookup finds nothing. Persist intent before dispatch and use the logical operation key for reconciliation. A unique local result row alone cannot prevent two remote writes.
 
 The control plane owns scheduling and reassignment. The data plane performs the work. During a control-plane interruption, a worker must respect its lease and stop committing after expiry. Count delivery attempts and unique effects separately.
+
+## Recover an unacknowledged job
+
+Check durable outcomes before re-executing and keep logical operation keys across retries.
+
+```python
+durable_results = {}
+remote_effects = []
+
+def run_job(job_id, op_key, crash_before_ack=False, crash_after_remote=False):
+    if job_id in durable_results:
+        return durable_results[job_id]
+    if op_key not in remote_effects:
+        remote_effects.append(op_key)
+    if crash_after_remote:
+        return "crashed_before_store"
+    durable_results[job_id] = f"done:{op_key}"
+    if crash_before_ack:
+        return "crashed_before_ack"
+    return durable_results[job_id]
+
+assert run_job("J1", "op-1", crash_after_remote=True) == "crashed_before_store"
+assert run_job("J1", "op-1", crash_before_ack=True) == "crashed_before_ack"
+assert run_job("J1", "op-1") == "done:op-1"
+assert remote_effects == ["op-1"]
+```
 
 ## Summary
 

@@ -8,7 +8,7 @@ estimatedMinutes: 25
 prerequisites: ["D5.05","D5.07"]
 objectives: ["Explain agent-computer interface and its architectural purpose.","Implement agent-computer interface design with typed state, validation and failure tests."]
 glossary: [{"term":"Agent-computer interface","definition":"Tool contracts through which an agent observes and acts on an execution environment."},{"term":"Invariant","definition":"A required property that must hold across valid state transitions."}]
-visualizationIds: ["workflow"]
+visualizationIds: ["case"]
 quiz: [{"question":"What characterizes a useful tool contract?","options":["Clear bounded arguments and recoverable errors","Vague all-purpose descriptions","Unrestricted execution"],"answer":0,"explanation":"Agent-computer interfaces determine which actions are expressible and how feedback reaches a model. Broad shell interfaces are flexible but can create large output and unstable commands. Structured tools make operations clear, bounded and easier to validate. Good designs expose task-relevant affordances and actionable failures."},{"question":"What should comparison hold constant?","options":["Only tool names","Task fixtures and model configuration","Nothing"],"answer":1,"explanation":"Compare two editing tools on a repository task: shell commands manipulating lines versus a patch operation with path, expected text and replacement. The patch tool can reject stale context with an explicit error, while a broad command may partially modify state before failing. Measure success, invalid actions, retries and token overhead."},{"question":"Who checks permission for interface actions?","options":["Host runtime","UI labels alone","Model output directly"],"answer":0,"explanation":"Use stable references, clear parameter constraints, separate read and write capabilities and cap outputs. Return enough context to recover from errors without sending huge files. Enforce permissions independently and benchmark interfaces under identical tasks."}]
 lab: {"task":"Benchmark two editing interfaces on identical synthetic tasks.","acceptance":["Report success, invalid proposals, tool calls and total tokens."],"solution":"Implement bounded fake shell and structured patch interfaces with common fixtures; inject stale context and compare outcomes."}
 references: [{"title":"SWE-agent","url":"https://arxiv.org/abs/2405.15793v3","author":"Yang et al.","type":"Primary source","version":"v3","verifiedAt":"2026-12-19","status":"verified","publishedAt":"6 May 2024"}]
@@ -38,6 +38,25 @@ A patch replaces a line that occurs twice. A generic text replacement might chan
 Compare two interfaces using the same initial workspace and a stub model. Record calls, bytes returned, whether a stale edit was refused and the final diff. Reading 60,000 bytes before each of four edits transfers 240,000 bytes. Four 1,500-byte targeted reads transfer 6,000 bytes, but may omit important callers. Include a cross-file test to expose that tradeoff.
 
 An actionable error states what failed and which observation can resolve it. Cap retries and stop when repeated attempts leave state unchanged.
+
+## Reject ambiguous patches explicitly
+
+Return line locations and the current revision when a target snippet matches more than once.
+
+```python
+def apply_patch(text, revision, old, new, expected_matches=1):
+    positions = [i for i, line in enumerate(text.splitlines(), 1) if line == old]
+    if len(positions) != expected_matches:
+        return {"status": "ambiguous", "revision": revision, "lines": positions}
+    updated = text.replace(old, new, 1)
+    return {"status": "applied", "revision": revision + 1, "text": updated}
+
+doc = "return ok\nlog()\nreturn ok"
+res = apply_patch(doc, 3, "return ok", "return done")
+assert res == {"status": "ambiguous", "revision": 3, "lines": [1, 3]}
+ok = apply_patch("return a\nreturn b", 3, "return b", "return c")
+assert ok["status"] == "applied" and ok["revision"] == 4
+```
 
 ## Summary
 

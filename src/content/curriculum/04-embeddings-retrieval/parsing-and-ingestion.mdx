@@ -41,6 +41,28 @@ A PDF contains a price column labeled “USD thousands”. A parser extracts row
 
 Build a fixture with a repeated page header, a merged cell and an OCR-only row. Assert row count and units, then resolve each citation back to the rendered page. Stage the new index under a revision ID and switch the active pointer after validation. If a document is revoked during processing, exclude it through the authorization layer immediately and discard the stale indexing job.
 
+## Preserve units and offsets
+
+The rendered row and its normalized amount share the same origin. A changed revision invalidates the offsets.
+
+```python
+text = "USD thousands\nNorth, 42\nSouth, 17"
+start = text.index("North")
+end = text.index("\n", start)
+row = text[start:end]
+record = dict(
+    source="table-v1",
+    span=(start, end),
+    heading=text.splitlines()[0],
+    raw=row,
+)
+scale = {"USD thousands": 1000}
+amount = int(row.split(", ")[1]) * scale[record["heading"]]
+assert amount == 42000
+assert text[slice(*record["span"])] == "North, 42"
+print(record, amount)
+```
+
 ## Summary
 
 An ingestion test should reconstruct the meaning and location of every extracted value.

@@ -8,7 +8,7 @@ estimatedMinutes: 25
 prerequisites: ["D6.02","D6.07"]
 objectives: ["Explain contract test and the associated protocol boundary.","Implement and verify protocol compatibility and contracts with deterministic fixtures."]
 glossary: [{"term":"Contract test","definition":"An automated check of behavior across an integration boundary."},{"term":"Contract","definition":"Explicit agreed behavior and message shape between components."}]
-visualizationIds: ["protocol"]
+visualizationIds: ["case"]
 quiz: [{"question":"What makes a change potentially breaking?","options":["Removing or changing required semantics","Adding a permitted optional field","Correcting typography"],"answer":0,"explanation":"Classify changes as additive optional fields, changed semantics, removed fields or new required fields. Use explicit version declarations and capability negotiation where specified. For MCP, 2026-07-28 modern metadata and legacy initialize-based revisions need separate contract fixtures; automatic downgrade may discard required features. For A2A, select a supported interface and validate version-related errors."},{"question":"What should version mismatch do?","options":["Execute any request anyway","Return an explicit error or supported negotiation","Delete prior data"],"answer":1,"explanation":"A server adds an optional description field to a tool result; tolerant clients can ignore it under a schema permitting extras. Renaming a required result field can break old parsers. Run an old-client fixture against the new server contract and a new-client fixture against supported older contracts."},{"question":"Why keep old fixtures?","options":["Detect regressions for supported clients","Avoid current documentation","Train model weights"],"answer":0,"explanation":"Protocol changes can alter required fields, permitted message directions, feature support and error semantics. Pin a specific protocol revision and SDK and validate against the authoritative schema. Compatibility means preserving required behavior of supported clients while introducing changes deliberately."}]
 lab: {"task":"Build integration contract tests with old and new fixtures.","acceptance":["Check required metadata and unknown optional fields.","Reject incompatible changes explicitly and document supported versions."],"solution":"Use JSON Schema validation, run matrix tests across declared client/server revisions, add fixtures for unsupported versions and missing required capabilities."}
 references: [{"title":"MCP versioning and compatibility","url":"https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning","author":"MCP project","type":"Primary source","version":"2026-07-28","verifiedAt":"2026-12-19","status":"verified"}]
@@ -42,6 +42,23 @@ A v1 caller sends a query string. Version 2 adds a required region field. An old
 Reverse the test for responses. A new server returns an extra diagnostic field. A tolerant reader may ignore it while a strict reader rejects it. New enum values also require an explicit unknown case. Never interpret an unfamiliar terminal state as success.
 
 Maintain old-client/new-server and new-client/old-server fixtures with expected semantic outcomes. During a rollout, monitor validation failures and application-level differences by negotiated revision before retiring the older path.
+
+## Build a compatibility matrix
+
+The check below covers required fields only. Add separate tests for changed defaults and value semantics.
+
+```python
+sent = {"v1": {"query"}, "v2": {"query", "region"}}
+required = {"v1": {"query"}, "v2": {"query", "region"}}
+matrix = {
+    (client, server): fields <= sent[client]
+    for client in sent
+    for server, fields in required.items()
+}
+assert not matrix["v1", "v2"]
+assert matrix["v2", "v1"]
+print(matrix)
+```
 
 ## Summary
 
