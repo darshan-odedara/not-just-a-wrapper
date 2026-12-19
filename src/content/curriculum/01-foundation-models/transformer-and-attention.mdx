@@ -11,9 +11,9 @@ glossary: [{"term":"Query","definition":"Projected vector representing a positio
 visualizationIds: ["attention"]
 quiz: [{"question":"What shape is the attention score matrix for n tokens?","options":["n × n","n × vocabulary","One scalar"],"answer":0,"explanation":"Each query is compared with each key."},{"question":"Why scale dot products by sqrt(dk)?","options":["To reduce logit magnitude growth","To remove all negative values","To normalize weights to one"],"answer":0,"explanation":"Scaling limits variance growth; softmax normalizes weights."},{"question":"What does a causal mask do?","options":["Blocks keys from later positions","Deletes all history","Forces identity attention"],"answer":0,"explanation":"A token cannot attend to positions after it in a causal decoder."}]
 lab: {"task":"Compute a three-token attention matrix with NumPy from explicit Q, K and V arrays.","acceptance":["Each row sums to one within 1e-6.","Masked future weights are zero.","Change a value without changing Q or K and explain the difference in output."],"solution":"Use Q @ K.T / np.sqrt(Q.shape[-1]); set scores above the main diagonal to -np.inf. Subtract each row maximum, exponentiate and divide by row sum. Multiply the resulting matrix by V. Test row sums, upper-triangular entries and output dimensions."}
-references: [{"title":"Attention Is All You Need","url":"https://arxiv.org/abs/1706.03762","author":"Vaswani et al.","type":"Paper","version":"2017","verifiedAt":"2026-12-19","status":"verified"}]
+references: [{"title":"Attention Is All You Need","url":"https://arxiv.org/abs/1706.03762v7","author":"Vaswani et al.","type":"Paper","version":"v7","verifiedAt":"2026-12-19","status":"verified","publishedAt":"12 Jun 2017"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -62,7 +62,14 @@ Naive full attention forms a quadratic number of scores in sequence length. Effi
 
 Long context increases memory and compute demand. Model architectures with grouped-query attention can use fewer key/value heads than query heads. Because attention uses contextual inputs, arranging prompts and retrieval evidence can influence output. Measure those effects on tasks instead of interpreting a visually bright attention cell as proof of causal importance.
 
+## From a heatmap to a new representation
+
+Take the second query (1,1) and keys (1,0), (1,1), (0,2). The dot products are 1, 2 and 2. Divide by √2 and mask the future third column before normalizing. Subtract the largest remaining score for numerical stability. The exponentials are approximately 0.493, 1 and 0. Dividing by 1.493 gives weights 0.330, 0.670 and 0.
+
+Keys select the weights. Values carry the information that gets mixed. With values (3,0), (0,6) and (90,90), the output is approximately (0.99,4.02). The third value can change by a million without affecting this row. That invariance is an effective causal-mask test. Zeroing a score before softmax would leak information because exp(0) equals one.
+
+For a sequence of n tokens, one head forms an n by n score matrix, but the output has n rows and the width of the value vectors. Multiple heads can mix different features. The residual path lets the block retain information that would disappear in an average.
+
 ## Summary
 
-A transformer turns token embeddings into contextual representations through repeated attention and nonlinear computation. Scaled dot products, masks and row-wise softmax define each attention mixture. The next lesson uses the resultant vocabulary scores to produce individual tokens.
-
+Check shapes, normalize across legal keys and test that future values cannot change earlier outputs.

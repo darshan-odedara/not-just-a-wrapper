@@ -11,7 +11,7 @@ glossary: [{"term":"ANN","definition":"Approximate nearest neighbor search that 
 visualizationIds: ["ann"]
 quiz: [{"question":"What is the ANN recall baseline?","options":["Exact top-k neighbor set","The random set","Only the fastest request"],"answer":0,"explanation":"Overlap with exact neighbors measures approximation accuracy."},{"question":"How does HNSW use upper layers?","options":["Store all text as words","Coarse graph navigation","Remove all distances"],"answer":1,"explanation":"Upper layers help move toward promising regions."},{"question":"What generally trades off against search breadth?","options":["Latency or work","Token uniqueness","License type"],"answer":0,"explanation":"More candidate exploration often costs more computation."}]
 lab: {"task":"Index vectors with pgvector or Qdrant, measure recall and latency.","acceptance":["Use an exact baseline over the same vector set.","Compare at least two search breadth settings."],"solution":"Generate or load a deterministic corpus, query exact neighbors and ANN with different search options. Record top-k overlap, time, memory and filtering behavior."}
-references: [{"title":"HNSW","url":"https://arxiv.org/abs/1603.09320","author":"Malkov and Yashunin","type":"Primary source","version":"v4 · 2018","verifiedAt":"2026-12-19","status":"verified"}]
+references: [{"title":"HNSW","url":"https://arxiv.org/abs/1603.09320v4","author":"Malkov and Yashunin","type":"Primary source","version":"v4","verifiedAt":"2026-12-19","status":"verified","publishedAt":"30 Mar 2016"}]
 lastReviewed: "2026-12-19"
 contentVersion: 1
 status: "draft"

@@ -11,9 +11,9 @@ glossary: [{"term":"KV cache","definition":"Stored key and value vectors from ea
 visualizationIds: ["kv"]
 quiz: [{"question":"What scales cache memory linearly in the simplified formula?","options":["Sequence length","Vocabulary size","Temperature"],"answer":0,"explanation":"Every cached position stores a key and a value."},{"question":"What occurs when a context budget is exceeded?","options":["The model gains memory automatically","Input must be reduced or the request rejected","KV heads grow"],"answer":1,"explanation":"A fixed context limit requires explicit budget management."},{"question":"What differs between a prefix cache and a response cache?","options":["Prefix cache reuses computation, response cache reuses an answer","They always return the same answer","They store passwords"],"answer":0,"explanation":"A prefix cache accelerates recomputation of identical context."}]
 lab: {"task":"Calculate and record cache footprint across context sizes and batches.","acceptance":["Correctly compare estimates and actual memory usage if available.","Measure TTFT separately from decode rate."],"solution":"Calculate 2 × layers × length × KV heads × head size × bytes, then multiply by active sequences. Benchmark short and long prompts at a fixed output length and compare queue, prefill and per-token times."}
-references: [{"title":"Cache strategies","url":"https://huggingface.co/docs/transformers/main/en/kv_cache","author":"Hugging Face","type":"Primary source","version":"main (rolling)","verifiedAt":"2026-12-19","status":"verified"},{"title":"PagedAttention","url":"https://arxiv.org/abs/2309.06180","author":"Kwon et al.","type":"Primary source","version":"2023","verifiedAt":"2026-12-19","status":"verified"}]
+references: [{"title":"Cache strategies","url":"https://huggingface.co/docs/transformers/main/en/kv_cache","author":"Hugging Face","type":"Primary source","version":"main (rolling)","verifiedAt":"2026-12-19","status":"verified"},{"title":"PagedAttention","url":"https://arxiv.org/abs/2309.06180v1","author":"Kwon et al.","type":"Primary source","version":"v1","verifiedAt":"2026-12-19","status":"verified","publishedAt":"12 Sep 2023"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -52,7 +52,14 @@ An exact-prefix cache reuses server-side computation when a new request has matc
 
 Measure time to first token, queue duration, output generation rate, memory high-water marks and cache reuse independently. Limit admitted requests by token demand, not only request count. Avoid treating a long advertised window as proof that the model handles all evidence equally well. Reserve capacity for important constraints and generation.
 
+## Budget the next decode step
+
+For 32 layers, eight key/value heads, 128 numbers per head and two bytes per number, one token adds 2 × 32 × 8 × 128 × 2 = 131,072 bytes. A sequence of 4,096 tokens occupies 512 MiB. Sixteen such sequences require 8 GiB of cache before generating a single additional token.
+
+If every sequence may grow by 1,024 tokens, reserve another 2 GiB or enforce an admission policy that accounts for that growth. A scheduler that admits work against only the initial footprint can run out of memory during decoding. A paged allocator can reduce unused space and share eligible prefixes, but a final partial page still consumes capacity.
+
+Measure time to first token separately from time between tokens. A prompt cache hit can avoid repeated prefix processing while the next token still attends to retained history. Plot both metrics against prefix length with cache hits and misses separated.
+
 ## Summary
 
-Context size is a budgeting constraint, and cached representations consume memory across active sequences. Cache designs accelerate inference under different correctness and resource tradeoffs.
-
+Count cache bytes per token and reserve room for simultaneous growth across requests.

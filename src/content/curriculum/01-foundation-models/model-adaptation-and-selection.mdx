@@ -11,9 +11,9 @@ glossary: [{"term":"SFT","definition":"Supervised fine-tuning using target examp
 visualizationIds: ["selection"]
 quiz: [{"question":"What changes in LoRA training?","options":["Only low-rank factors under the common frozen-base setup","The API key","All model weights by definition"],"answer":0,"explanation":"LoRA freezes base weights and learns factors for the update."},{"question":"What best handles frequently updated policies?","options":["Fine-tune daily by default","Retrieve authorized current documents","Quantize the model"],"answer":1,"explanation":"Retrieval can refresh external evidence without retraining."},{"question":"What can quantization trade away?","options":["Numerical fidelity","All latency","Model vocabulary necessarily"],"answer":0,"explanation":"Lower precision can affect accuracy and depends on runtime support."}]
 lab: {"task":"Create a model-selection scorecard for an internal documentation assistant and justify whether fine-tuning is appropriate.","acceptance":["Compare a prompt/retrieval baseline and at least one candidate adaptation.","Measure answer correctness, citation support, latency and cost.","Record licenses and data access constraints."],"solution":"Start with permission-filtered retrieval and a structured output contract. Build a holdout of current facts and behavior examples. Consider adaptation only if measured failures are stable behavioral defects after context quality is improved. Select candidates meeting required quality, policy and latency thresholds."}
-references: [{"title":"LoRA: Low-Rank Adaptation of Large Language Models","url":"https://arxiv.org/abs/2106.09685","author":"Hu et al.","type":"Paper","version":"v2 · 2021","verifiedAt":"2026-12-19","status":"verified"},{"title":"Quantization overview","url":"https://huggingface.co/docs/transformers/main/en/quantization/overview","author":"Hugging Face","type":"Documentation","version":"main (rolling)","verifiedAt":"2026-12-19","status":"verified"},{"title":"Model Cards","url":"https://huggingface.co/docs/hub/model-cards","author":"Hugging Face","type":"Documentation","version":"Online edition","verifiedAt":"2026-12-19","status":"verified"}]
+references: [{"title":"LoRA: Low-Rank Adaptation of Large Language Models","url":"https://arxiv.org/abs/2106.09685v2","author":"Hu et al.","type":"Paper","version":"v2","verifiedAt":"2026-12-19","status":"verified","publishedAt":"17 Jun 2021"},{"title":"Quantization overview","url":"https://huggingface.co/docs/transformers/main/en/quantization/overview","author":"Hugging Face","type":"Documentation","version":"main (rolling)","verifiedAt":"2026-12-19","status":"verified"},{"title":"Model Cards","url":"https://huggingface.co/docs/hub/model-cards","author":"Hugging Face","type":"Documentation","version":"Online edition","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -58,8 +58,14 @@ Suppose model A costs USD 0.002 per request and achieves 90% success in 500 ms. 
 
 Licenses, reproducibility, data sensitivity, hardware and model-support lifetime belong in the scorecard. Avoid adapting models using private data without an explicit data governance policy. Retain versioned evaluation sets and maintain rollback paths.
 
+## Estimate the size of a low-rank update
+
+A square linear layer of width 4096 contains 16,777,216 weights. Freeze it and learn two matrices with shapes 4096 × 8 and 8 × 4096. Together they contain 65,536 trainable entries, about 0.39% of the original layer. Their product has rank at most eight. This limits the changes that can be expressed while reducing gradient and optimizer storage for that layer.
+
+The base weights and intermediate activations still consume memory. Recompute the estimate over the actual projection layers you adapt. Quantization changes how numbers are represented and can be combined with low-rank adaptation. It requires a fresh check on rare inputs and long sequences.
+
+For an extraction task, freeze a held-out group of document templates. Compare an instruction baseline, demonstrations and a trained adapter using identical parsing. A gain from 91 to 95 valid records out of 100 deserves inspection of the changed rows. Four net wins can hide several new high-severity errors.
+
 ## Summary
 
-Adaptation modifies learned behavior or representation, while retrieval changes inference-time evidence. LoRA reduces trainable parameter count, quantization reduces precision and distillation transfers behavior. Model selection is an empirical multi-objective engineering decision. The next module focuses on inference and API contracts.
-
-
+Compare adaptation strategies on held-out behavior and include unchanged runtime costs in the decision.

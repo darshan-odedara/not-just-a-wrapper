@@ -11,7 +11,7 @@ glossary: [{"term":"HyDE","definition":"Hypothetical document embeddings used as
 visualizationIds: ["query"]
 quiz: [{"question":"What is HyDE's generated document used for?","options":["A retrieval representation","Authoritative evidence","Permanent policy updates"],"answer":0,"explanation":"Hypothetical text guides retrieval but needs real sources."},{"question":"What can decomposition improve?","options":["All inference prices","Coverage of separate question parts","Licensing"],"answer":1,"explanation":"Each subquery can retrieve evidence for one part."},{"question":"What must rewriting preserve?","options":["Original user intent","Only document length","The first suggested answer"],"answer":0,"explanation":"Rewriting should avoid introducing a different question."}]
 lab: {"task":"Implement multi-query retrieval and compare with a baseline.","acceptance":["Keep original query and generated subqueries in traces.","Evaluate recall and irrelevant results on fixed labels."],"solution":"Implement original-query retrieval, deterministic expansions and rank fusion over unique source records. Compare recall@k, query cost and final accuracy."}
-references: [{"title":"Precise Zero-Shot Dense Retrieval without Relevance Labels","url":"https://arxiv.org/abs/2212.10496","author":"Gao et al.","type":"Primary source","version":"2022","verifiedAt":"2026-12-19","status":"verified"}]
+references: [{"title":"Precise Zero-Shot Dense Retrieval without Relevance Labels","url":"https://arxiv.org/abs/2212.10496v1","author":"Gao et al.","type":"Primary source","version":"v1","verifiedAt":"2026-12-19","status":"verified","publishedAt":"20 Dec 2022"}]
 lastReviewed: "2026-12-19"
 contentVersion: 1
 status: "draft"

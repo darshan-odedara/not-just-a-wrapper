@@ -13,7 +13,7 @@ quiz: [{"question":"Does schema-valid output prove a price is accurate?","option
 lab: {"task":"Build typed calculator and read-only lookup tools.","acceptance":["Reject unknown tools, invalid types and unauthorized resource access.","Test results and error contracts."],"solution":"Define a registry mapping names to validators and handlers, use strict Pydantic models, authorize per resource, dispatch with timeouts, and wrap responses with call IDs. Include a malformed and unauthorized case."}
 references: [{"title":"Structured model outputs","url":"https://developers.openai.com/api/docs/guides/structured-outputs","author":"OpenAI","type":"Primary source","version":"Responses API, rolling","verifiedAt":"2026-12-19","status":"verified"},{"title":"Function calling","url":"https://developers.openai.com/api/docs/guides/function-calling","author":"OpenAI","type":"Primary source","version":"Responses API, rolling","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -61,7 +61,14 @@ This toy registry has a pure calculator only. A production registry must also ha
 
 An output with the correct shape can contain fabricated facts or incorrect calculations. Use rules, authoritative lookups and task-based checks after validation. An attacker can place false instructions in retrieved content or tool results; the tool host still enforces the caller's privileges. Side-effecting tools need explicit policies and reconciliation for ambiguous failures.
 
+## A valid object can still be a bad action
+
+Consider a refund object with fields order ID, amount in cents and currency. Require a positive integer, an allowed currency and no unknown properties. An object requesting 5,000 cents can pass every shape constraint while the order has only 3,000 refundable cents.
+
+Resolve the order in the authenticated tenant. Check current permissions, currency and remaining balance in the host. Carry an expected order version into the write so two simultaneous refunds cannot both spend the last 3,000 cents. Bind an operation ID to the approved parameters. Treat changed parameters under that ID as a conflict.
+
+Return a bounded result with a machine-readable outcome. A malformed proposal may merit one corrected generation. A missing permission requires a policy decision. An ambiguous timeout requires reconciliation. Feeding every error back as “try again” collapses these different recovery paths and can repeat a write.
+
 ## Summary
 
-Structured output makes integration reliable at the schema layer. Tool calls propose actions, and the host validates, authorizes, executes and records them.
-
+Schema, business invariants, authority and effect reconciliation are separate checks.

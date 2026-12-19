@@ -13,7 +13,7 @@ quiz: [{"question":"What changes during ordinary inference?","options":["Model w
 lab: {"task":"Compare candidate models for invoice extraction, repository coding and document retrieval on a small labeled dataset.","acceptance":["Choose an appropriate model family for each task.","Record candidate versions, latency, output quality and deployment constraints.","Use at least five representative fixtures per task and justify your choice."],"solution":"Use a structured generator for invoices, a coding-capable generator with a sandboxed test loop for code, and an embedding encoder plus ranking evaluation for retrieval. Measure exact field accuracy, test pass rate and recall@k, respectively. Apply latency and licensing constraints before comparing quality."}
 references: [{"title":"Transformer architectures","url":"https://huggingface.co/learn/llm-course/chapter1/6","author":"Hugging Face","type":"Course","version":"Online edition","verifiedAt":"2026-12-19","status":"verified"},{"title":"Model Cards","url":"https://huggingface.co/docs/hub/model-cards","author":"Hugging Face","type":"Documentation","version":"Online edition","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -53,7 +53,14 @@ Hosted inference reduces maintenance of GPU workers and serving software. Open-w
 
 Keep model IDs and revisions, tokenizer revisions, prompt configuration and evaluation data versions together. Validate generated outputs, enforce authorization outside the model, and use deterministic code for tasks with a precise algorithm. Changing the model is a release requiring regression measurements. Start with a small task-specific benchmark and retain its results for future routing decisions.
 
+## What a model learns from one training row
+
+Suppose a training row reads “A parcel arrived”. A causal decoder sees the prefix “A” when predicting “parcel”, then “A parcel” when predicting “arrived”. During training we know both target tokens. We can evaluate positions together using a mask that hides later tokens. During generation, each new prefix depends on what the model actually produced.
+
+A loss assigns a cost to the probability of the observed target. With natural logarithms, assigning the target probability 0.25 incurs −ln(0.25) ≈ 1.386 units of loss. Increasing that probability to 0.5 cuts the loss to 0.693. Training adjusts shared parameters to lower average loss over many examples. A single serving request ordinarily leaves those parameters fixed.
+
+Now choose an endpoint to sort support tickets. A classifier needs a category, a search index needs a vector and a drafting assistant needs text. Evaluate each output against its own contract. Holding out an entire customer helps detect a classifier that memorized customer names as category shortcuts.
+
 ## Summary
 
-A model is one computational component within a larger engineered system. Pretraining learns broad patterns, post-training adapts behavior, and inference consumes context to generate outputs. The right model is a measured choice constrained by capabilities, quality, latency, cost and deployment terms. Next, examine how text becomes the token IDs the model consumes.
-
+Choose the output contract and evaluation first. A training objective alone cannot establish task accuracy.

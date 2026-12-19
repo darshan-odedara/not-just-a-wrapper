@@ -11,9 +11,9 @@ glossary: [{"term":"Logit","definition":"Unnormalized score for a candidate toke
 visualizationIds: ["sampling"]
 quiz: [{"question":"What occurs during prefill?","options":["Compute prompt representations and caches","Update model weights","Discard the tokenizer"],"answer":0,"explanation":"Prefill processes all supplied prompt tokens."},{"question":"What does a lower positive temperature do?","options":["Flattens distribution","Concentrates probability on high logits","Raises context capacity"],"answer":1,"explanation":"Dividing by a smaller temperature increases differences among logits."},{"question":"How does top-p select candidates?","options":["Keeps least likely tokens","Keeps highest-ranked tokens until cumulative mass reaches p","Keeps p tokens"],"answer":1,"explanation":"Top-p is probability mass, followed by renormalization."}]
 lab: {"task":"Compare sampling settings on structured extraction fixtures with repeated trials.","acceptance":["Use a fixed fixture set and multiple seeds.","Report validity rate and exact extraction accuracy separately.","Compare at least two settings and record model/configuration."],"solution":"Use 10 labeled inputs, run each setting over several trials and validate each returned record with a schema and expected values. Record invalid JSON separately from wrong values, then report trial-level success and latency. Use paired inputs for fair comparison."}
-references: [{"title":"Generation","url":"https://huggingface.co/docs/transformers/main_classes/text_generation","author":"Hugging Face","type":"Documentation","version":"Online edition","verifiedAt":"2026-12-19","status":"verified"},{"title":"Efficient Memory Management with PagedAttention","url":"https://arxiv.org/abs/2309.06180","author":"Kwon et al.","type":"Paper","version":"2023","verifiedAt":"2026-12-19","status":"verified"}]
+references: [{"title":"Generation","url":"https://huggingface.co/docs/transformers/main_classes/text_generation","author":"Hugging Face","type":"Documentation","version":"Online edition","verifiedAt":"2026-12-19","status":"verified"},{"title":"Efficient Memory Management with PagedAttention","url":"https://arxiv.org/abs/2309.06180v1","author":"Kwon et al.","type":"Paper","version":"v1","verifiedAt":"2026-12-19","status":"verified","publishedAt":"12 Sep 2023"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -68,7 +68,14 @@ Random sampling makes different outputs possible even with identical inputs. A f
 
 Use structured outputs when the task specifies a schema, validate semantic values against authoritative data and retain the stop reason. A truncated response may be well-formed prose but incomplete JSON. Treat a stream as provisional until the final structured response passes validation. Estimate latency from input length, output length, queue behavior and model configuration separately.
 
+## Reconstruct a sampled continuation
+
+Choose logits ln(6), ln(3) and ln(1). At temperature one, exponentiation and division by the sum give 0.6, 0.3 and 0.1. A nucleus threshold of 0.8 keeps the first two tokens because their cumulative probability first reaches the threshold at 0.9. Renormalize to 2/3 and 1/3. A uniform draw of 0.71 selects the second token.
+
+At temperature 0.5 the unnormalized weights become 36, 9 and 1. The leading token has probability 36/46 ≈ 0.783. The same threshold still retains two tokens, but the new conditional probability of the first is 0.8. The same draw now takes a different path. Recompute the distribution from the resulting prefix before drawing again.
+
+Log the model revision, sampling order, stop reason and raw output length. An end token and an exhausted length budget can yield the same visible final character. Only one gives evidence that generation ended voluntarily.
+
 ## Summary
 
-Generation repeatedly transforms context into logits, filters and samples a token, then appends it. Prefill and decode have different resource profiles. Sampling configuration affects distributions, so production measurements need repeated representative trials.
-
+Sampling changes the next prefix. A reproducible fixture records the distribution, draw and stopping rule.

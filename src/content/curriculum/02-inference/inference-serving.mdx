@@ -11,9 +11,9 @@ glossary: [{"term":"Throughput","definition":"Completed work or generated tokens
 visualizationIds: ["batch"]
 quiz: [{"question":"Why is continuous batching beneficial?","options":["It can fill slots released by completed requests","It eliminates token costs","It trains the model faster"],"answer":0,"explanation":"Scheduling at decoding iterations can improve device utilization."},{"question":"What else consumes GPU memory besides weights?","options":["Only network packets","KV cache, activations and allocator overhead","Nothing"],"answer":1,"explanation":"The runtime must budget all tensors and allocations."},{"question":"Which measurement detects queueing delays?","options":["End-to-end latency and TTFT","Vocabulary size","Parameter count alone"],"answer":0,"explanation":"Queue and prefill delays influence perceived responsiveness."}]
 lab: {"task":"Benchmark local small model or documented mock workload.","acceptance":["Report workload, input/output lengths, concurrency and p50/p95 latency.","Label synthetic and measured values clearly."],"solution":"Run a fixed workload at multiple concurrency settings, record timestamps for request arrival, first token and finish. Calculate throughput and percentiles, track memory and saturation. Do not compare unlike prompt-length distributions."}
-references: [{"title":"PagedAttention","url":"https://arxiv.org/abs/2309.06180","author":"Kwon et al.","type":"Primary source","version":"2023","verifiedAt":"2026-12-19","status":"verified"},{"title":"vLLM user documentation","url":"https://docs.vllm.ai/en/latest/","author":"vLLM project","type":"Primary source","version":"latest (rolling)","verifiedAt":"2026-12-19","status":"verified"}]
+references: [{"title":"PagedAttention","url":"https://arxiv.org/abs/2309.06180v1","author":"Kwon et al.","type":"Primary source","version":"v1","verifiedAt":"2026-12-19","status":"verified","publishedAt":"12 Sep 2023"},{"title":"vLLM user documentation","url":"https://docs.vllm.ai/en/latest/","author":"vLLM project","type":"Primary source","version":"latest (rolling)","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -47,7 +47,14 @@ Benchmark using a realistic distribution of prompt lengths, completion lengths, 
 
 Hosted serving delegates much of this operation to a provider. Self-hosting offers control over deployment, isolation and versioning while requiring capacity and maintenance expertise.
 
+## Compare batches with unequal lengths
+
+Two decode slots receive jobs needing 2, 6, 2 and 2 tokens in order. Ignore prefill and assume one token per occupied slot per tick. A fixed batch waits for the six-token job before starting the last pair. Total time is eight ticks, with 12 of 16 available slot-ticks used.
+
+Continuous admission fills the first slot again at ticks three and five. Both slots finish at tick six. Utilization rises from 75% to 100% in this simplified example. In a real server, additional prefill work competes for compute, and a long request can retain cache pages across many iterations.
+
+Replay a workload containing short chat and long document requests. Report queue delay and first-token latency by class alongside total throughput. A scheduler can improve aggregate throughput while pushing interactive requests past their deadlines. Limit input sizes and outstanding tokens as well as concurrent request count.
+
 ## Summary
 
-Serving performance is an interaction among model size, cache footprint, compute, scheduling and traffic. Measure both latency and throughput under representative load.
-
+Measure queue delay, prefill and decode separately when comparing serving policies.

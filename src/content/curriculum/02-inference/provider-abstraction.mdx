@@ -13,7 +13,7 @@ quiz: [{"question":"What should an adapter do with unsupported features?","optio
 lab: {"task":"Implement fake and two provider adapters over one contract.","acceptance":["Test unsupported features, usage and terminal states.","Add a fallback policy with explicit reasons."],"solution":"Define immutable request and response dataclasses, typed event unions, capability flags and error categories. Build fixture adapters and contract tests first. Only then wire provider calls behind the same interface."}
 references: [{"title":"OpenAI function calling","url":"https://developers.openai.com/api/docs/guides/function-calling","author":"OpenAI","type":"Primary source","version":"Responses API, rolling","verifiedAt":"2026-12-19","status":"verified"},{"title":"Messages API","url":"https://platform.claude.com/docs/en/api/messages","author":"Anthropic","type":"Primary source","version":"API reference, rolling","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -56,7 +56,14 @@ A practical adapter returns an async iterator over normalized events and support
 
 Create deterministic fixtures for a successful text response, tool proposal, malformed output, refusal, timeout and partial stream. Every adapter should pass the same semantic tests with provider-specific fixtures. Separately test real integration against pinned API versions and minimal credentials.
 
+## Design the smallest honest adapter
+
+Suppose one endpoint supplies separate text and tool events while another returns a single final object. Define a normalized result with a list of content items, a stop category and optional usage. Preserve the original stop label for diagnostics. A missing usage count stays unknown. Treating it as zero makes an outage in usage reporting look like a cost improvement.
+
+Classify requirements before selecting a provider. A progress display may accept one final text event. A workflow requiring schema-constrained tool proposals cannot silently accept free text. Reject that route before sending data. Check deployment, region and data policy alongside model capability.
+
+Record a provider-independent test trace for a tool request followed by a final answer. Assert the same correlation between proposal and observation after normalization, allowing different event counts. Add a missing-final-event fixture. Both adapters should surface an incomplete result, even if some text was received.
+
 ## Summary
 
-Provider abstraction is a typed integration boundary with explicit feature requirements. It enables routing and testing while preserving meaningful differences among providers.
-
+Normalize observable outcomes and preserve unsupported features, unknown usage and native error details.

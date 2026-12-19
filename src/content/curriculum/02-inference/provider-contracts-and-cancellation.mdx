@@ -11,9 +11,9 @@ glossary: [{"term":"Idempotency key","definition":"An identifier used by a servi
 visualizationIds: ["stream"]
 quiz: [{"question":"What does a request ID usually identify?","options":["A specific attempt for tracing","An authorized write","A unique user password"],"answer":0,"explanation":"Correlation IDs help diagnose a request attempt."},{"question":"Can closing a transport guarantee cancellation everywhere?","options":["Yes","No","Only on HTTP"],"answer":1,"explanation":"The remote provider may continue work depending on its API contract."},{"question":"What should happen after an ambiguous external side effect?","options":["Reconcile before retrying","Retry blindly","Ignore possible effects"],"answer":0,"explanation":"Local failure cannot prove a remote operation failed."}]
 lab: {"task":"Build a provider adapter with fixture contract tests.","acceptance":["Exercise timeout before first token, midstream interruption and cancellation.","Keep partial output separate from terminal outcomes."],"solution":"Model each attempt with request ID, stable operation key, deadline and event state. Cancel the task and invoke server-side cancellation where supported. Treat interrupted or ambiguous work as an explicit recoverable status."}
-references: [{"title":"Python asyncio tasks","url":"https://docs.python.org/3/library/asyncio-task.html","author":"Python","type":"Primary source","version":"3.15 documentation","verifiedAt":"2026-12-19","status":"verified"},{"title":"Streaming responses","url":"https://developers.openai.com/api/docs/guides/streaming-responses","author":"OpenAI","type":"Primary source","version":"Responses API, rolling","verifiedAt":"2026-12-19","status":"verified"}]
+references: [{"title":"Python asyncio tasks","url":"https://docs.python.org/3/library/asyncio-task.html","author":"Python","type":"Primary source","version":"3.15.3","verifiedAt":"2026-12-19","status":"verified"},{"title":"Streaming responses","url":"https://developers.openai.com/api/docs/guides/streaming-responses","author":"OpenAI","type":"Primary source","version":"Responses API, rolling","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -56,7 +56,14 @@ For an operation that generates an output, two attempts may diverge. Persist par
 
 Use fake time and mock event streams. Inject failures before any bytes arrive, between text deltas, during tool argument assembly, and after a terminal event. Assert the final state and ensure cancellation prevents further locally initiated work. Record usage and request IDs even on failures when available.
 
+## Resolve an ambiguous timeout
+
+Conversation C4 contains a request to open one ticket. The application assigns logical operation O9, sends attempt R1 and loses the connection after receiving partial text. Whether the ticket exists is now unknown. A new attempt R2 can belong to C4 and O9 while still having its own request identifier.
+
+First stop consuming the abandoned stream and request upstream cancellation if available. Look up O9 in the durable operation ledger and, when supported, at the ticket service. If a ticket exists, record its ID and continue from that observation. If the service guarantees duplicate suppression for O9 and the guarantee remains valid, resend the same payload under O9. Otherwise mark the operation for reconciliation.
+
+Test a late success from R1 arriving after R2 has started. Accept a single terminal result under a conditional update. A cancellation request alone gives no proof that the remote service reversed an effect.
+
 ## Summary
 
-Reliable adapters make attempt identity, deadline, cancellation and partial state explicit. Retrying and resuming are provider contracts with consequences for correctness.
-
+Correlate attempts separately from logical operations. Resume only from a confirmed state.

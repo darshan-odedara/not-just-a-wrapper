@@ -13,7 +13,7 @@ quiz: [{"question":"Why can two equal-length strings consume different context?"
 lab: {"task":"Compare actual tokenizer outputs for English, Gujarati and code using a public pretrained tokenizer pinned to a revision.","acceptance":["Record tokenizer name and immutable revision.","List IDs, token pieces, input byte counts and round-trip decoding.","Explain differences from character or word counts."],"solution":"Use AutoTokenizer.from_pretrained with revision set to the selected commit. For each input call tokenizer.encode(..., add_special_tokens=False), then convert_ids_to_tokens and decode. Include a Gujarati phrase and a Python function with indentation. Keep results as a table: UTF-8 bytes, tokens, token pieces, decoded text."}
 references: [{"title":"Byte-Pair Encoding tokenization","url":"https://huggingface.co/learn/llm-course/chapter6/5","author":"Hugging Face","type":"Course","version":"Online edition","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -67,7 +67,14 @@ A chat model also consumes message-formatting tokens such as role delimiters. Th
 
 Use a model-compatible tokenizer for budget planning when available. Leave margin for formatting and provider-specific accounting. Compare predicted token usage against usage fields returned by the provider. Store the tokenizer version with cached token IDs, embeddings or preprocessed training data. When displaying token pieces, handle partial Unicode byte sequences carefully and preserve original source offsets for citations.
 
+## Where a token boundary changes an application
+
+Build a vocabulary starting from characters and the two words “low” and “lower”, observed three and two times respectively. Both l–o and o–w occur five times. Fix a tie rule and merge l–o first. The next most common pair is now lo–w, again five times. After merging it, the corpus requires three copies of [low] and two of [low,e,r], or nine symbols instead of nineteen. A production tokenizer also specifies pre-tokenization, normalization and special tokens.
+
+Encoding two fragments independently can change this arithmetic. If the only learned merge is a–b, encoding “a” then “b” yields two IDs. Encoding the assembled “ab” yields one. Estimate budget from the final serialized prompt, including message wrappers where known.
+
+For a multilingual test keep the exact input bytes. Compare “é” with “e” followed by a combining accent, then try ગુજરાતી and an indented Python block. Record both token count and decoded text. If the tokenizer normalizes input, compare against the documented normalized form and preserve original offsets for citations.
+
 ## Summary
 
-Tokenization converts text into the model's vocabulary IDs. BPE learns reusable adjacent-symbol combinations. Tokens, bytes, characters and words are different units. Accurate context and cost calculations depend on the real serialization and tokenizer contract.
-
+A tokenizer is a versioned transformation. Reproduce its preprocessing and count the assembled request.

@@ -11,7 +11,7 @@ glossary: [{"term":"Embedding","definition":"A numerical vector learned to repre
 visualizationIds: ["vector"]
 quiz: [{"question":"What does cosine compare?","options":["Angle between nonzero vectors","Absolute text length","Vector dimension only"],"answer":0,"explanation":"Cosine normalizes by both norms."},{"question":"What when a vector is zero?","options":["Cosine is always one","Cosine is undefined","All distances become zero"],"answer":1,"explanation":"Its norm is zero, making division undefined."},{"question":"Can vectors from different models be mixed because dimensions match?","options":["No, spaces are not necessarily compatible","Yes","Only when strings match"],"answer":0,"explanation":"The learned coordinate bases can differ."}]
 lab: {"task":"Implement cosine similarity, handle zero vectors and rank five documents.","acceptance":["Reject or explicitly handle zero vectors and mismatched dimensions.","Confirm normalized cosine and Euclidean rankings agree."],"solution":"Write a dot product and L2 norm function, validate dimensions and nonzero norms, score vectors and sort by descending cosine. Verify with hand-computed vectors."}
-references: [{"title":"pgvector","url":"https://github.com/pgvector/pgvector","author":"pgvector project","type":"Primary source","version":"Repository, rolling","verifiedAt":"2026-12-19","status":"verified"}]
+references: [{"title":"pgvector/pgvector / README.md","url":"https://github.com/pgvector/pgvector/blob/e0b76c52e352775679567c202acb3da6d97b5097/README.md","author":"pgvector","type":"Source code","version":"e0b76c52e352","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
 contentVersion: 1
 status: "draft"

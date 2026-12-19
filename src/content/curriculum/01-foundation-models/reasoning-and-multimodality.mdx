@@ -13,7 +13,7 @@ quiz: [{"question":"What should an application use as evidence of model behavior
 lab: {"task":"Compare two reasoning-effort configurations on ten text or multimodal tasks.","acceptance":["Use observable answers, outcomes, latency and usage.","Include ambiguous or low-quality input fixtures.","Report task-specific success and cost tradeoffs."],"solution":"Create labeled fixtures including a simple extraction, multi-step problem, and image-based reading. Run each configuration with the same task data and record success, elapsed time, token usage if available and refusal/abstention. Compare median and worst latency plus cost per successful task."}
 references: [{"title":"Reasoning models","url":"https://developers.openai.com/api/docs/guides/reasoning","author":"OpenAI","type":"Documentation","version":"Responses API, rolling","verifiedAt":"2026-12-19","status":"verified"},{"title":"Vision Transformer (ViT)","url":"https://huggingface.co/docs/transformers/main/en/model_doc/vit","author":"Hugging Face","type":"Documentation","version":"Online edition","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -50,8 +50,14 @@ A scanned invoice can contain tiny text, skew, blur or partial occlusion. A mode
 
 Set budgets for input resolution, total output and reasoning effort. Record media dimensions and preprocessing versions so fixtures can be reproduced. Evaluate resolution sensitivity and accessibility requirements. Treat image text and document content as untrusted data, especially when connected to tools. A valid tool proposal still requires separate authorization.
 
+## Separate reading errors from reasoning errors
+
+A table contains invoice totals 18.40 and 13.60. The correct sum is 32.00. A system that transcribes 18.40 as 16.40 and reports 30.00 performed the arithmetic correctly on the wrong input. Score transcription against source cells and arithmetic against both the transcription and original table.
+
+Run a paired experiment with the original image, a cropped higher-resolution table and an exact text transcript. Keep the instruction, expected schema and scoring function fixed. If only the transcript succeeds, investigate visual extraction. If all three fail on addition, try a deterministic calculator on validated decimal values. Measure combinations before raising inference effort.
+
+A 224-pixel square at patch width 16 yields 14 × 14 patches. Doubling both image dimensions quadruples this count. Real pipelines may rescale or pool. Compare measured input usage and latency alongside accuracy. For speech, repeat this separation with timestamped transcripts and inspect missing negations.
+
 ## Summary
 
-Reasoning and multimodal capabilities change inference computation and input representation. Choose configurations with outcome-based tests and track both quality and cost. Keep observable request and response contracts central to application engineering.
-
-
+Measure perception, transformation and final task quality separately before spending more inference budget.

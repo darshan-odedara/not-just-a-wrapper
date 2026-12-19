@@ -11,9 +11,9 @@ glossary: [{"term":"SSE","definition":"Server-sent events, a UTF-8 text event-st
 visualizationIds: ["stream"]
 quiz: [{"question":"Is a streamed text fragment valid JSON automatically?","options":["No","Yes","Only for long prompts"],"answer":0,"explanation":"A fragment can split a JSON value or UTF-8 sequence."},{"question":"What indicates a reliable final response?","options":["The first delta","A terminal event and final validation","Any open socket"],"answer":1,"explanation":"A consumer must handle terminal success/error semantics."},{"question":"What should a client do on cancellation?","options":["Abort transport and request provider cancellation if supported","Always keep rendering","Retry forever"],"answer":0,"explanation":"Transport abort and provider execution lifetime can differ."}]
 lab: {"task":"Implement an adapter consuming mock SSE events with fragmented JSON.","acceptance":["Test split boundaries, incomplete streams, error events and cancellation.","Validate final output before use."],"solution":"Use an incremental UTF-8 decoder, buffer until complete SSE records, decode provider event payloads and maintain an explicit running/completed/failed/cancelled state. Never commit output from an incomplete stream."}
-references: [{"title":"Streaming API responses","url":"https://developers.openai.com/api/docs/guides/streaming-responses","author":"OpenAI","type":"Primary source","version":"Responses API, rolling","verifiedAt":"2026-12-19","status":"verified"},{"title":"Server-sent events","url":"https://html.spec.whatwg.org/multipage/server-sent-events.html","author":"WHATWG","type":"Primary source","version":"Living Standard, 2026-12-18","verifiedAt":"2026-12-19","status":"verified"}]
+references: [{"title":"Streaming API responses","url":"https://developers.openai.com/api/docs/guides/streaming-responses","author":"OpenAI","type":"Primary source","version":"Responses API, rolling","verifiedAt":"2026-12-19","status":"verified"},{"title":"Using server-sent events","url":"https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events","author":"MDN contributors","type":"Primary source","version":"Living documentation","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -56,7 +56,14 @@ The example consumes parsed fixture events. A real adapter must also parse SSE f
 
 Distinguish a timeout awaiting the first event from a timeout between events. If the transport fails, record the partial response, preserve trace IDs and surface recovery options. Some APIs support retrieving or cancelling server-side work using stable response IDs; an ordinary client disconnect does not universally halt execution. Retrying a generation can produce different output, and repeating model-driven tool effects needs idempotency.
 
+## Parse a stream without confusing boundaries
+
+A network read might end halfway through the UTF-8 encoding of a character. A second read might contain the rest of that character and parts of two events. Use an incremental decoder, then buffer lines until an SSE event boundary. Join multiple data lines according to SSE framing before decoding the provider payload. A network chunk, an SSE event and a generated token are three different units.
+
+Suppose the first event starts a tool argument, the next closes a string and the connection ends before the provider indicates completion. Preserve the text for diagnostics where allowed. Do not call the tool. Even a syntactically complete argument can be superseded or belong to another output item. Accumulate by item and call identity.
+
+Test the same byte sequence split at every possible boundary. A correct parser emits the same events each time. A truncated final event should never cause a successful completion transition.
+
 ## Summary
 
-Streaming improves perceived responsiveness through incremental output. A typed adapter owns parsing, status transitions and cancellation and provides validated final results to the application.
-
+Frame bytes into events and complete events into typed results before any action.
