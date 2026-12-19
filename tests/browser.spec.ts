@@ -132,3 +132,68 @@ test('search exposes every match and restores keyboard focus', async ({ page }) 
   await page.keyboard.press('Escape');
   await expect(trigger).toBeFocused();
 });
+
+test('workflow can finish exactly on budget and replay skips duplicates', async ({ page }) => {
+  await page.goto('/learn/m07/agent-loop-and-react/');
+  const next = page.getByRole('button', { name: 'Next state' });
+  for (let i = 0; i < 5; i++) await next.click();
+  await expect(page.getByRole('status')).toHaveText('Generate final response');
+  await expect(next).toBeDisabled();
+  await page.goto('/learn/m09/state-consistency-and-replay/');
+  const delivery = page.getByRole('button', { name: 'Next delivery' });
+  for (let i = 0; i < 4; i++) await delivery.click();
+  await expect(page.getByRole('status')).toContainText('Event 3 skipped · v3');
+  await delivery.click();
+  await expect(page.getByRole('status')).toContainText('v4 · Completed · 0 new remote calls');
+});
+
+test('retrieval scoring excludes empty matches and unauthorized evidence', async ({ page }) => {
+  await page.goto('/learn/m05/retrieval-architecture/');
+  const query = page.getByRole('textbox', { name: 'Query', exact: true });
+  await query.fill('nonsense');
+  await expect(page.getByText(/Precision@3: 0.00/)).toBeVisible();
+  await query.fill('final');
+  await expect(page.getByText(/1. B · final sale/)).toBeVisible();
+  await page.getByLabel(/Allow access to document B/).uncheck();
+  await expect(page.getByText('No matching records')).toBeVisible();
+  await page.goto('/learn/m04/sparse-retrieval/');
+  const before = await page.getByText(/Doc 4 ·/).innerText();
+  await page.getByRole('slider', { name: /Occurrences/ }).press('ArrowRight');
+  await expect(page.getByText(/Doc 4 ·/)).not.toHaveText(before);
+});
+
+test('mobile labs fit and all playground sliders start with valid values', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.setViewportSize({ width: 320, height: 720 });
+  for (const route of [
+    '/',
+    '/learn/m01/transformer-and-attention/',
+    '/playground/',
+    '/settings/',
+    '/resources/',
+    '/roadmap/',
+  ]) {
+    await page.goto(route);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      route,
+    ).toBeLessThanOrEqual(320);
+    if (route === '/playground/') {
+      await expect(page.locator('.figure h2')).toHaveCount(42);
+      const invalid = await page
+        .locator('input[type=range]')
+        .evaluateAll((nodes) =>
+          nodes
+            .filter(
+              (node) =>
+                node instanceof HTMLInputElement &&
+                (!node.validity.valid || Number(node.value) !== Number(node.defaultValue)),
+            )
+            .map((n) => n.outerHTML),
+        );
+      expect(invalid).toEqual([]);
+    }
+  }
+  expect(errors).toEqual([]);
+});

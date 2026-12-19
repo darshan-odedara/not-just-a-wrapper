@@ -39,7 +39,7 @@ export default function ProductionLab({ kind }: { kind: string }) {
     [attempts, setAttempts] = useState(3),
     [n, setN] = useState(100);
   const [position, setPosition] = useState(false),
-    [grade, setGrade] = useState('A'),
+    [grade, setGrade] = useState<string | null>(null),
     [input, setInput] = useState(1000),
     [output, setOutput] = useState(400),
     [success, setSuccess] = useState(75);
@@ -190,11 +190,21 @@ export default function ProductionLab({ kind }: { kind: string }) {
               </div>
             ))}
           </div>
-          <button className="button mt-3" onClick={() => setPosition((p) => !p)}>
+          <button
+            className="button mt-3"
+            onClick={() => {
+              setPosition((p) => !p);
+              setGrade(null);
+            }}
+          >
             Swap order
           </button>
           <p role="status" className="mt-3">
-            Rubric score: {grade === 'A' ? 'Supported answer chosen' : 'Unsupported claim chosen'}
+            {grade === null
+              ? 'Choose an answer to see feedback.'
+              : grade === 'A'
+                ? 'Supported answer chosen'
+                : 'Unsupported claim chosen'}
           </p>
         </>
       ) : kind === 'trace' ? (

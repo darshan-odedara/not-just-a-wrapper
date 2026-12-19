@@ -78,7 +78,7 @@ class Runtime:
             );
             CREATE TABLE IF NOT EXISTS intent (
                 run_id TEXT PRIMARY KEY, operation_key TEXT NOT NULL UNIQUE,
-                action_hash TEXT NOT NULL
+                action_hash TEXT NOT NULL, title TEXT NOT NULL
             );
             CREATE TABLE IF NOT EXISTS event (
                 run_id TEXT NOT NULL, seq INTEGER NOT NULL,
@@ -125,7 +125,16 @@ class Runtime:
         if status in {"completed", "cancelled", "failed"}:
             return status
         while steps < max_steps:
-            reply = self.provider.generate(result)
+            # A committed intent belongs to this one-tool run. Recover the
+            # exact payload even if a new model sample would differ.
+            intent = self.db.execute(
+                "SELECT operation_key, action_hash, title FROM intent WHERE run_id=?",
+                (run_id,),
+            ).fetchone()
+            if intent and result is None:
+                reply = Reply("tool", call=ToolCall("create_ticket", intent[2]))
+            else:
+                reply = self.provider.generate(result)
             if reply.kind == "final":
                 with self.db:
                     self.db.execute("UPDATE run SET status='completed', final=?, steps=steps+1 WHERE id=?",
@@ -147,12 +156,15 @@ class Runtime:
                 return "waiting_approval"
             key = f"{run_id}/create-ticket"
             with self.db:
-                self.db.execute("INSERT OR IGNORE INTO intent VALUES (?, ?, ?)", (run_id, key, digest))
-                saved = self.db.execute("SELECT operation_key, action_hash FROM intent WHERE run_id=?", (run_id,)).fetchone()
-                if saved != (key, digest):
+                if intent is None:
+                    self.db.execute("INSERT INTO intent VALUES (?, ?, ?, ?)",
+                                    (run_id, key, digest, call.title))
+                    self.event(run_id, "intent_recorded", {"operation_key": key})
+                elif intent != (key, digest, call.title):
                     raise ValueError("Stored intent does not match action")
+                else:
+                    self.event(run_id, "intent_resumed", {"operation_key": key})
                 self.db.execute("UPDATE run SET status='running' WHERE id=?", (run_id,))
-                self.event(run_id, "intent_recorded", {"operation_key": key})
             result = self.remote.create(key, call.title)
             if crash_after_remote:
                 raise RuntimeError("Injected crash after remote commit")
@@ -193,7 +205,19 @@ def demo():
         assert remote.count() == 1
         runtime.close()
         runtime = Runtime(path / "runtime.sqlite", remote)
+        class ResumeProvider(FakeProvider):
+            def generate(self, tool_result: str | None) -> Reply:
+                assert tool_result is not None, "Recovery sampled a new proposal"
+                return super().generate(tool_result)
+
+        runtime.provider = ResumeProvider()
         assert runtime.run("run-7", can_create=True) == "completed"
+        events = runtime.replay_after("run-7", 0)
+        assert [kind for _, kind, _ in events].count("intent_recorded") == 1
+        assert runtime.replay_after("run-7", events[-3][0]) == events[-2:]
+        assert runtime.run("run-7", can_create=True) == "completed"
+        assert events == runtime.replay_after("run-7", 0)
+        runtime.provider = FakeProvider()
         assert remote.count() == 1
         runtime.create_run("denied-run")
         assert runtime.run("denied-run", can_create=False) == "failed"

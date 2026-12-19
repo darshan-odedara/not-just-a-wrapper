@@ -126,7 +126,7 @@ function FoundationLab({ kind }: { kind: string }) {
   const [sample, setSample] = useState('');
   const [mask, setMask] = useState(true);
   const [q, setQ] = useState(2);
-  const max = 6;
+  const max = rules.length;
   useEffect(() => {
     if (!play) return;
     const timer = setInterval(
@@ -202,14 +202,14 @@ function FoundationLab({ kind }: { kind: string }) {
             ))}
           </div>
           <p className="mono">
-            {tokens(text, step).length} tokens · {step} / 6 merges
+            {tokens(text, step).length} tokens · {step} / {max} rules applied
           </p>
         </>
       ) : kind === 'attention' ? (
         <>
           <h2 className="section-title my-2">Scaled dot-product attention</h2>
           <p className="muted">Each row is a query. Columns are keys. The row sums to one.</p>
-          <Range label="Query/key scale" value={q} min={1} max={8} onChange={setQ} />
+          <Range label="Dot-product multiplier" value={q} min={1} max={8} onChange={setQ} />
           <label className="flex gap-2">
             <input type="checkbox" checked={mask} onChange={(e) => setMask(e.target.checked)} />
             Causal mask
@@ -250,8 +250,28 @@ function FoundationLab({ kind }: { kind: string }) {
       ) : kind === 'sampling' ? (
         <>
           <h2 className="section-title my-2">Next-token sampling</h2>
-          <Range label="Temperature" value={temp} min={0.2} max={3} step={0.1} onChange={setTemp} />
-          <Range label="Top-p" value={p} min={0.1} max={1} step={0.05} onChange={setP} />
+          <Range
+            label="Temperature"
+            value={temp}
+            min={0.2}
+            max={3}
+            step={0.1}
+            onChange={(v) => {
+              setTemp(v);
+              setSample('');
+            }}
+          />
+          <Range
+            label="Top-p"
+            value={p}
+            min={0.1}
+            max={1}
+            step={0.05}
+            onChange={(v) => {
+              setP(v);
+              setSample('');
+            }}
+          />
           <Bars values={normalized} labels={['A', 'B', 'C', 'D']} />
           <div className="flex items-center gap-2 mt-4">
             <button className="button primary" onClick={draw}>
@@ -267,7 +287,7 @@ function FoundationLab({ kind }: { kind: string }) {
               Reset seed
             </button>
             <span role="status" className="mono">
-              {sample ? 'Sample: ' + sample : 'Seed 17'}
+              {sample ? 'Sample: ' + sample : 'Seed ' + seed}
             </span>
           </div>
         </>

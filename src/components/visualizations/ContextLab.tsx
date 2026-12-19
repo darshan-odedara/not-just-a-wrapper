@@ -16,7 +16,7 @@ const facts = [
 ];
 export default function ContextLab({ kind }: { kind: string }) {
   const [limit, setLimit] = useState(4096),
-    [reserve, setReserve] = useState(1000),
+    [reserve, setReserve] = useState(1024),
     [selected, setSelected] = useState(['Retrieved evidence', 'Recent history']);
   const [preserved, setPreserved] = useState(facts.slice(0, 4)),
     [skillCount, setSkillCount] = useState(3);

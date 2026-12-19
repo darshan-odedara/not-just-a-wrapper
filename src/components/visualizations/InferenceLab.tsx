@@ -137,7 +137,14 @@ export function InferenceLab({ kind }: { kind: string }) {
           </p>
           <label className="block mt-3">
             Tool name
-            <input className="field mt-1" value={name} onChange={(e) => setName(e.target.value)} />
+            <input
+              className="field mt-1"
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                setResult('');
+              }}
+            />
           </label>
           <label className="block mt-3">
             Arguments JSON
@@ -145,7 +152,10 @@ export function InferenceLab({ kind }: { kind: string }) {
               className="field mono mt-1"
               value={args}
               rows={3}
-              onChange={(e) => setArgs(e.target.value)}
+              onChange={(e) => {
+                setArgs(e.target.value);
+                setResult('');
+              }}
             />
           </label>
           <button className="button primary mt-3" onClick={validate}>

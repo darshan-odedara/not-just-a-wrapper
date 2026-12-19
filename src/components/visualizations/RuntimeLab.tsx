@@ -16,7 +16,7 @@ export default function RuntimeLab({ kind, lessonId }: { kind: string; lessonId?
   const [authorized, setAuthorized] = useState(true),
     [approved, setApproved] = useState(false),
     [edited, setEdited] = useState(false);
-  const [budget, setBudget] = useState(4),
+  const [budget, setBudget] = useState(5),
     [failure, setFailure] = useState(false),
     [cancel, setCancel] = useState(false),
     [stale, setStale] = useState(true);
@@ -41,8 +41,9 @@ export default function RuntimeLab({ kind, lessonId }: { kind: string; lessonId?
             log.push('Remote create repeated: duplicate ticket');
           }
         } else if (i < 3) {
+          if (i < 2) log.push('Replacement records intent');
           tickets++;
-          log.push('Pending intent is executed by replacement');
+          log.push('Replacement creates remote ticket');
         }
         if (i < 4) {
           persisted = true;
@@ -71,9 +72,16 @@ export default function RuntimeLab({ kind, lessonId }: { kind: string; lessonId?
     cancel ||
     (!authorized && step >= 2) ||
     (failure && step >= 3) ||
-    (step >= budget && kind === 'workflow');
+    (!done && step >= budget && kind === 'workflow');
   const approvalValid = approved && !edited && authorized;
   const [epoch, setEpoch] = useState(1);
+  const [snapshot, setSnapshot] = useState(1);
+  const [duplicate, setDuplicate] = useState(true);
+  const events = ['Queued', 'Intent recorded', 'Ticket T-7 recorded', 'Completed'];
+  const deliveries = duplicate ? [1, 2, 3, 3, 4] : [1, 2, 3, 4];
+  const applied = deliveries
+    .slice(0, step)
+    .reduce((version, seq) => (seq === version + 1 ? seq : version), snapshot);
   return (
     <section className="figure">
       <div className="eyebrow">Interactive lab · deterministic runtime</div>
@@ -198,7 +206,64 @@ export default function RuntimeLab({ kind, lessonId }: { kind: string; lessonId?
                   : 'WAITING: approval required'}
           </p>
         </>
-      ) : kind === 'lease' || kind === 'replay' ? (
+      ) : kind === 'replay' ? (
+        <>
+          <h2 className="section-title mt-2">Restore a snapshot and replay events</h2>
+          <p>
+            One ticket already exists. Replay only updates the local view. Each delivery carries its
+            original sequence number.
+          </p>
+          <label className="block mt-3">
+            Snapshot version
+            <select
+              className="field"
+              value={snapshot}
+              onChange={(e) => {
+                setSnapshot(Number(e.target.value));
+                setStep(0);
+              }}
+            >
+              {events.map((name, i) => (
+                <option key={name} value={i + 1}>
+                  {i + 1} · {name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block mt-3">
+            <input
+              type="checkbox"
+              checked={duplicate}
+              onChange={(e) => {
+                setDuplicate(e.target.checked);
+                setStep(0);
+              }}
+            />{' '}
+            Deliver event 3 twice
+          </label>
+          <p className="mono mt-3">Delivery order · {deliveries.join(' → ')}</p>
+          <p role="status" className="card mt-3">
+            {step === 0
+              ? 'Snapshot loaded'
+              : 'Event ' +
+                deliveries[step - 1] +
+                (deliveries[step - 1] <= snapshot || deliveries[step - 1] === deliveries[step - 2]
+                  ? ' skipped'
+                  : ' applied')}
+            {' · '}v{applied} · {events[applied - 1]} · 0 new remote calls
+          </p>
+          <button
+            className="button primary mt-3"
+            disabled={step === deliveries.length}
+            onClick={() => setStep((s) => s + 1)}
+          >
+            Next delivery
+          </button>
+          <button className="button ml-2" onClick={() => setStep(0)}>
+            Reset
+          </button>
+        </>
+      ) : kind === 'lease' ? (
         <>
           <h2 className="section-title mt-2">Lease ownership and fencing</h2>
           <p className="muted">Workers must commit only with the current ownership epoch.</p>
@@ -225,7 +290,7 @@ export default function RuntimeLab({ kind, lessonId }: { kind: string; lessonId?
           </h2>
           {fixture && <p className="muted mt-2">{fixture.context}</p>}
           <label className="block mt-3">
-            Step budget: {budget}
+            Transition budget (initial state is free): {budget}
             <input
               type="range"
               min={1}
@@ -280,7 +345,7 @@ export default function RuntimeLab({ kind, lessonId }: { kind: string; lessonId?
                 ? 'Denied by policy'
                 : failure && step >= 3
                   ? 'Tool error'
-                  : step >= budget
+                  : !done && step >= budget
                     ? 'Budget exhausted'
                     : workflow[step]}
           </p>

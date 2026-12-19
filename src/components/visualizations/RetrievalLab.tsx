@@ -51,12 +51,34 @@ export default function RetrievalLab({ kind }: { kind: string }) {
     if (i + size >= words.length) break;
   }
   const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const [k1, setK1] = useState(1.2);
+  const [lengthWeight, setLengthWeight] = useState(0.75);
+  const [frequency, setFrequency] = useState(2);
+  const corpus = [
+    ['e_42', 'failure'],
+    ['network', 'failure'],
+    ['e_11'],
+    [...Array<string>(frequency).fill('e_42'), 'network', 'failure', 'after', 'retry'],
+  ];
+  const meanLength = corpus.reduce((sum, doc) => sum + doc.length, 0) / corpus.length;
+  const df = corpus.filter((doc) => doc.includes('e_42')).length;
+  const idf = Math.log(1 + (corpus.length - df + 0.5) / (df + 0.5));
+  const ranked = corpus
+    .map((doc, i) => {
+      const f = doc.filter((term) => term === 'e_42').length;
+      const multiplier =
+        (f * (k1 + 1)) / (f + k1 * (1 - lengthWeight + (lengthWeight * doc.length) / meanLength));
+      return { id: i + 1, f, length: doc.length, multiplier, score: idf * multiplier };
+    })
+    .sort((a, b) => b.score - a.score);
   const searchTerms = expanded ? [...terms, 'final', 'sale', 'order'] : terms;
-  const sparse = documents
+  const eligible = documents.filter((doc) => kind !== 'rag' || allowed || doc.id !== 'B');
+  const sparse = eligible
     .map((doc) => ({
       ...doc,
       score: searchTerms.reduce((n, t) => n + (doc.terms.includes(t) ? 1 : 0), 0),
     }))
+    .filter((doc) => doc.score > 0 || kind === 'fusion')
     .sort((a, b) => b.score - a.score);
   const fused = documents
     .map((doc) => ({
@@ -68,6 +90,14 @@ export default function RetrievalLab({ kind }: { kind: string }) {
     .sort((a, b) => b.score - a.score);
   const top = sparse.slice(0, k),
     hits = top.filter((d) => d.relevant).length;
+  const relevant = eligible.filter((doc) => doc.relevant).length;
+  const first = top.findIndex((doc) => doc.relevant);
+  const discount = (index: number) => 1 / Math.log2(index + 2);
+  const gain = top.reduce((sum, doc, i) => sum + (doc.relevant ? discount(i) : 0), 0);
+  const ideal = Array.from({ length: Math.min(relevant, k) }, (_, i) => discount(i)).reduce(
+    (a, b) => a + b,
+    0,
+  );
   const radial = (angle * Math.PI) / 180,
     view = (rotate * Math.PI) / 180;
   const projected = (x: number, y: number, z: number) => [
@@ -157,6 +187,59 @@ export default function RetrievalLab({ kind }: { kind: string }) {
           <p className="muted">
             Projection changes with view yaw; the actual 3D angle and similarity do not.
           </p>
+        </>
+      ) : kind === 'rank' ? (
+        <>
+          <h2 className="section-title mt-2">BM25 for an exact identifier</h2>
+          <p>
+            Query E_42 matches documents 1 and 4. Add occurrences to document 4 to change both its
+            length and the corpus mean.
+          </p>
+          <label className="block">
+            Occurrences in document 4 · {frequency}
+            <input
+              type="range"
+              min={1}
+              max={20}
+              value={frequency}
+              onChange={(e) => setFrequency(Number(e.target.value))}
+            />
+          </label>
+          <label className="block">
+            Saturation k1 · {k1}
+            <input
+              type="range"
+              min={0.1}
+              max={3}
+              step={0.1}
+              value={k1}
+              onChange={(e) => setK1(Number(e.target.value))}
+            />
+          </label>
+          <label className="block">
+            Length weight b · {lengthWeight}
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              value={lengthWeight}
+              onChange={(e) => setLengthWeight(Number(e.target.value))}
+            />
+          </label>
+          <p className="mono">
+            IDF {idf.toFixed(3)} · mean length {meanLength.toFixed(2)} terms
+          </p>
+          <ol>
+            {ranked.map((doc) => (
+              <li className="lesson-row" key={doc.id}>
+                Doc {doc.id} · {doc.f} hits / {doc.length} terms{' '}
+                <span className="mono">
+                  {idf.toFixed(3)} × {doc.multiplier.toFixed(3)} ≈ {doc.score.toFixed(3)}
+                </span>
+              </li>
+            ))}
+          </ol>
         </>
       ) : kind === 'chunk' ? (
         <>
@@ -346,7 +429,7 @@ export default function RetrievalLab({ kind }: { kind: string }) {
             <select className="field mt-1" value={claim} onChange={(e) => setClaim(e.target.value)}>
               <option value="standard">Standard products qualify within 30 days.</option>
               <option value="all">All products qualify within 30 days.</option>
-              <option value="unknown">All products qualify within 60 days.</option>
+              <option value="unknown">Standard returns include free shipping.</option>
             </select>
           </label>
           <p role="status" className="mt-3 font-bold">
@@ -369,8 +452,9 @@ export default function RetrievalLab({ kind }: { kind: string }) {
                   : 'Lexical ranking fixture'}
           </h2>
           <p className="muted">
-            Toy word matches rank source records; this is a transparent score fixture, not a trained
-            embedding index.
+            Rank by matches against curated keywords. The task stays fixed as you rewrite the search
+            query. Find the return window, exceptions and process. A, B and D are relevant when
+            accessible. Empty result slots count as misses.
           </p>
           <label className="block mt-3">
             Query
@@ -398,16 +482,30 @@ export default function RetrievalLab({ kind }: { kind: string }) {
               onChange={(e) => setK(Number(e.target.value))}
             />
           </label>
+          {kind === 'rag' && (
+            <label>
+              <input
+                type="checkbox"
+                checked={allowed}
+                onChange={(e) => setAllowed(e.target.checked)}
+              />{' '}
+              Allow access to document B before ranking
+            </label>
+          )}
+          {!top.length && <p role="status">No matching records</p>}
           {top.map((doc, i) => (
             <div className="lesson-row" key={doc.id}>
               <span>
-                {i + 1}. {doc.text}
+                {i + 1}. {doc.id} · {doc.text}
               </span>
               <span className="mono">{doc.score}</span>
             </div>
           ))}
           <p className="mono mt-3">
-            Precision@{k}: {(hits / k).toFixed(2)} · Recall@{k}: {(hits / 3).toFixed(2)}
+            Precision@{k}: {(hits / k).toFixed(2)} · Recall@{k}: {(hits / relevant).toFixed(2)}
+            <br />
+            Reciprocal rank@{k}: {first < 0 ? '0.00' : (1 / (first + 1)).toFixed(2)} · nDCG@{k}:{' '}
+            {(gain / ideal).toFixed(2)}
           </p>
         </>
       )}
