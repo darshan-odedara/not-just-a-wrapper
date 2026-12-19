@@ -1,0 +1,68 @@
+---
+lessonId: "D1.04"
+domainId: "M01"
+slug: "transformer-and-attention"
+title: "Transformer and attention"
+level: "Foundation"
+estimatedMinutes: 25
+prerequisites: ["D1.02"]
+objectives: ["Calculate scaled dot-product attention and apply a causal mask.","Trace token embeddings through attention, residuals, MLPs and normalization."]
+glossary: [{"term":"Query","definition":"Projected vector representing a position's information request."},{"term":"Key","definition":"Projected vector compared with a query."},{"term":"Value","definition":"Projected vector mixed into the attention result."},{"term":"Residual connection","definition":"A path adding a layer input to its transformed output."}]
+visualizationIds: ["attention"]
+quiz: [{"question":"What shape is the attention score matrix for n tokens?","options":["n × n","n × vocabulary","One scalar"],"answer":0,"explanation":"Each query is compared with each key."},{"question":"Why scale dot products by sqrt(dk)?","options":["To reduce logit magnitude growth","To remove all negative values","To normalize weights to one"],"answer":0,"explanation":"Scaling limits variance growth; softmax normalizes weights."},{"question":"What does a causal mask do?","options":["Blocks keys from later positions","Deletes all history","Forces identity attention"],"answer":0,"explanation":"A token cannot attend to positions after it in a causal decoder."}]
+lab: {"task":"Compute a three-token attention matrix with NumPy from explicit Q, K and V arrays.","acceptance":["Each row sums to one within 1e-6.","Masked future weights are zero.","Change a value without changing Q or K and explain the difference in output."],"solution":"Use Q @ K.T / np.sqrt(Q.shape[-1]); set scores above the main diagonal to -np.inf. Subtract each row maximum, exponentiate and divide by row sum. Multiply the resulting matrix by V. Test row sums, upper-triangular entries and output dimensions."}
+references: [{"title":"Attention Is All You Need","url":"https://arxiv.org/abs/1706.03762","author":"Vaswani et al.","type":"Paper","version":"2017","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## The problem of context
+
+The meaning of “it” in a sentence depends on nearby words. A transformer learns to combine representations across positions. Attention is the operation that decides how much information from each permitted position contributes to another position. The weights in an attention row are input-dependent, computed at inference from learned projection matrices.
+
+## Mathematical prerequisites
+
+A vector is an ordered list of numbers. The dot product between vectors of equal length is the sum of their componentwise products. For a matrix X with one row per token, the number of columns is the hidden width. Multiplication by learned matrices changes the representation into a query, key or value space.
+
+$$Q=XW_Q,\qquad K=XW_K,\qquad V=XW_V$$
+
+If there are n tokens and key width d, Q and K have shape n × d. Their product QKᵀ contains n × n scores. Scaling by the square root of d limits the variance of otherwise large dot products.
+
+$$A=\operatorname{softmax}\left(\frac{QK^T}{\sqrt{d_k}}+M\right),\qquad Y=AV$$
+
+M contains zero for allowed pairs and negative infinity for forbidden pairs. Softmax operates independently over each row. It exponentiates scores then divides by the row total, yielding nonnegative weights that sum to one. Multiplying A by V creates weighted combinations of value vectors.
+
+## Numerical example
+
+Take three two-dimensional query/key vectors (1,0), (0,1), (1,1). For the third query, raw dot products are [1,1,2]. After division by sqrt(2), softmax gives approximately [0.248, 0.248, 0.503]. If values are [2,4,8], their weighted sum is approximately 5.52. For the first query, a causal mask leaves only its own key, so it has attention weights [1,0,0].
+
+```python
+import math
+scores = [1/math.sqrt(2), 1/math.sqrt(2), 2/math.sqrt(2)]
+exp = [math.exp(s-max(scores)) for s in scores]
+weights = [e/sum(exp) for e in exp]
+assert abs(sum(weights)-1) < 1e-9
+print(sum(w*v for w, v in zip(weights, [2, 4, 8])))
+```
+
+Subtracting the maximum before exponentiation is numerically stable because shifting all logits by the same constant preserves softmax.
+
+## Inside the block
+
+Each token ID selects an embedding. Positional information lets the model distinguish order. Position encodings may be additive or modify the query/key interaction, as in rotary approaches. Multiple attention heads use separate learned projections to mix information in different subspaces. The outputs are combined by an output projection.
+
+A position-wise multilayer perceptron applies nonlinear transformations to each position. Residual connections preserve the input path and improve gradient propagation. Normalization controls activation scale. Exact pre/post-normalization and feed-forward designs differ among model families. Stacking blocks repeatedly refines representations, and the final projection produces vocabulary logits for generation.
+
+## Costs and limitations
+
+Naive full attention forms a quadratic number of scores in sequence length. Efficient kernels can avoid materializing the full matrix, and alternate attention mechanisms change which tokens interact. During autoregressive decoding, cached keys and values reduce repeated work. Attention patterns are only a partial description of model behavior: MLPs, residual state and multiple layers also contribute.
+
+## Production relevance
+
+Long context increases memory and compute demand. Model architectures with grouped-query attention can use fewer key/value heads than query heads. Because attention uses contextual inputs, arranging prompts and retrieval evidence can influence output. Measure those effects on tasks instead of interpreting a visually bright attention cell as proof of causal importance.
+
+## Summary
+
+A transformer turns token embeddings into contextual representations through repeated attention and nonlinear computation. Scaled dot products, masks and row-wise softmax define each attention mixture. The next lesson uses the resultant vocabulary scores to produce individual tokens.
+

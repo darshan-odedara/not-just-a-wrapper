@@ -1,0 +1,6 @@
+---
+import Base from '../layouts/Base.astro';
+import { curriculum, modules, lessonUrl } from '../lib/curriculum';
+const {byId}=await curriculum();
+---
+<Base title="Curriculum"><main id="main" class="container max-w-[960px]"><div class="eyebrow">Learning roadmap</div><h1 class="page-title">The curriculum</h1><p class="muted text-lg mb-8">A structured sequence of 15 modules and 88 core lessons. Study in order or follow the prerequisite links on individual lessons.</p>{modules.map(m=><section id={m.id} class="card mb-4 scroll-mt-24"><div class="eyebrow">{m.id}</div><h2 class="section-title mt-2 mb-4">{m.title}</h2>{m.lessons.map(l=><div class="lesson-row"><div><span class="mono muted text-xs mr-3">{l.id}</span>{byId.has(l.id)?<a class="font-semibold" href={lessonUrl(m.id,l.slug)}>{l.title}</a>:<span>{l.title}</span>}</div><span class="pill">{byId.has(l.id)?'Available':'Planned'}</span></div>)}</section>)}</main></Base>

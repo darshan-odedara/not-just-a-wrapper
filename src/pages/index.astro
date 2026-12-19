@@ -1,0 +1,18 @@
+---
+import Base from '../layouts/Base.astro';
+import Dashboard from '../components/learning/Dashboard';
+import { curriculum, modules, lessonUrl } from '../lib/curriculum';
+const { byId, entries } = await curriculum();
+const items = entries.map(e=>({id:e.data.lessonId,title:e.data.title,url:lessonUrl(e.data.domainId,e.data.slug)}));
+const first=modules[0].lessons.find(l=>byId.has(l.id));
+---
+<Base>
+<main id="main" class="container">
+<section class="hero">
+<div><div class="eyebrow">The applied AI engineering textbook</div><h1 class="page-title">Understand the systems<br/>behind intelligent software.</h1><p class="muted text-lg max-w-[600px] mb-6">A practical, interactive path from model fundamentals to reliable agent harnesses, context engineering, and production AI infrastructure.</p><div class="flex gap-3 flex-wrap"><a class="button primary" href={first?lessonUrl('M01',first.slug):'/roadmap/'}>Start learning →</a><a class="button" href="/roadmap/">Explore curriculum</a></div></div>
+<Dashboard client:load items={items}/>
+</section>
+<div class="grid grid-cols-3 gap-4 py-5 border-y border-[var(--line)] text-center"><div><strong class="text-2xl">15</strong><p class="muted text-sm">Modules</p></div><div><strong class="text-2xl">88</strong><p class="muted text-sm">Core lessons</p></div><div><strong class="text-2xl">6</strong><p class="muted text-sm">Capstone milestones</p></div></div>
+<div class="section-head"><div><div class="eyebrow">Your curriculum</div><h2 class="section-title mt-1">Learn from first principles</h2></div><a class="text-link text-sm" href="/roadmap/">View full roadmap →</a></div>
+<div class="grid-cards">{modules.map(module=>{const count=module.lessons.filter(l=>byId.has(l.id)).length;return <a class="card block hover:border-[var(--accent)]" href={'/roadmap/#'+module.id}><span class="eyebrow mono">{module.id}</span><h3>{module.title}</h3><p>{module.lessons.length} lessons · {count} published</p><div class="progress-track mt-4"><span style={'width:'+100*count/module.lessons.length+'%'}></span></div></a>})}</div>
+</main></Base>

@@ -1,0 +1,59 @@
+---
+lessonId: "D1.01"
+domainId: "M01"
+slug: "model-landscape-and-lifecycle"
+title: "Model landscape and lifecycle"
+level: "Foundation"
+estimatedMinutes: 25
+prerequisites: []
+objectives: ["Distinguish weights, training, inference and application state.","Select model families and deployment modes using measurable requirements."]
+glossary: [{"term":"Parameters","definition":"Learned numerical weights in a model."},{"term":"Inference","definition":"Running fixed weights to produce an output for an input."},{"term":"Post-training","definition":"Training stages that adapt a pretrained model's desired behavior."}]
+visualizationIds: ["lifecycle"]
+quiz: [{"question":"What changes during ordinary inference?","options":["Model weights","Input-dependent activations","Training corpus"],"answer":1,"explanation":"Activations depend on the input, while model weights normally stay fixed."},{"question":"Which model is suited to candidate retrieval?","options":["Embedding encoder","Text generator only","Audio decoder"],"answer":0,"explanation":"An embedding encoder produces vectors suitable for similarity ranking."},{"question":"What proves a model fits an extraction task?","options":["Parameter count","A marketing benchmark","Evaluation on representative labeled inputs"],"answer":2,"explanation":"Task-specific evaluation measures behavior under your requirements."}]
+lab: {"task":"Compare candidate models for invoice extraction, repository coding and document retrieval on a small labeled dataset.","acceptance":["Choose an appropriate model family for each task.","Record candidate versions, latency, output quality and deployment constraints.","Use at least five representative fixtures per task and justify your choice."],"solution":"Use a structured generator for invoices, a coding-capable generator with a sandboxed test loop for code, and an embedding encoder plus ranking evaluation for retrieval. Measure exact field accuracy, test pass rate and recall@k, respectively. Apply latency and licensing constraints before comparing quality."}
+references: [{"title":"Transformer architectures","url":"https://huggingface.co/learn/llm-course/chapter1/6","author":"Hugging Face","type":"Course","version":"Online edition","verifiedAt":"2026-12-19","status":"verified"},{"title":"Model Cards","url":"https://huggingface.co/docs/hub/model-cards","author":"Hugging Face","type":"Documentation","version":"Online edition","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## From a program to a learned function
+
+A conventional backend function follows rules written in source code. A foundation model is a numerical function whose parameters were learned from data. For language generation, its input is a sequence of token IDs and its output is a distribution over the next token. The model never receives an HTTP request in that mathematical form. Your application and inference server serialize messages, tokenize them, run the network, sample tokens and return a response.
+
+The parameters are numbers arranged in tensors (multidimensional arrays). The architecture specifies how these arrays interact. Activations are intermediate values produced for a particular input. Application state includes messages, permissions, prior actions and artifacts stored outside the model.
+
+## How a model acquires capabilities
+
+1. **Collect and prepare data.** Select, filter and tokenize large datasets. Data quality, language coverage and duplication affect capabilities.
+2. **Pretrain.** For a causal language model, predict each next token given preceding tokens. Cross-entropy penalizes low probability assigned to the actual token. Gradient descent adjusts parameters to reduce average loss.
+3. **Post-train.** Supervised instruction examples and preference or reward-based optimization can improve behavior for conversations, tools or other tasks. Training objectives vary by model.
+4. **Evaluate and package.** Measure accuracy, robustness, safety, memory requirements and latency. Publish the tokenizer, model configuration and license or deploy a managed API.
+5. **Infer.** Supply a fresh context, execute the learned function and sample or otherwise decode outputs. Ordinarily the weights stay fixed.
+
+For a toy training target with assigned probability 0.25, the negative log likelihood is approximately 1.386 nats. If training increases that probability to 0.8 for the same example, loss falls to 0.223. A lower training loss alone does not establish performance on new inputs.
+
+## Which model family?
+
+- **Base models** learn broad prediction skills. They may continue a prompt as text, even when you expected instruction following.
+- **Instruction-tuned models** are adapted to follow requests and often use a specific chat template.
+- **Reasoning models** allocate inference effort to harder tasks. Their observable outputs and API contracts matter more than assumptions about internal computation.
+- **Embedding models** encode text or other inputs as vectors for similarity search, clustering or ranking.
+- **Multimodal models** accept combinations of image, audio, text or other media. Input modality support and output modality support can differ.
+
+These categories overlap. An instruction model can be multimodal and support reasoning. The model registry in a production system should advertise capabilities individually.
+
+## Worked engineering decision
+
+An invoice service has 100 labeled invoices. Model A extracts 93 correctly in 850 ms and B extracts 89 in 300 ms. If the service requires at least 90% exact extraction accuracy, B is infeasible under this experiment. A still needs an uncertainty estimate and holdout tests before deployment. An embedding model would be better used to retrieve similar invoices than to generate the structured extraction.
+
+Hosted inference reduces maintenance of GPU workers and serving software. Open-weight deployment can offer more control over infrastructure and weights, while exposing you to GPU, throughput, model licensing and patching decisions. Check licenses for both weights and applicable code. Open weights do not automatically carry unrestricted commercial permissions.
+
+## Production relevance
+
+Keep model IDs and revisions, tokenizer revisions, prompt configuration and evaluation data versions together. Validate generated outputs, enforce authorization outside the model, and use deterministic code for tasks with a precise algorithm. Changing the model is a release requiring regression measurements. Start with a small task-specific benchmark and retain its results for future routing decisions.
+
+## Summary
+
+A model is one computational component within a larger engineered system. Pretraining learns broad patterns, post-training adapts behavior, and inference consumes context to generate outputs. The right model is a measured choice constrained by capabilities, quality, latency, cost and deployment terms. Next, examine how text becomes the token IDs the model consumes.
+

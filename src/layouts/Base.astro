@@ -1,0 +1,23 @@
+---
+import '../styles/global.css';
+import HeaderTools from '../components/ui/HeaderTools';
+const { title = 'Not Just A Wrapper', description = 'An interactive textbook for applied AI systems engineering.' } = Astro.props;
+const nav = [['/roadmap/','Curriculum'],['/playground/','Playground'],['/projects/','Projects'],['/review/','Review'],['/resources/','Resources'],['/settings/','Settings']];
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><meta name="description" content={description}/>
+  <title>{title === 'Not Just A Wrapper' ? title : title + ' · Not Just A Wrapper'}</title>
+  <script is:inline>try { document.documentElement.dataset.theme = localStorage.getItem('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch {}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <a href="/" class="brand"><span class="brand-mark">{'{ }'}</span> Not Just A Wrapper</a>
+  <nav class="topnav" aria-label="Main navigation">{nav.map(([href,label]) => <a href={href} aria-current={Astro.url.pathname === href ? 'page' : undefined}>{label}</a>)}</nav>
+  <HeaderTools client:load/>
+</header>
+<slot/>
+<footer class="footer">Not Just A Wrapper <span class="mx-2">·</span> Applied AI Systems Engineering <span class="float-right">Local-first learning</span></footer>
+</body></html>

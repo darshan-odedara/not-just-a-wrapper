@@ -1,0 +1,65 @@
+---
+lessonId: "D1.10"
+domainId: "M01"
+slug: "model-adaptation-and-selection"
+title: "Model adaptation and selection"
+level: "Foundation"
+estimatedMinutes: 25
+prerequisites: ["D1.01","D1.05"]
+objectives: ["Compare SFT, LoRA, distillation, quantization and reward-based adaptation.","Choose retrieval or model adaptation based on evidence and measure the Pareto tradeoff."]
+glossary: [{"term":"SFT","definition":"Supervised fine-tuning using target examples."},{"term":"LoRA","definition":"Low-rank adaptation using trainable factor matrices."},{"term":"Quantization","definition":"Representing weights or activations with reduced numerical precision."},{"term":"Pareto frontier","definition":"Candidates where improving one objective requires worsening another."}]
+visualizationIds: ["selection"]
+quiz: [{"question":"What changes in LoRA training?","options":["Only low-rank factors under the common frozen-base setup","The API key","All model weights by definition"],"answer":0,"explanation":"LoRA freezes base weights and learns factors for the update."},{"question":"What best handles frequently updated policies?","options":["Fine-tune daily by default","Retrieve authorized current documents","Quantize the model"],"answer":1,"explanation":"Retrieval can refresh external evidence without retraining."},{"question":"What can quantization trade away?","options":["Numerical fidelity","All latency","Model vocabulary necessarily"],"answer":0,"explanation":"Lower precision can affect accuracy and depends on runtime support."}]
+lab: {"task":"Create a model-selection scorecard for an internal documentation assistant and justify whether fine-tuning is appropriate.","acceptance":["Compare a prompt/retrieval baseline and at least one candidate adaptation.","Measure answer correctness, citation support, latency and cost.","Record licenses and data access constraints."],"solution":"Start with permission-filtered retrieval and a structured output contract. Build a holdout of current facts and behavior examples. Consider adaptation only if measured failures are stable behavioral defects after context quality is improved. Select candidates meeting required quality, policy and latency thresholds."}
+references: [{"title":"LoRA: Low-Rank Adaptation of Large Language Models","url":"https://arxiv.org/abs/2106.09685","author":"Hu et al.","type":"Paper","version":"v2 · 2021","verifiedAt":"2026-12-19","status":"verified"},{"title":"Quantization overview","url":"https://huggingface.co/docs/transformers/main/en/quantization/overview","author":"Hugging Face","type":"Documentation","version":"main (rolling)","verifiedAt":"2026-12-19","status":"verified"},{"title":"Model Cards","url":"https://huggingface.co/docs/hub/model-cards","author":"Hugging Face","type":"Documentation","version":"Online edition","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Adapt behavior or supply information?
+
+An application that answers company policies must keep facts current. A model trained last month can be stale today. Retrieval supplies current documents during inference, while weight adaptation changes learned behavior. For changing knowledge, an indexed source of truth with authorization and provenance is often easier to update and audit.
+
+## Supervised fine-tuning
+
+Supervised fine-tuning (SFT) adapts model weights using desired input-output examples. For instance, a corpus of support conversations with consistently formatted valid outputs can teach response patterns. Training data must match the model's tokenizer and chat template. Reserve a holdout dataset to estimate generalization, and measure unintended regressions.
+
+Full fine-tuning updates a large number of parameters. It needs gradients and optimizer states, which make memory requirements larger than inference.
+
+## LoRA and parameter efficiency
+
+Low-rank adaptation represents a learned weight update as the product of two much smaller matrices. For a dense weight matrix W with input dimension d and output dimension k:
+
+$$W'=W+BA,\quad B\in\mathbb R^{k\times r},\quad A\in\mathbb R^{r\times d}.$$
+
+With d=k=4096 and rank r=8, a full weight update contains 16,777,216 parameters. The low-rank factors contain 65,536 parameters, a 256-fold reduction for this matrix. The frozen matrix remains required at inference. Common configurations include a scaling factor, and adapter placement can vary.
+
+```python
+d = k = 4096
+r = 8
+full = d*k
+adapter = r*(d+k)
+print(full, adapter, full/adapter)
+assert full/adapter == 256
+```
+
+## Distillation, quantization and reward-based methods
+
+Distillation teaches a student model using a larger teacher's output, probabilities or generated examples. It can reduce serving cost, but the student may inherit faulty teacher behavior and lose rare capabilities.
+
+Quantization represents weights or other tensors using fewer bits than a higher-precision baseline. An idealized 7 billion parameter weight tensor uses 14 GB at 16 bits per parameter and 3.5 GB at 4 bits. Real runtimes add scale metadata, caches, activations and allocator overhead. Kernel availability determines actual latency and throughput.
+
+Reward-based optimization adjusts behavior toward measured rewards or preferences. Reward specification matters because a model can improve its proxy score without improving the real task.
+
+## Production selection
+
+Suppose model A costs USD 0.002 per request and achieves 90% success in 500 ms. B costs USD 0.008 and achieves 95% success in 1.2 seconds. C costs USD 0.01 with 89% success in 1.5 seconds. A and B represent a quality-cost tradeoff. C is dominated by A on all three dimensions under this fixture. Apply hard constraints before comparing feasible models, then retest on a sufficiently representative holdout.
+
+Licenses, reproducibility, data sensitivity, hardware and model-support lifetime belong in the scorecard. Avoid adapting models using private data without an explicit data governance policy. Retain versioned evaluation sets and maintain rollback paths.
+
+## Summary
+
+Adaptation modifies learned behavior or representation, while retrieval changes inference-time evidence. LoRA reduces trainable parameter count, quantization reduces precision and distillation transfers behavior. Model selection is an empirical multi-objective engineering decision. The next module focuses on inference and API contracts.
+
+

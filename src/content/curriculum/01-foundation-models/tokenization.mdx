@@ -1,0 +1,73 @@
+---
+lessonId: "D1.02"
+domainId: "M01"
+slug: "tokenization"
+title: "Tokenization"
+level: "Foundation"
+estimatedMinutes: 25
+prerequisites: ["D1.01"]
+objectives: ["Explain byte-pair encoding training and application.","Measure text budgets using the tokenizer belonging to a model."]
+glossary: [{"term":"Vocabulary","definition":"Finite mapping between token pieces and integer IDs."},{"term":"BPE","definition":"Byte-pair encoding, a family of frequent-symbol pair merge methods."},{"term":"Special token","definition":"Reserved vocabulary item representing a control or boundary."}]
+visualizationIds: ["tokenizer"]
+quiz: [{"question":"Why can two equal-length strings consume different context?","options":["Tokenization depends on learned vocabulary","All tokens are words","Every byte costs one token"],"answer":0,"explanation":"Token boundaries vary with vocabulary, pre-tokenization and text."},{"question":"What determines merge order during BPE inference?","options":["Random sampling","Learned merge ranks","Character count"],"answer":1,"explanation":"The trained merge order is applied to eligible adjacent symbols."},{"question":"Can token IDs from one model be used freely with another?","options":["Yes","Only if their compatible tokenizer contracts match","Yes if same context length"],"answer":1,"explanation":"An ID denotes a vocabulary item specific to a tokenizer contract."}]
+lab: {"task":"Compare actual tokenizer outputs for English, Gujarati and code using a public pretrained tokenizer pinned to a revision.","acceptance":["Record tokenizer name and immutable revision.","List IDs, token pieces, input byte counts and round-trip decoding.","Explain differences from character or word counts."],"solution":"Use AutoTokenizer.from_pretrained with revision set to the selected commit. For each input call tokenizer.encode(..., add_special_tokens=False), then convert_ids_to_tokens and decode. Include a Gujarati phrase and a Python function with indentation. Keep results as a table: UTF-8 bytes, tokens, token pieces, decoded text."}
+references: [{"title":"Byte-Pair Encoding tokenization","url":"https://huggingface.co/learn/llm-course/chapter6/5","author":"Hugging Face","type":"Course","version":"Online edition","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Why tokens exist
+
+Neural networks operate on numbers. A tokenizer transforms text into discrete symbols, gives each symbol an integer ID, and can decode IDs back into text under the tokenizer's contract. Character-level vocabularies are compact but create long sequences. Word-level vocabularies struggle with unfamiliar words, languages and code. Subword vocabularies compromise by representing common patterns as single items and splitting unfamiliar ones.
+
+An ID of 100 does not have a semantic magnitude. It indexes a row in the embedding matrix. A token can represent a word, part of a word, whitespace, punctuation or byte sequence.
+
+## Training BPE step by step
+
+Suppose the training corpus contains three occurrences of “ab” and two of “ac”. Start with symbols a, b and c. Count adjacent pairs inside each training unit, weighting by its occurrence count. The pair a+b occurs three times, so add ab to the vocabulary and merge its occurrences. Recount pairs and repeat up to the vocabulary or frequency limit. The procedure produces a vocabulary and ordered merge table.
+
+Inference applies the learned merge ranks to input text, rather than learning new merges for every request. Real tokenizers can also normalize input, split it into preliminary regions, add reserved tokens and apply byte-level mappings. Those steps are part of their compatibility contract.
+
+The explorer below applies hand-authored merges to Unicode characters. It deliberately illustrates the merging mechanism without claiming the counts match a real provider.
+
+## Worked example and implementation
+
+This self-contained Python example performs a single non-overlapping merge.
+
+```python
+def merge(parts, pair):
+    out = []
+    i = 0
+    while i < len(parts):
+        if i + 1 < len(parts) and (parts[i], parts[i+1]) == pair:
+            out.append(parts[i] + parts[i+1])
+            i += 2
+        else:
+            out.append(parts[i])
+            i += 1
+    return out
+
+parts = list("ababa")
+parts = merge(parts, ("a", "b"))
+assert parts == ["ab", "ab", "a"]
+parts = merge(parts, ("ab", "a"))
+assert parts == ["ab", "aba"]
+```
+
+The second pass produces two tokens from five characters. A different vocabulary or merge order can produce different pieces. A byte-level tokenizer can begin from the complete set of bytes, which provides coverage for arbitrary UTF-8 text without a dedicated unknown token for every script.
+
+## Unicode, code and message boundaries
+
+A graphical character may contain multiple Unicode code points, and UTF-8 can represent one code point in several bytes. Gujarati vowel signs, combining accents and emoji sequences make apparent character counts especially unreliable. Code includes meaningful spaces, repeated indentation and punctuation. Never estimate model token consumption by splitting on spaces.
+
+A chat model also consumes message-formatting tokens such as role delimiters. The user's visible message count is smaller than the complete serialized input. Tool schemas and retrieved documents may introduce large additional token costs.
+
+## Production relevance
+
+Use a model-compatible tokenizer for budget planning when available. Leave margin for formatting and provider-specific accounting. Compare predicted token usage against usage fields returned by the provider. Store the tokenizer version with cached token IDs, embeddings or preprocessed training data. When displaying token pieces, handle partial Unicode byte sequences carefully and preserve original source offsets for citations.
+
+## Summary
+
+Tokenization converts text into the model's vocabulary IDs. BPE learns reusable adjacent-symbol combinations. Tokens, bytes, characters and words are different units. Accurate context and cost calculations depend on the real serialization and tokenizer contract.
+

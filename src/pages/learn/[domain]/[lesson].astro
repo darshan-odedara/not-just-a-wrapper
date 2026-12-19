@@ -1,0 +1,39 @@
+---
+import Base from '../../../layouts/Base.astro';
+import { render } from 'astro:content';
+import { curriculum, lessonUrl, modules, allSeeds } from '../../../lib/curriculum';
+import LessonTools from '../../../components/learning/LessonTools';
+import VisualLab from '../../../components/visualizations/VisualLab';
+export async function getStaticPaths() {
+  const { entries } = await curriculum();
+  return entries.map(entry => ({params:{domain:entry.data.domainId.toLowerCase(),lesson:entry.data.slug},props:{entry}}));
+}
+const { entry } = Astro.props;
+const lesson = entry.data;
+const { Content, headings } = await render(entry);
+const { byId } = await curriculum();
+const domain = modules.find(m=>m.id===lesson.domainId)!;
+const index = allSeeds.findIndex(s=>s.id===lesson.lessonId);
+const next = allSeeds.slice(index+1).find(s=>byId.has(s.id));
+---
+<Base title={lesson.title}>
+<button class="button mobile-only m-4" id="curriculum-toggle" aria-expanded="false" aria-controls="curriculum-sidebar">Browse curriculum</button>
+<div class="lesson-shell">
+<aside class="sidebar" id="curriculum-sidebar" aria-label="Curriculum"><a href="/roadmap/" class="eyebrow">← Curriculum</a>{modules.map(module=><details open={module.id===lesson.domainId}><summary>{module.id} · {module.title}</summary>{module.lessons.map(item=>byId.has(item.id)?<a href={lessonUrl(module.id,item.slug)} aria-current={item.id===lesson.lessonId?'page':undefined}>{item.title}</a>:<span class="planned">{item.title} <span class="text-xs">(planned)</span></span>)}</details>)}</aside>
+<main id="main" class="lesson-main">
+<div class="eyebrow">{domain.id} / {lesson.lessonId}</div>
+<h1 class="page-title">{lesson.title}</h1><div class="flex flex-wrap gap-2 mb-6"><span class="pill">{lesson.level}</span><span class="pill">{lesson.estimatedMinutes} min</span><span class="pill">v{lesson.contentVersion}</span>{lesson.status==='draft'&&<span class="pill">Draft</span>}</div>
+<section class="card mb-8"><h2 class="font-bold">What you'll learn</h2><ul class="list-disc pl-5 mt-2">{lesson.objectives.map(objective=><li>{objective}</li>)}</ul><p class="muted text-sm mt-4">Prerequisites: {lesson.prerequisites.length?lesson.prerequisites.map(id=>{const p=byId.get(id)!;return <a class="text-link mr-2" href={lessonUrl(p.data.domainId,p.data.slug)}>{p.data.title}</a>}):'None. General programming familiarity is helpful.'}</p></section>
+<div class="article"><Content/></div>
+{lesson.visualizationIds.map(kind=><VisualLab client:visible kind={kind}/>)}
+<LessonTools client:visible id={lesson.lessonId} version={lesson.contentVersion} quiz={lesson.quiz} lab={lesson.lab}/>
+<section class="mt-10"><h2 class="section-title mb-3">Glossary</h2><dl>{lesson.glossary.map(g=><div class="lesson-row"><div><dt class="font-semibold">{g.term}</dt><dd class="muted">{g.definition}</dd></div></div>)}</dl></section>
+<section id="references" class="mt-10"><h2 class="section-title mb-3">References</h2>{lesson.references.map(r=><div class="lesson-row"><div><a class="text-link" href={r.url}>{r.title}</a><p class="muted text-sm">{r.author} · {r.version} · {r.status==='verified'?'Verified '+r.verifiedAt:'Pending verification'}</p></div></div>)}</section>
+{next&&<a class="button primary mt-8" href={lessonUrl(next.domainId,next.slug)}>Next lesson · {next.title} →</a>}
+</main>
+<aside class="outline" aria-label="On this page"><div class="eyebrow mb-3">On this page</div>{headings.filter(h=>h.depth===2).map(h=><a href={'#'+h.slug}>{h.text}</a>)}<a href="#practice">Retrieval practice</a><a href="#references">References</a></aside>
+</div>
+</Base>
+<script>
+const button=document.getElementById('curriculum-toggle');const sidebar=document.getElementById('curriculum-sidebar');button?.addEventListener('click',()=>{const open=sidebar?.toggleAttribute('data-open');button.setAttribute('aria-expanded',String(open));});
+</script>

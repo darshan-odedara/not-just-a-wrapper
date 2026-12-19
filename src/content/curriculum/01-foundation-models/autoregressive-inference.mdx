@@ -1,0 +1,74 @@
+---
+lessonId: "D1.05"
+domainId: "M01"
+slug: "autoregressive-inference"
+title: "Autoregressive inference"
+level: "Foundation"
+estimatedMinutes: 25
+prerequisites: ["D1.04"]
+objectives: ["Distinguish prompt prefill and incremental decoding.","Calculate temperature-adjusted and top-p token probabilities."]
+glossary: [{"term":"Logit","definition":"Unnormalized score for a candidate token."},{"term":"Temperature","definition":"Positive scaling parameter controlling softmax concentration."},{"term":"EOS","definition":"Reserved end-of-sequence token."}]
+visualizationIds: ["sampling"]
+quiz: [{"question":"What occurs during prefill?","options":["Compute prompt representations and caches","Update model weights","Discard the tokenizer"],"answer":0,"explanation":"Prefill processes all supplied prompt tokens."},{"question":"What does a lower positive temperature do?","options":["Flattens distribution","Concentrates probability on high logits","Raises context capacity"],"answer":1,"explanation":"Dividing by a smaller temperature increases differences among logits."},{"question":"How does top-p select candidates?","options":["Keeps least likely tokens","Keeps highest-ranked tokens until cumulative mass reaches p","Keeps p tokens"],"answer":1,"explanation":"Top-p is probability mass, followed by renormalization."}]
+lab: {"task":"Compare sampling settings on structured extraction fixtures with repeated trials.","acceptance":["Use a fixed fixture set and multiple seeds.","Report validity rate and exact extraction accuracy separately.","Compare at least two settings and record model/configuration."],"solution":"Use 10 labeled inputs, run each setting over several trials and validate each returned record with a schema and expected values. Record invalid JSON separately from wrong values, then report trial-level success and latency. Use paired inputs for fair comparison."}
+references: [{"title":"Generation","url":"https://huggingface.co/docs/transformers/main_classes/text_generation","author":"Hugging Face","type":"Documentation","version":"Online edition","verifiedAt":"2026-12-19","status":"verified"},{"title":"Efficient Memory Management with PagedAttention","url":"https://arxiv.org/abs/2309.06180","author":"Kwon et al.","type":"Paper","version":"2023","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Generating a sequence
+
+Autoregressive language generation estimates a conditional distribution for the next token, chooses one token, appends it, and repeats. The likelihood of a particular sequence is the product of the probability assigned to each next token conditioned on the previous tokens. The context grows during generation until a stop condition is reached.
+
+## Prefill and decode
+
+1. Serialize instructions and messages and tokenize them.
+2. Prefill the model on the prompt. This computes activations and key/value caches for prompt positions. The output at the last position supplies first-token logits.
+3. Convert logits to probabilities, apply any configured constraints or sampling rules, and choose a token.
+4. Append the chosen token and decode its next position using cached keys and values.
+5. Stop after EOS, configured stopping criteria, cancellation or output budget.
+
+Prefill processes many positions concurrently, whereas decoding must wait for preceding sampled tokens. Time to first token (TTFT) includes request handling, queue delay and prefill. Inter-token latency describes the gaps during generation.
+
+## Probability and sampling
+
+For logits z and temperature T greater than zero, the next-token probability is
+
+$$p_i=\frac{e^{z_i/T}}{\sum_j e^{z_j/T}}.$$
+
+Consider logits [3,2,1,0]. At temperature 1, softmax yields roughly [0.644,0.237,0.087,0.032]. Higher temperature flattens the probabilities, while lower temperature concentrates them. Greedy decoding selects the largest logit; implementations typically expose that separately from positive-temperature sampling.
+
+Top-p retains the smallest descending set whose mass reaches p and then normalizes its retained probabilities. At p=0.8 the first two candidates survive, with probabilities roughly 0.731 and 0.269.
+
+```python
+import math
+def nucleus(logits, temperature, p):
+    scaled = [x/temperature for x in logits]
+    exps = [math.exp(x-max(scaled)) for x in scaled]
+    probs = [x/sum(exps) for x in exps]
+    keep, mass = [], 0.0
+    for i in sorted(range(len(probs)), key=probs.__getitem__, reverse=True):
+        keep.append(i)
+        mass += probs[i]
+        if mass >= p:
+            break
+    return [(i, probs[i]/mass) for i in keep]
+
+print(nucleus([3, 2, 1, 0], 1.0, 0.8))
+```
+
+Top-k instead imposes a maximum number of candidates. Other constraints, such as grammar masks, can restrict allowed tokens before sampling. Processing order is implementation-dependent.
+
+## Why repeated calls vary
+
+Random sampling makes different outputs possible even with identical inputs. A fixed seed helps reproduce a specific local implementation and configuration. Floating point variations, model revisions, scheduling and vendor behavior can still affect results. Greedy decoding therefore reduces randomness without supplying a universal cross-system reproducibility guarantee.
+
+## Production relevance
+
+Use structured outputs when the task specifies a schema, validate semantic values against authoritative data and retain the stop reason. A truncated response may be well-formed prose but incomplete JSON. Treat a stream as provisional until the final structured response passes validation. Estimate latency from input length, output length, queue behavior and model configuration separately.
+
+## Summary
+
+Generation repeatedly transforms context into logits, filters and samples a token, then appends it. Prefill and decode have different resource profiles. Sampling configuration affects distributions, so production measurements need repeated representative trials.
+

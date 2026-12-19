@@ -1,0 +1,57 @@
+---
+lessonId: "D1.09"
+domainId: "M01"
+slug: "reasoning-and-multimodality"
+title: "Reasoning and multimodality"
+level: "Foundation"
+estimatedMinutes: 25
+prerequisites: ["D1.05"]
+objectives: ["Describe test-time compute and observable reasoning-model contracts.","Evaluate media input quality and reasoning budgets using task fixtures."]
+glossary: [{"term":"Test-time compute","definition":"Computation allocated to solving a request during inference."},{"term":"Modality","definition":"A type of data such as text, image or audio."},{"term":"Patch","definition":"A region of an image encoded as an input unit in patch-based architectures."}]
+visualizationIds: ["reasoning"]
+quiz: [{"question":"What should an application use as evidence of model behavior?","options":["Private chain-of-thought","Observable outputs and measured outcomes","Model name alone"],"answer":1,"explanation":"Observable behavior, calls, usage and results can be tested."},{"question":"How many 16×16 patches fit a 224×224 image without overlap?","options":["14","196","224"],"answer":1,"explanation":"There are 14 patches per axis, hence 196."},{"question":"What can a bigger reasoning budget change?","options":["Latency and cost as well as task quality","Only image resolution","The model license"],"answer":0,"explanation":"More inference effort can improve some tasks while increasing consumption."}]
+lab: {"task":"Compare two reasoning-effort configurations on ten text or multimodal tasks.","acceptance":["Use observable answers, outcomes, latency and usage.","Include ambiguous or low-quality input fixtures.","Report task-specific success and cost tradeoffs."],"solution":"Create labeled fixtures including a simple extraction, multi-step problem, and image-based reading. Run each configuration with the same task data and record success, elapsed time, token usage if available and refusal/abstention. Compare median and worst latency plus cost per successful task."}
+references: [{"title":"Reasoning models","url":"https://developers.openai.com/api/docs/guides/reasoning","author":"OpenAI","type":"Documentation","version":"Responses API, rolling","verifiedAt":"2026-12-19","status":"verified"},{"title":"Vision Transformer (ViT)","url":"https://huggingface.co/docs/transformers/main/en/model_doc/vit","author":"Hugging Face","type":"Documentation","version":"Online edition","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Inference as a computational budget
+
+A single complete-response call can solve easy problems but struggle on tasks requiring many dependent decisions. Some models expose controls that allocate more effort during inference, such as a reasoning-effort level or token budget. Other approaches sample multiple candidates or use an external verifier. These approaches spend compute at test time instead of changing weights.
+
+An API may report reasoning token usage or summaries, but its internal reasoning is not a stable application contract. A harness should capture the request, emitted tool proposals, tool results, stop status, usage and final validated outcome. The model may have produced internal computations that are unavailable and unnecessary for this analysis.
+
+## Comparing budgets
+
+Imagine 10 tasks at a given configuration. Low effort solves 6 in 1.2 seconds each at USD 0.002 per call. High effort solves 8 in 4.0 seconds at USD 0.006 per call. These synthetic costs imply USD 0.00333 versus USD 0.00750 per solved task. The second configuration improves success but spends 2.25 times as much per success. For high-value tasks, that improvement may warrant the cost. For simple classification, measure carefully before applying it.
+
+```python
+def cost_per_success(call_cost, attempted, solved):
+    if solved == 0:
+        return float("inf")
+    return call_cost * attempted / solved
+
+assert round(cost_per_success(.006, 10, 8), 4) == .0075
+```
+
+## How images and other modalities enter the model
+
+A patch-based vision transformer divides an image into a grid, transforms each patch into a vector and adds spatial information. For a 224-by-224 image with nonoverlapping 16-by-16 patches, the grid is 14-by-14, or 196 patches. Special tokens or pooling can add or combine representations. Multimodal generation systems may use a dedicated encoder and projection to align visual features with text representations.
+
+Image inputs may also be resized, tiled or dynamically tokenized. Audio systems can operate on windows of waveform or spectrogram features. Documents often require an extraction or rendering stage before model inference. Input handling depends on the actual model architecture and provider.
+
+## Quality and preprocessing
+
+A scanned invoice can contain tiny text, skew, blur or partial occlusion. A model cannot recover details that its input representation lost. Keep original pages and identified source locations for verification. For long audio, evaluate segmentation, language, speaker overlap and timing. For mixed-media documents, check whether visual layout matters; plain extracted text may omit ordering and tables.
+
+## Production relevance
+
+Set budgets for input resolution, total output and reasoning effort. Record media dimensions and preprocessing versions so fixtures can be reproduced. Evaluate resolution sensitivity and accessibility requirements. Treat image text and document content as untrusted data, especially when connected to tools. A valid tool proposal still requires separate authorization.
+
+## Summary
+
+Reasoning and multimodal capabilities change inference computation and input representation. Choose configurations with outcome-based tests and track both quality and cost. Keep observable request and response contracts central to application engineering.
+
+
