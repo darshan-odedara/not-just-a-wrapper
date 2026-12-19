@@ -13,7 +13,7 @@ quiz: [{"question":"What must be allocated first?","options":["Required policy a
 lab: {"task":"Implement a budget allocator preserving required instructions and citations.","acceptance":["Reject impossible required budgets.","Assert every selected block retains provenance and total tokens stay under the limit."],"solution":"Use a required-block pass, then sort optional blocks by a declared priority or utility ratio. Add complete blocks only, test exact-fit and too-large cases, and compare with an exhaustive toy optimizer."}
 references: [{"title":"Effective context engineering for AI agents","url":"https://www.anthropic.com/research/effective-context-engineering-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2025-09-29","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -68,9 +68,12 @@ blocks = [Block("policy", 70, True, 0),
 assert [b.source for b in allocate(blocks, 180)] == ["policy", "doc-a"]
 ```
 
+## Pack evidence when several passages overlap
+
+You have 1,000 tokens left after reserving instructions, tool descriptions, formatting and output. Passage A costs 700 and covers facts 1 and 2. B costs 450 and covers fact 1. C costs 500 and covers facts 2 and 3. If A has the highest individual score, greedy selection strands 300 tokens and misses fact 3. B plus C covers all three for 950.
+
+Define the value of a passage as the additional supported facts it supplies. Estimate overlap using source offsets and metadata when labels are unavailable. Prefer current versions under the user's access scope. Recount after adding delimiters and references. If a required exception no longer fits, ask a narrower question or split the task into separately verified subqueries.
+
 ## Summary
 
-Calculate a hard input budget and reserve output tokens by applying the mechanism above to a versioned test fixture. The engineering exercise develops the implementation and verifies the behavior at the application boundary.
-
-
-
+Rank evidence sets by incremental coverage under a measured budget. Protect mandatory constraints first.

@@ -13,7 +13,7 @@ quiz: [{"question":"Which task benefits from graph traversal?","options":["Multi
 lab: {"task":"Compare graph traversal versus vector search for relationship questions.","acceptance":["Provide source IDs for every traversed edge.","Report retrieval success and latency for both approaches."],"solution":"Build a small typed graph and adjacency traversal, compare results against simple vector ranking on labeled relationship and local-fact tasks."}
 references: [{"title":"From Local to Global: Graph RAG","url":"https://arxiv.org/abs/2404.16130v2","author":"Edge et al.","type":"Primary source","version":"v2","verifiedAt":"2026-12-19","status":"verified","publishedAt":"24 Apr 2024"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -62,9 +62,12 @@ assert "customer-data" not in walk("service-a", 2)
 assert "customer-data" in walk("service-a", 3)
 ```
 
+## Route a question across representations
+
+“How many customers use services downstream of database T?” mixes a dependency traversal with an exact count. Follow typed dependency edges to service IDs, verify their freshness, then count distinct authorized customer IDs in the subscription table. If service A has 80 customers, B has 50 and 20 use both, the answer is 110. Summing per-service counts would give 130.
+
+Use text retrieval to explain why a dependency exists and cite the design record. A graph extracted from documents can omit edges. Record the graph snapshot date and qualify completeness. If an expected service is missing, allow one targeted lookup in the service registry and report unresolved gaps instead of extending traversal indefinitely.
+
 ## Summary
 
-Choose retrieval structures appropriate to question shape. The lab below lets you test these tradeoffs with labeled fixtures and transparent intermediate results.
-
-
-
+Route relationships to a graph, exact aggregates to structured data and explanations to supporting evidence.

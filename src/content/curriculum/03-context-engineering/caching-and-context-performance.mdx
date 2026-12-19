@@ -13,7 +13,7 @@ quiz: [{"question":"What can a prefix cache reuse?","options":["Intermediate com
 lab: {"task":"Benchmark repeated prompts and implement versioned tenant-safe response keys.","acceptance":["Prove same-scope requests hit and cross-tenant requests miss.","Test policy-version change and expired entries."],"solution":"Hash a canonical serialization of tenant, model revision, prompt revision, policy revision, evidence versions and request content. Store expiry and test each key field independently."}
 references: [{"title":"Effective context engineering for AI agents","url":"https://www.anthropic.com/research/effective-context-engineering-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2025-09-29","verifiedAt":"2026-12-19","status":"verified"},{"title":"Prompt caching","url":"https://developers.openai.com/api/docs/guides/prompt-caching","author":"OpenAI","type":"Primary source","version":"Responses API, rolling","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -52,9 +52,12 @@ assert cache_key("A", "m1", "p1", "price") != cache_key("B", "m1", "p1", "price"
 assert cache_key("A", "m1", "p1", "price") != cache_key("A", "m1", "p2", "price")
 ```
 
+## Calculate the value of a prefix hit
+
+A prompt has 8,000 reusable tokens and a changing suffix of 2,000. Suppose cached input costs one quarter of ordinary input and 60% of requests hit. A miss costs 10,000 full-price token equivalents. A hit costs 4,000. Average input cost is 0.4 × 10,000 + 0.6 × 4,000 = 6,400. The savings are 36%, despite a 60% hit rate.
+
+Log actual cached-token usage. A timestamp at the beginning of the request can invalidate later prefix reuse. Move genuinely variable data after stable instructions when semantics permit. For stored final answers, expiry alone cannot handle revoked access. Recheck eligibility at read time and invalidate derived entries when the policy or evidence changes.
+
 ## Summary
 
-Compare exact-prefix, response and semantic caching by applying the mechanism above to a versioned test fixture. The engineering exercise develops the implementation and verifies the behavior at the application boundary.
-
-
-
+Use measured reused tokens to estimate savings and validate cached answers against current permissions.

@@ -13,7 +13,7 @@ quiz: [{"question":"Why limit worker context?","options":["Reduce unnecessary vi
 lab: {"task":"Implement two isolated workers with separate synthetic tenant contexts.","acceptance":["Test cross-tenant retrieval denial.","Validate worker output types and handle cancellation."],"solution":"Use minimal typed input, pass scoped repository handles, return source IDs and scores, and reject any cross-scope document even when explicitly requested."}
 references: [{"title":"Effective context engineering for AI agents","url":"https://www.anthropic.com/research/effective-context-engineering-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2025-09-29","verifiedAt":"2026-12-19","status":"verified"},{"title":"Effective harnesses for long-running agents","url":"https://www.anthropic.com/research/effective-harnesses-for-long-running-agents","author":"Anthropic","type":"Primary source","version":"2025-11-26","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -35,8 +35,12 @@ A coordinator handling two tenants delegates document ranking for tenant A. The 
 
 Workers may produce conflicting facts or correlated errors. Use explicit ownership, avoid unbounded recursive delegation and measure overhead. Validate result schemas and enforce the same security boundaries for workers as for the parent. When a worker lacks necessary facts, obtain them through a permitted interface rather than exposing all state.
 
+## Define the handoff as a narrow interface
+
+A parent comparing two vendor proposals needs price, renewal date and exclusions. Give each child one authorized document reference and the same extraction schema. Require currency, billing period, amount and supporting span. Keep the other proposal and the parent's write capabilities out of the child request.
+
+One child returns 120 per month, the other 1,200 per year. Comparing raw amounts favors the monthly quote. The parent converts to 1,440 and 1,200 per year only after checking currency and duration. A missing currency produces an unresolved comparison. Verify all returned spans against the document assigned to that child. A syntactically valid reference to the sibling document fails that check.
+
 ## Summary
 
-Design a task-specific worker context and result contract by applying the mechanism above to a versioned test fixture. The engineering exercise develops the implementation and verifies the behavior at the application boundary.
-
-
+Delegate bounded evidence extraction and keep cross-document normalization and authorization in the parent.

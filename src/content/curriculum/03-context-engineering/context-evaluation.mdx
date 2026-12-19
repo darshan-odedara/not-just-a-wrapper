@@ -13,7 +13,7 @@ quiz: [{"question":"What does an ablation change?","options":["One context compo
 lab: {"task":"Evaluate full context, selective retrieval and compaction on fixed tasks.","acceptance":["Hold model and task fixture versions constant.","Report token usage, task success, evidence recall and failure categories."],"solution":"Run identical tasks with three context assemblers, persist source IDs, grade deterministic outcomes and compare paired results with uncertainty."}
 references: [{"title":"Effective context engineering for AI agents","url":"https://www.anthropic.com/research/effective-context-engineering-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2025-09-29","verifiedAt":"2026-12-19","status":"verified"},{"title":"Lost in the Middle","url":"https://arxiv.org/abs/2307.03172v3","author":"Liu et al.","type":"Primary source","version":"v3","verifiedAt":"2026-12-19","status":"verified","publishedAt":"6 Jul 2023"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -35,8 +35,12 @@ Consider 40 tasks with a full-context baseline solving 30 and selective retrieva
 
 Evidence recall is insufficient if the generator ignores retrieved data. Conversely, a correct answer without evidence may be an accidental guess. Monitor stale-memory errors and forbidden actions separately. Lost-in-the-middle experiments illustrate why position and context distribution should be tested for your specific model.
 
+## Locate the stage that lost the answer
+
+In a 100-task experiment, the index contains required evidence for 95 tasks. Retrieval finds it for 85, packing retains it for 75, and the generator produces 60 supported answers. Conditional generation success is 60/75 = 80%. Improving that stage to 90% would yield about 67 or 68 successes if upstream behavior stayed fixed.
+
+Substitute the labeled passage directly into each failed request. If performance improves, inspect retrieval and packing separately. If the gold passage still fails, move it between the beginning, middle and end with identical distractors. Randomize the order across trials. Record the position after serialization, since system and tool blocks also occupy space.
+
 ## Summary
 
-Create controlled context ablations and evaluation metrics by applying the mechanism above to a versioned test fixture. The engineering exercise develops the implementation and verifies the behavior at the application boundary.
-
-
+Use stage-specific denominators and controlled substitutions to decide which context change to test next.

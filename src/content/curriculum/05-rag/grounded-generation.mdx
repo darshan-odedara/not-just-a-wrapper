@@ -13,7 +13,7 @@ quiz: [{"question":"Does a valid citation ID prove support?","options":["No, ver
 lab: {"task":"Build cited answer generation with abstention and ACL tests.","acceptance":["Reject invented or unauthorized citation IDs.","Measure support for each factual claim on labeled cases."],"solution":"Use a claim/citation schema and verify source membership, exact span and support. Test absent evidence, contradictory policy and a private document outside the caller scope."}
 references: [{"title":"Retrieval-Augmented Generation","url":"https://arxiv.org/abs/2005.11401v4","author":"Lewis et al.","type":"Primary source","version":"v4","verifiedAt":"2026-12-19","status":"verified","publishedAt":"22 May 2020"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -53,9 +53,14 @@ assert not citation_membership([{"source_id": "B", "quote": "30 days"}], sources
 # Membership and quote matching do not establish semantic entailment.
 ```
 
+## Audit a citation one proposition at a time
+
+A response says “Orders ship free and arrive in two days.” Source A promises free shipping over 50. Source B says dispatch occurs in two business days. Split the answer into price and arrival claims. The first lacks an order total, and the second confuses dispatch with delivery.
+
+Maintain a table of claim, source revision, span and verdict. Distinguish contradiction from absence of evidence. For an order totaling 75 the price claim becomes supportable, but arrival remains unknown. Rewrite the answer to state the supported dispatch estimate and explain that delivery time is unavailable.
+
+Track support among answered claims alongside question coverage. A system can obtain perfect support by abstaining on almost everything. Evaluate useful answers and appropriate abstentions separately.
+
 ## Summary
 
-Map claims to source spans and verify support. The lab below lets you test these tradeoffs with labeled fixtures and transparent intermediate results.
-
-
-
+Verify qualifiers, units and scope for every claim, then measure how often the system provides a useful supported answer.

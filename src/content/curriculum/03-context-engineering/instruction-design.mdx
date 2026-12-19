@@ -13,7 +13,7 @@ quiz: [{"question":"What is the purpose of an example?","options":["Clarify patt
 lab: {"task":"Design a structured extraction prompt and test ten ambiguous/adversarial fixtures.","acceptance":["Report schema and semantic accuracy separately.","Include missing fields and injection-like text as input data."],"solution":"Define a JSON schema plus written evidence rules; label fixtures and compare prompt revisions with a fixed test set. Add a business-rule validator."}
 references: [{"title":"Effective context engineering for AI agents","url":"https://www.anthropic.com/research/effective-context-engineering-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2025-09-29","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -35,8 +35,14 @@ For invoice extraction, ask for invoice_id as a string, currency as an ISO code 
 
 Do not rely on prompts to enforce access control or secrets. Version instructions, include fixtures for rare output cases, use deterministic validators and avoid changing too many variables at once when debugging. A prompt that passes demonstration examples can still fail when inputs shift.
 
+## Turn a vague instruction into testable behavior
+
+“Extract the delivery date” leaves several questions unanswered. Does the order date qualify? May the model infer a year? How should two conflicting carrier messages be represented? Set a decision rule before writing the prompt.
+
+Try this contract. Return a date only for an explicit delivery event with a full calendar date. Copy the supporting phrase. Return missing for estimates, and conflict when two actual delivery dates disagree. A parser checks the calendar date and verifies that the quoted text occurs in the input.
+
+Use three examples with the same date but different verbs. “Ordered on May 3, 2026” and “Expected May 3, 2026” both yield missing. “Delivered May 3, 2026” yields 2026-05-03. Vary one cue at a time so the next failure tells you which rule to revise.
+
 ## Summary
 
-Write clear task and failure contracts by applying the mechanism above to a versioned test fixture. The engineering exercise develops the implementation and verifies the behavior at the application boundary.
-
-
+An instruction becomes testable when the expected behavior covers positive, missing and conflicting evidence.

@@ -13,7 +13,7 @@ quiz: [{"question":"What does RAG provide?","options":["External evidence at inf
 lab: {"task":"Build a small citation-grounded FAQ over public documents.","acceptance":["Return only authorized source references.","Abstain when required evidence is absent."],"solution":"Create a document index with source version and spans, rank passages, produce a deterministic template answer or model response, and validate citation membership plus claim support."}
 references: [{"title":"Retrieval-Augmented Generation","url":"https://arxiv.org/abs/2005.11401v4","author":"Lewis et al.","type":"Primary source","version":"v4","verifiedAt":"2026-12-19","status":"verified","publishedAt":"22 May 2020"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -35,8 +35,14 @@ A customer asks whether an order can be returned after 20 days. The system retri
 
 A retrieval miss and an unsupported answer require different fixes. Keep source provenance, retrieved rank lists, generator config and outcome labels. Access control precedes context assembly. Evaluate freshness, citation correctness, answer accuracy and latency.
 
+## Follow one exception through a RAG pipeline
+
+A user asks whether a discounted item can be returned. The catalog labels it final sale. The general policy says 30 days and the exception excludes final sale. A system that retrieves only the general policy can answer fluently and cite a real but insufficient source.
+
+Resolve item identity first. Search the allowed policy revision for both general terms and exception labels. Rerank and pack the matched spans with their section headings. Require the answer to identify which product attribute activates the exception. Validate that the supplied IDs refer to the retrieved versions and check whether the cited text supports the claim.
+
+Remove the catalog record in a second test. The correct response now requests the missing classification. Treating every discount as final sale would introduce an unsupported business rule.
+
 ## Summary
 
-Trace ingestion to evidence-grounded generation. The lab below lets you test these tradeoffs with labeled fixtures and transparent intermediate results.
-
-
+A grounded answer may depend on joining a policy with a separately verified fact about the user’s case.

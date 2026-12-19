@@ -13,7 +13,7 @@ quiz: [{"question":"What belongs to model context?","options":["All serialized i
 lab: {"task":"Build a context assembly function with typed provenance.","acceptance":["Record source IDs and trust classes for policy, question, tools and evidence.","Reject evidence without authorization; preserve required policy."],"solution":"Use typed records and explicit allowed-source filters, followed by deterministic budget allocation. Test expected payload ordering and denial of a record from another tenant."}
 references: [{"title":"Effective context engineering for AI agents","url":"https://www.anthropic.com/research/effective-context-engineering-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2025-09-29","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -65,9 +65,12 @@ payload = assemble("A", "What changed?", [
 assert [item["source"] for item in payload["evidence"]] == ["doc-1"]
 ```
 
+## Trace a single answer back to its inputs
+
+A support assistant reports a 14-day return window. The policy store says 30. Capture the exact assembled request in a synthetic reproduction. Label each block with its origin, revision, permissions and inclusion rule. The customer message asks about returns, the current policy says 30, and a demonstration answer from last year says 14. The retriever worked. The example carried an obsolete fact.
+
+Replace the example with an unrelated format demonstration and rerun the same questions. Then omit the policy entirely. The expected result in that control is a request for evidence. If the model continues answering 30, it may be relying on prior patterns. Require a source ID and validate the cited span before accepting a policy answer.
+
 ## Summary
 
-Identify context components and their provenance by applying the mechanism above to a versioned test fixture. The engineering exercise develops the implementation and verifies the behavior at the application boundary.
-
-
-
+Trace each supplied fact to an owner and revision. Test both conflicting evidence and missing evidence.

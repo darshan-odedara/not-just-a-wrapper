@@ -13,7 +13,7 @@ quiz: [{"question":"Where should source identity be retained?","options":["Every
 lab: {"task":"Parse a Markdown and PDF fixture and test update and delete.","acceptance":["Preserve headings, pages and stable IDs.","Prove old or unauthorized records cannot be returned."],"solution":"Create source and chunk tables keyed by document ID and version. Store normalized text and original offsets, stage v2 and transactionally activate it. Test deletion and ACL changes."}
 references: [{"title":"Loading Data","url":"https://developers.llamaindex.ai/python/framework/module_guides/loading/","author":"LlamaIndex","type":"Primary source","version":"Online docs","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -35,8 +35,12 @@ Suppose policy.pdf version 7 contains page 4 with paragraph P-09. An index recor
 
 A broken parser can invert columns or discard footnotes. Test round trips against visually inspected fixtures and preserve original artifacts. Enforce deletion for embeddings and caches, not only original files. Apply access policy at retrieval time as well as ingestion so access updates take effect.
 
+## Preserve a table through ingestion
+
+A PDF contains a price column labeled “USD thousands”. A parser extracts row “North, 42” but loses the header. Retrieval now supports a plausible answer that is wrong by a factor of 1,000. Store the row with its header path, units, page and bounding region. Keep raw cell text alongside normalized numeric values.
+
+Build a fixture with a repeated page header, a merged cell and an OCR-only row. Assert row count and units, then resolve each citation back to the rendered page. Stage the new index under a revision ID and switch the active pointer after validation. If a document is revoked during processing, exclude it through the authorization layer immediately and discard the stale indexing job.
+
 ## Summary
 
-Represent document identity, versions, source spans and permissions. The lab below lets you test these tradeoffs with labeled fixtures and transparent intermediate results.
-
-
+An ingestion test should reconstruct the meaning and location of every extracted value.

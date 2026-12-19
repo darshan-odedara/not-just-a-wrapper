@@ -13,7 +13,7 @@ quiz: [{"question":"Why expose concise metadata first?","options":["Reduce conte
 lab: {"task":"Build a versioned skill registry supporting lazy resource loading.","acceptance":["Show catalog and activated token costs.","Reject unsupported version and unauthorized resource."],"solution":"Store metadata and detail separately, resolve immutable IDs and versions, check policy before loading. Test two available skills, one missing version and one unauthorized skill."}
 references: [{"title":"Effective context engineering for AI agents","url":"https://www.anthropic.com/research/effective-context-engineering-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2025-09-29","verifiedAt":"2026-12-19","status":"verified"},{"title":"Equipping agents with Agent Skills","url":"https://www.anthropic.com/research/equipping-agents-for-the-real-world-with-agent-skills","author":"Anthropic","type":"Primary source","version":"2025-10-16","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -58,9 +58,12 @@ assert catalog()[0]["description"] == "Extract fields"
 assert activate("search", 2, {"search"}) == "Use scoped index."
 ```
 
+## Find the break-even point for discovery
+
+A catalog has 50 tools. Sending 400 tokens of instructions per tool costs 20,000 tokens. A directory of 30-token descriptions plus three detailed tool loads costs 2,700 if each block appears once. A discovery round trip also adds latency and can choose the wrong entry.
+
+Measure selection recall using tasks where the required tool is known. In a 100-task sample, a directory that surfaces the correct tool 91 times imposes a ceiling of 91 successes if no fallback exists. Add disambiguating words to overlapping descriptions and repeat on held-out tasks. Pin each loaded description to the executable version and intersect advertised tools with the caller's allowed set before disclosure.
+
 ## Summary
 
-Explain lazy disclosure of tools and procedures by applying the mechanism above to a versioned test fixture. The engineering exercise develops the implementation and verifies the behavior at the application boundary.
-
-
-
+Measure catalog savings alongside missed selections and additional round trips.

@@ -13,7 +13,7 @@ quiz: [{"question":"What does cosine compare?","options":["Angle between nonzero
 lab: {"task":"Implement cosine similarity, handle zero vectors and rank five documents.","acceptance":["Reject or explicitly handle zero vectors and mismatched dimensions.","Confirm normalized cosine and Euclidean rankings agree."],"solution":"Write a dot product and L2 norm function, validate dimensions and nonzero norms, score vectors and sort by descending cosine. Verify with hand-computed vectors."}
 references: [{"title":"pgvector/pgvector / README.md","url":"https://github.com/pgvector/pgvector/blob/e0b76c52e352775679567c202acb3da6d97b5097/README.md","author":"pgvector","type":"Source code","version":"e0b76c52e352","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -55,9 +55,12 @@ assert abs(cosine([1, 0], [1, 1]) - 1/sqrt(2)) < 1e-9
 assert cosine([1, 0], [0, 1]) == 0
 ```
 
+## Show when normalization changes the winner
+
+Let the query be (1,0). Candidate A is (3,4), B is (1,0). Dot products are 3 and 1, so A wins. Cosine scores are 3/5 and 1, so B wins. Euclidean distances are √20 and zero. The apparent disagreement comes from allowing vector magnitude to influence one score.
+
+After unit normalization the squared distance expands to 1 + 1 − 2 times the cosine. Exact cosine and Euclidean rankings now coincide, including ties. A zero vector has no direction and cannot be normalized. Reject it or route to lexical search. At migration time, build a second index and embed queries with the corresponding model. Equal dimensions do not guarantee compatible coordinates.
+
 ## Summary
 
-Calculate cosine similarity and Euclidean distance. The lab below lets you test these tradeoffs with labeled fixtures and transparent intermediate results.
-
-
-
+Choose a metric and normalization policy together. Test zero vectors and mixed embedding revisions.

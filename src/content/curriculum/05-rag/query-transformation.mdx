@@ -13,7 +13,7 @@ quiz: [{"question":"What is HyDE's generated document used for?","options":["A r
 lab: {"task":"Implement multi-query retrieval and compare with a baseline.","acceptance":["Keep original query and generated subqueries in traces.","Evaluate recall and irrelevant results on fixed labels."],"solution":"Implement original-query retrieval, deterministic expansions and rank fusion over unique source records. Compare recall@k, query cost and final accuracy."}
 references: [{"title":"Precise Zero-Shot Dense Retrieval without Relevance Labels","url":"https://arxiv.org/abs/2212.10496v1","author":"Gao et al.","type":"Primary source","version":"v1","verifiedAt":"2026-12-19","status":"verified","publishedAt":"20 Dec 2022"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -35,8 +35,14 @@ The question “How does cancellation work and how much does it cost?” can yie
 
 Query transformation can introduce false premises or make a vague query overly specific. Keep the original query, version the transformation strategy, constrain expansion breadth and evaluate recall and exact intent coverage. If results contradict the transformed terms, fall back to the original or request clarification.
 
+## Keep a rewrite accountable to the question
+
+“Which EU plans under €50 exclude phone support?” contains three constraints and a negation. A rewrite such as “affordable plans with phone support” reverses the requirement. Preserve region, strict price comparison and excluded feature as typed constraints.
+
+Run the original query and a synonym branch for “telephone assistance”. Merge candidates by plan ID. Apply price and region against current structured records. Check explicit exclusions in the plan text. Missing mention of a feature is insufficient evidence that it is excluded.
+
+A hypothetical generated answer can serve as a search vector. Keep that text outside the evidence set. To assess the rewrite, count new relevant plans found and newly introduced constraint violations on the same questions.
+
 ## Summary
 
-Distinguish query rewriting, expansion, decomposition and HyDE. The lab below lets you test these tradeoffs with labeled fixtures and transparent intermediate results.
-
-
+A rewrite may change search vocabulary while the original constraints remain binding.

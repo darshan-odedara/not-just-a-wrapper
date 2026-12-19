@@ -13,7 +13,7 @@ quiz: [{"question":"What denominator is used for recall@k?","options":["Total la
 lab: {"task":"Build a labeled golden dataset and regression suite.","acceptance":["Report retrieval metrics, claim support and latency.","Include missing evidence, stale documents and query variants."],"solution":"Store expected relevant IDs and canonical answers, score ranked results with precision/recall/MRR and graded nDCG, evaluate generation with deterministic checks where possible, compare releases on identical fixtures."}
 references: [{"title":"Ragas documentation","url":"https://docs.ragas.io/en/stable/","author":"Ragas project","type":"Primary source","version":"Stable docs","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -54,9 +54,12 @@ assert abs(recall - 2/3) < 1e-9
 assert rr == .5
 ```
 
+## Normalize a ranking and inspect its failure
+
+For binary relevance at ranks 2 and 4, discounted gain is 1/log₂(3) + 1/log₂(5) ≈ 1.062. With three relevant items the ideal top five would place them at 1, 2 and 3 for a gain of 2.131. Dividing gives nDCG@5 ≈ 0.498. This score reflects both missing evidence and late placement.
+
+For a query with no relevant records the ideal gain is zero. Define an evaluation policy before aggregating. One option is a separate no-answer stratum scored by appropriate abstention. Likewise, a query with relevant records but no hits contributes zero reciprocal rank. Dropping those misses inflates MRR. Report the number of queries behind every average.
+
 ## Summary
 
-Calculate precision, recall, MRR and nDCG. The lab below lets you test these tradeoffs with labeled fixtures and transparent intermediate results.
-
-
-
+Use an explicit relevance scale, cutoff and zero-denominator policy so experiments remain comparable.

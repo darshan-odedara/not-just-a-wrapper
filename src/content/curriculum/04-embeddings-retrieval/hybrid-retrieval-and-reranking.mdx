@@ -13,7 +13,7 @@ quiz: [{"question":"What does RRF combine?","options":["Ranks from multiple list
 lab: {"task":"Compare sparse, dense and hybrid ranks on labeled queries.","acceptance":["Calculate RRF with one-based ranks.","Measure candidate recall and final rank quality."],"solution":"Create two rank lists per query, deduplicate IDs, accumulate reciprocal terms in a dictionary, sort and rerank the top candidates. Compare all three modes against labels."}
 references: [{"title":"Reciprocal rank fusion","url":"https://www.elastic.co/docs/reference/elasticsearch/rest-apis/reciprocal-rank-fusion","author":"Elastic","type":"Primary source","version":"Online reference","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -53,9 +53,12 @@ result = reciprocal_rank_fusion([["P", "Q"], ["R", "P"]])
 assert result[0][0] == "P"
 ```
 
+## Fuse partial rankings without inventing ranks
+
+A lexical list contains A then B. A dense list contains C then B. With constant 60, A and C each receive 1/61. B receives 2/62 ≈ 0.0323 and wins. A missing document contributes zero from that list. Assigning a made-up third place would reward a result the system never saw.
+
+Deduplicate by a stable document or passage ID before fusion. If the two indexes use different chunk boundaries, decide whether to combine evidence at document level first. A cross-encoder can then score the original query together with each finalist. Measure recall before reranking and precision afterward. A reranker cannot promote a document absent from its candidate set.
+
 ## Summary
 
-Combine heterogeneous ranking lists using RRF. The lab below lets you test these tradeoffs with labeled fixtures and transparent intermediate results.
-
-
-
+Separate candidate coverage, rank fusion and final pairwise scoring in both implementation and evaluation.

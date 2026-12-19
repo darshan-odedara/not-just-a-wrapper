@@ -13,7 +13,7 @@ quiz: [{"question":"Is summarization lossless by default?","options":["No","Yes"
 lab: {"task":"Compact a long synthetic trace and verify ten critical facts remain unchanged.","acceptance":["Retain identifiers and pending tasks precisely.","Measure compression ratio and mark unresolved facts."],"solution":"Create a JSON handoff structure and deterministic fact matcher. Regenerate summaries with a fixed schema and verify required IDs, state values and constraints against the original trace."}
 references: [{"title":"Effective context engineering for AI agents","url":"https://www.anthropic.com/research/effective-context-engineering-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2025-09-29","verifiedAt":"2026-12-19","status":"verified"},{"title":"MemGPT: Towards LLMs as Operating Systems","url":"https://arxiv.org/abs/2310.08560v2","author":"Packer et al.","type":"Primary source","version":"v2","verifiedAt":"2026-12-19","status":"verified","publishedAt":"12 Oct 2023"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -53,9 +53,14 @@ handoff["approval"] = "granted"
 assert verify_handoff(snapshot, handoff, snapshot.keys()) == ["approval"]
 ```
 
+## Check a handoff against a ledger
+
+A worker has run 17 tests, 16 passed, and payment export remains blocked pending approval A17. A fluent summary saying “tests mostly passed and export was requested” drops both the exact failed test and the authorization state. A resumed worker could rerun the wrong suite or assume approval.
+
+Keep an immutable result reference, failed test ID, decision ID and current state in structured fields. Let prose describe why the failure matters. Validate the handoff by resolving the references and comparing status to the ledger. An approval received after the summary was written must come from a fresh read.
+
+Measure the fraction of required fields recovered exactly, then run the next step from only the compacted view. Perfect field recall can still hide a missing dependency between tasks.
+
 ## Summary
 
-Distinguish lossy summaries from authoritative state by applying the mechanism above to a versioned test fixture. The engineering exercise develops the implementation and verifies the behavior at the application boundary.
-
-
-
+A handoff needs both recoverable identifiers and a successful resumption test.

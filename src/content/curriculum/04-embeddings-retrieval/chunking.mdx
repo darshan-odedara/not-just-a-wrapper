@@ -13,7 +13,7 @@ quiz: [{"question":"What does overlap increase?","options":["Duplicate stored to
 lab: {"task":"Compare three chunking strategies on a fixed corpus.","acceptance":["Hold model and retrieval budget constant.","Record recall and total stored tokens, including overlap."],"solution":"Implement fixed token windows with stride=size-overlap, a paragraph-based splitter and a parent-child variant. Preserve offsets and evaluate whether retrieved chunks contain required source spans."}
 references: [{"title":"Loading Data","url":"https://developers.llamaindex.ai/python/framework/module_guides/loading/","author":"LlamaIndex","type":"Primary source","version":"Online docs","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -55,9 +55,12 @@ assert len(pieces) == 7
 assert sum(len(words) for _, words in pieces) == 1300
 ```
 
+## Measure boundary loss directly
+
+Number 12 words from 0 through 11. Length-four chunks without overlap cover 0–3, 4–7 and 8–11. A definition spanning words 3–5 is split. Overlap two reduces the stride to two and adds a 2–5 window. Five chunks now store 20 word positions, eight more than the original.
+
+Count labeled evidence spans fully contained in at least one chunk, then count how many distinct spans survive the final token budget. Overlap can raise the first measure and lower the second if near-duplicates occupy every top slot. Merge adjacent hits by source offset or retrieve a small child and expand to its parent after ranking. Keep the original offsets when expanding.
+
 ## Summary
 
-Compare fixed, semantic and structural chunking. The lab below lets you test these tradeoffs with labeled fixtures and transparent intermediate results.
-
-
-
+Evaluate coverage at the boundary and redundancy after ranking. They can move in opposite directions.
