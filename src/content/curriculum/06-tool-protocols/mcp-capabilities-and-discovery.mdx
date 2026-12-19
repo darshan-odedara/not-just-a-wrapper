@@ -13,7 +13,7 @@ quiz: [{"question":"What distinguishes tools from resources?","options":["Tools 
 lab: {"task":"Implement discovery and typed invocation with unsupported-feature tests.","acceptance":["Validate tool schemas and capability metadata.","Verify unavailable or forbidden features are denied."],"solution":"Create a fake discovery response and registry filtered by host policy; test invocation success, unknown capability, malformed args and cross-scope resources."}
 references: [{"title":"MCP Tools","url":"https://modelcontextprotocol.io/specification/2026-07-28/server/tools","author":"MCP project","type":"Primary source","version":"2026-07-28","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -35,8 +35,14 @@ A server publishes search_docs and create_ticket. A read-only user is permitted 
 
 Create a fake discovery response and registry filtered by host policy; test invocation success, unknown capability, malformed args and cross-scope resources.
 
+## Handle discovery as a changing inventory
+
+Suppose a server advertises tool support and returns two pages of tools. Page one includes search and a continuation cursor. Page two includes export. A client displaying the first page as the complete inventory will falsely report that export is unavailable. Follow each opaque cursor and reject repeating cursors to avoid an endless loop.
+
+Associate the inventory with server, authorized identity, protocol revision and a local generation number. If the tool schema changes while an approval dialog is open, compare the new version with the displayed one. Require a new decision when meaning or scope changes. Capability support only tells you that an operation can be expressed.
+
+Simulate a server with tools but no resource support. A client should omit resource actions or report the missing capability before invocation. Treat optional extensions the same way.
+
 ## Summary
 
-Apply the protocol contract at the trusted application boundary and independently verify outcomes with representative fixtures.
-
-
+Discovery can be paginated, scoped and stale. Revalidate the selected contract at dispatch.

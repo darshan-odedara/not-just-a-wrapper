@@ -13,7 +13,7 @@ quiz: [{"question":"What defines allowed evolution?","options":["Transition rule
 lab: {"task":"Implement a typed graph and reproduce a small version with LangGraph.","acceptance":["Test illegal transitions and concurrent update conflicts."],"solution":"Use discriminated state types, a transition map and versioned updates; persist transition events and test terminal-state invariants."}
 references: [{"title":"langchain-ai/langgraph / libs/langgraph/langgraph/graph/state.py","url":"https://github.com/langchain-ai/langgraph/blob/a17c5dc0f228aeec0306ff935080b1a8479b1ea2/libs/langgraph/langgraph/graph/state.py","author":"langchain-ai","type":"Source code","version":"a17c5dc0f228","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -59,9 +59,14 @@ else:
     raise AssertionError("Cancelled state resumed")
 ```
 
+## Write a reducer that survives redelivery
+
+Two branches independently produce evidence sets [A,B] and [B,C]. Last-writer-wins can lose A or C. Concatenating lists retains B twice and changes order with delivery timing. Set union gives A, B and C for either order and remains unchanged on duplicate delivery.
+
+A reducer combines existing state with an incoming update. For this field, set union is associative, commutative and idempotent. Those properties justify parallel delivery. They do not apply to every field. For an approval, an old grant must never overwrite a newer revocation. Compare versions and reject a conflicting update.
+
+Test all permutations of two updates and one duplicate. Compare the resulting state and verify that a terminal run rejects additional transitions. Checkpoints should include the reducer version needed for replay.
+
 ## Summary
 
-Explain state machine and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
-
-
-
+Choose merge semantics per field and test reordered, repeated and stale updates.

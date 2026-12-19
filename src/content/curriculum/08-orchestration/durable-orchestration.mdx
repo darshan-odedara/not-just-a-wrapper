@@ -13,7 +13,7 @@ quiz: [{"question":"Why is a local DB transaction insufficient for a remote tick
 lab: {"task":"Recover a workflow after injected crashes at every boundary.","acceptance":["Finish with one ticket or explicit unresolved status; no silent duplication."],"solution":"Store intent and operation key before the remote call, fake a provider supporting key lookup, reconcile on lease expiration and test all crash phases."}
 references: [{"title":"Temporal Workflow","url":"https://docs.temporal.io/workflows","author":"Temporal","type":"Primary source","version":"Rolling documentation","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -53,9 +53,14 @@ assert recovered_ticket == ticket
 assert len(remote.tickets) == 1
 ```
 
+## Recover a two-service operation
+
+A booking workflow reserves a room and then requests payment. The room service confirms reservation R8. The payment request times out. The workflow cannot tell whether a charge exists. Repeating both calls could reserve a second room and collect another payment.
+
+Persist the completed reservation and the pending payment key separately. Reconcile payment first. A confirmed charge permits completion. A definitive refusal triggers a compensating release of R8. An unknown result stays pending with a deadline and operator escalation. If release itself fails, record that obligation and retry it under its own operation key.
+
+Test a crash between each remote confirmation and its local commit. Inspect actual room and payment records after recovery. A locally successful workflow with two charges fails the business invariant.
+
 ## Summary
 
-Explain idempotency and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
-
-
-
+Recover each effect independently. Compensation is another fallible operation with its own durable state.

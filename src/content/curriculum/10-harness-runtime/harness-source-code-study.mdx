@@ -13,7 +13,7 @@ quiz: [{"question":"What makes source study reproducible?","options":["Pinned co
 lab: {"task":"Write a comparative source report for all five repositories.","acceptance":["Include immutable commit IDs and file/function links for each path."],"solution":"Use git checkout at a chosen commit, follow call graphs and verify observed events with fixture tests; compare concrete interfaces and recovery behavior."}
 references: [{"title":"openai/codex / codex-rs/core/src/tools/router.rs","url":"https://github.com/openai/codex/blob/8aedba0c4f5e0f52abb8e49388d9cc8b1f84ec1e/codex-rs/core/src/tools/router.rs","author":"openai","type":"Source code","version":"8aedba0c4f5e","verifiedAt":"2026-12-19","status":"verified"},{"title":"OpenHands/OpenHands / src/hooks/query/use-workspace-session.ts","url":"https://github.com/OpenHands/OpenHands/blob/ef8cc0d4707a153ca2a7eb3a642c6682bac441ae/src/hooks/query/use-workspace-session.ts","author":"OpenHands","type":"Source code","version":"ef8cc0d4707a","verifiedAt":"2026-12-19","status":"verified"},{"title":"anomalyco/opencode / packages/core/src/session/prompt.ts","url":"https://github.com/anomalyco/opencode/blob/7b6028ad2931825226c77bc2c5ab694b04c68808/packages/core/src/session/prompt.ts","author":"anomalyco","type":"Source code","version":"7b6028ad2931","verifiedAt":"2026-12-19","status":"verified"},{"title":"cline/cline / apps/cli/src/session/session.ts","url":"https://github.com/cline/cline/blob/9989d14323e87ca176c90916100e9437751b9129/apps/cli/src/session/session.ts","author":"cline","type":"Source code","version":"9989d14323e8","verifiedAt":"2026-12-19","status":"verified"},{"title":"Aider-AI/aider / aider/coders/base_coder.py","url":"https://github.com/Aider-AI/aider/blob/5dc9490bb35f9729ef2c95d00a19ccd30c26339c/aider/coders/base_coder.py","author":"Aider-AI","type":"Source code","version":"5dc9490bb35f","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -31,8 +31,18 @@ Trace a simple read-only task across each system: command input→session initia
 
 Do not infer durable execution merely from a persisted transcript. Locate recovery state, error handling and tests. Record architectural tradeoffs, verified code locations and known unknowns. Improve one feature in your own harness using measured behavior.
 
+## Read implementation evidence at five pinned revisions
+
+Use the exact source links below. Begin with a read-only request to inspect a project file. Keep separate notes for preparation, execution and recovery. These revisions expose different parts of that path.
+
+- Codex defines ToolCall and ToolRouter in the Rust router. Inspect the tool name and parallel-call eligibility. A concurrency decision alone cannot establish authorization.
+- OpenHands exposes useWorkspaceSession in the workspace client. Follow the query and URL construction. The client view establishes connection state. Execution policy belongs to a separate runtime boundary.
+- OpenCode separates prepare and materialize in its prompt module. Trace where attachments enter the request and identify which data still needs a permission check.
+- Cline’s CLI session module creates a core instance and delegates session operations. Follow the session ID into the core before drawing conclusions about storage.
+- Aider’s Coder class is an entry into edit-format selection. Compare the requested edit format with the class selected for the task.
+
+For each repository, record the revision, symbol, input, returned value and next unresolved call. A UI session surviving a restart tells you little about a pending write. Require a restart trace and independent workspace diff before marking recovery verified.
+
 ## Summary
 
-Explain source trace and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
-
-
+Source evidence is local to a revision and a boundary. State what the inspected code establishes and which transitions still need runtime evidence.

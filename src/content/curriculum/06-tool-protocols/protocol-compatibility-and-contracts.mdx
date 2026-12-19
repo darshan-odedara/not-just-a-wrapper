@@ -13,7 +13,7 @@ quiz: [{"question":"What makes a change potentially breaking?","options":["Remov
 lab: {"task":"Build integration contract tests with old and new fixtures.","acceptance":["Check required metadata and unknown optional fields.","Reject incompatible changes explicitly and document supported versions."],"solution":"Use JSON Schema validation, run matrix tests across declared client/server revisions, add fixtures for unsupported versions and missing required capabilities."}
 references: [{"title":"MCP versioning and compatibility","url":"https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning","author":"MCP project","type":"Primary source","version":"2026-07-28","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -35,8 +35,14 @@ A server adds an optional description field to a tool result; tolerant clients c
 
 Use JSON Schema validation, run matrix tests across declared client/server revisions, add fixtures for unsupported versions and missing required capabilities.
 
+## Check compatibility in both directions
+
+A v1 caller sends a query string. Version 2 adds a required region field. An old request now fails against the new server. Making region optional helps only if omission has a safe, defined meaning. A default that expands the search to all regions can be a behavioral regression even when validation succeeds.
+
+Reverse the test for responses. A new server returns an extra diagnostic field. A tolerant reader may ignore it while a strict reader rejects it. New enum values also require an explicit unknown case. Never interpret an unfamiliar terminal state as success.
+
+Maintain old-client/new-server and new-client/old-server fixtures with expected semantic outcomes. During a rollout, monitor validation failures and application-level differences by negotiated revision before retiring the older path.
+
 ## Summary
 
-Apply the protocol contract at the trusted application boundary and independently verify outcomes with representative fixtures.
-
-
+Compatibility depends on producer direction, reader strictness and preserved behavior.

@@ -13,7 +13,7 @@ quiz: [{"question":"What is a supervisor's role?","options":["Coordinate tasks a
 lab: {"task":"Build a reviewer/implementer pair and compare a single-agent baseline.","acceptance":["Use objective tests, scoped inputs and bounded revision."],"solution":"Provide typed findings, isolate artifact ownership and evaluate the final fixture rather than accepting agreement."}
 references: [{"title":"Building effective agents","url":"https://www.anthropic.com/research/building-effective-agents","author":"Anthropic","type":"Primary source","version":"2024-12-19","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -31,8 +31,14 @@ An implementer edits a local fixture; a reviewer checks the diff and tests and r
 
 Compare with a single-agent baseline and objective graders. Parallelize independent subtasks, manage shared files with ownership or isolated workspaces, bound messaging and cancellations, and audit any delegated capabilities.
 
+## Assign ownership before parallel work
+
+A coordinator asks two workers to update the same document. One edits the cost section and the other edits risk. Both read revision 7. Saving entire documents independently means the second write can erase the first. Instead, assign disjoint sections and return proposed changes with their common base revision.
+
+The coordinator merges nonoverlapping changes, verifies shared totals and publishes one new revision. If both edits change the executive summary, send that conflict to a designated owner. Preserve the worker artifacts so a failed merge need not rerun both models.
+
+Count communication cost too. Three workers each receiving a 4,000-token transcript duplicate 12,000 input tokens before doing any work. Measure a scoped alternative with a shared artifact reference and a 500-token task brief per worker.
+
 ## Summary
 
-Explain supervisor and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
-
-
+Specialization works best with scoped context, explicit ownership and one accountable merge step.

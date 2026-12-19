@@ -13,7 +13,7 @@ quiz: [{"question":"What happens when expected version differs?","options":["Rej
 lab: {"task":"Recover state after a crash without repeating a committed effect.","acceptance":["Test competing writer and duplicate event delivery."],"solution":"Use a unique event key, expected-version update and deterministic reducer. Restore snapshot plus later events; query fake provider by operation ID for uncertain effects."}
 references: [{"title":"Temporal Workflow","url":"https://docs.temporal.io/workflows","author":"Temporal","type":"Primary source","version":"Rolling documentation","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -61,9 +61,14 @@ else:
     raise AssertionError("Stale writer accepted")
 ```
 
+## Recover from a missing sequence number
+
+A snapshot represents version 12. The next deliveries are 13, 13, 15 and 14. Apply the first 13. Ignore the second only after confirming the stored event identity agrees. Hold 15 because event 14 might change the interpretation of 15. Apply 14 once it arrives, then drain the buffer.
+
+If a sequence number is reused with a different payload, stop and raise an integrity error. If a gap persists, read the authoritative stream from the last contiguous version. Bound the buffer so a faulty producer cannot exhaust memory.
+
+Rebuild the same final state once from the full history and once from snapshot plus suffix. Compare both states and assert that replay issued zero external calls. A matching state alone would miss duplicate effects.
+
 ## Summary
 
-Explain optimistic concurrency and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
-
-
-
+Track the last contiguous version. Duplicate, conflicting and out-of-order events require distinct handling.

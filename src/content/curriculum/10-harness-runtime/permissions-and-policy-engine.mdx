@@ -13,7 +13,7 @@ quiz: [{"question":"What is a safe default when required authorization is missin
 lab: {"task":"Implement a policy engine for read/write/network actions.","acceptance":["Deny absent scopes, cross-tenant resources and unapproved effects."],"solution":"Evaluate typed action records against a scoped allowlist, check approval hash where required and use a fake executor to assert denials."}
 references: [{"title":"Harness engineering","url":"https://openai.com/index/harness-engineering/","author":"OpenAI","type":"Primary source","version":"2026-02-11","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -58,10 +58,14 @@ Permissions may be revoked between scheduling and execution. Evaluate current po
 
 Test the policy engine without a model by injecting proposals covering unknown capabilities, cross-tenant resources, expired grants, stale approvals, unsupported destinations and path escapes. Assert both the decision and the fake executor's invocation count. A rejection message is weak evidence if an unauthorized side effect already occurred.
 
+## Evaluate a request against intersecting permissions
+
+A user may read and edit project A. A delegated task permits read access only. The tool process technically has write access to the workspace. The effective authority is the intersection. A proposed edit fails even when the user personally could perform it.
+
+Represent the decision with subject, resource, operation, task grant, policy revision and reason. A human approval can satisfy a review requirement but cannot create missing resource authority. Recheck after any pause because the user’s role or workspace assignment may have changed.
+
+Construct a small decision table with rows for wrong tenant, wrong operation, expired task, revoked user and approved valid action. Check both the decision and the number of executor invocations. Logging a denial after execution fails the test.
+
 ## Summary
 
-Explain policy decision and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
-
-
-
-
+Intersect user, task and runtime grants and enforce the decision before dispatch.

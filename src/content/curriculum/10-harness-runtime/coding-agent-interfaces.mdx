@@ -13,7 +13,7 @@ quiz: [{"question":"What reduces repository context load?","options":["Targeted 
 lab: {"task":"Build read/search/patch tools for a synthetic repo.","acceptance":["Reject path escapes and stale patch context."],"solution":"Use bounded file readers, indexed symbol search and patch preconditions; run deterministic tests and inspect diffs."}
 references: [{"title":"SWE-agent","url":"https://arxiv.org/abs/2405.15793v3","author":"Yang et al.","type":"Primary source","version":"v3","verifiedAt":"2026-12-19","status":"verified","publishedAt":"6 May 2024"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -31,8 +31,14 @@ For a bug in parse_config, search symbol definitions and call sites, read bounde
 
 Structured patch tools constrain edits and can detect stale context. Shell commands are expressive but may be broad or unstable across environments. Provide clear errors, output limits and stable file/line identifiers. Verify actual state after failure or context reset.
 
+## Make a repository edit falsifiable
+
+A bug report says a parser drops a final line without a trailing newline. Search for the parser symbol, read its implementation and callers, then reproduce with the smallest input containing two lines. First verify the failing test on the unchanged revision. A passing test at this stage may target the wrong code path.
+
+Apply a narrow change against an expected file revision. If the file changed during the read, reload and recompute the patch. Run cases with a trailing newline, no trailing newline, empty input and consecutive blank lines. Preserve the original meaning of an intentional empty line.
+
+Inspect the final diff and rerun in a clean checkout. A test that passed only because of an untracked fixture is evidence of an incomplete patch.
+
 ## Summary
 
-Explain repository map and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
-
-
+Reproduce before editing, bind the patch to a revision and verify from a clean environment.

@@ -13,7 +13,7 @@ quiz: [{"question":"What should drive pagination?","options":["Provider continua
 lab: {"task":"Implement a read-only issue adapter over deterministic fixtures.","acceptance":["Test all pages, rate-limit retry and duplicate deliveries.","Avoid state-changing API calls in the lab."],"solution":"Represent a page with records and next cursor, loop with a maximum and deduplicate stable IDs. Simulate a transient error and honor the supplied retry delay."}
 references: [{"title":"GitHub API best practices","url":"https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api","author":"GitHub","type":"Primary source","version":"Rolling documentation","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -35,8 +35,14 @@ Three pages contain 25, 25 and 7 issues; a service must follow the final continu
 
 Represent a page with records and next cursor, loop with a maximum and deduplicate stable IDs. Simulate a transient error and honor the supplied retry delay.
 
+## Combine event delivery with reconciliation
+
+A connector receives issue updates 42, 44 and 43 in that order. The numbers here are source revisions, not arrival order. Persist each delivery ID in an inbox and acknowledge after the record is durable. Compare the source revision before applying a change. Revision 43 must not replace 44.
+
+If the provider exposes no reliable revision, use a notification as a hint to fetch current state. A periodic paginated scan can recover missed events. Persist the next cursor in the same transaction as the processed page so a restart neither skips data nor requires a full rescan.
+
+For a rate-limited page, retain the cursor and respect the provider’s retry guidance. Bound concurrent page fetches per installation. A busy repository should not consume the entire connector budget.
+
 ## Summary
 
-Apply the protocol contract at the trusted application boundary and independently verify outcomes with representative fixtures.
-
-
+Use durable delivery records for deduplication and source state for ordering and recovery.

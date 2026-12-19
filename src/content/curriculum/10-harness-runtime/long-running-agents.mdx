@@ -13,7 +13,7 @@ quiz: [{"question":"What persists across context windows?","options":["Durable t
 lab: {"task":"Resume a multi-stage coding task from persisted artifacts.","acceptance":["Recover current state from a structured ledger and environment verification."],"solution":"Create a handoff file and event log, simulate context loss, reconstruct pending tasks and rerun the latest test."}
 references: [{"title":"Effective harnesses for long-running agents","url":"https://www.anthropic.com/research/effective-harnesses-for-long-running-agents","author":"Anthropic","type":"Primary source","version":"2025-11-26","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -43,9 +43,14 @@ A context refresh retains the same run and replaces input messages. A worker cra
 
 Set run-level budget expiry and per-step deadlines. Avoid an unlimited restart loop. Track cumulative attempts and costs across sessions. If a tool call outcome is uncertain after crash, reconcile against the external service before any new effect. Persist failed test evidence and use fresh environment inspection because dependencies and working tree state can change between sessions.
 
+## Design a restart drill
+
+Checkpoint a migration after processing 400 of 1,000 rows. A cursor saying “400” is ambiguous if rows can be inserted or deleted. Record a stable ordering key, source snapshot, transformation version and a reference to the committed outputs. A durable checkpoint represents the last committed batch.
+
+Restart with an empty conversation. Verify the source revision, resolve the artifact and compare the destination count and keys. If the worker wrote another 50 rows before crashing, reconcile those rows by stable identity before advancing. Avoid inferring completion from the handoff prose.
+
+Run the drill at two boundaries, immediately before and after saving the checkpoint. Both paths should converge on the same 1,000 transformed rows and the same unresolved exception list.
+
 ## Summary
 
-Explain checkpoint and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
-
-
-
+A handoff is usable when an empty-context worker can verify what committed and safely resume.

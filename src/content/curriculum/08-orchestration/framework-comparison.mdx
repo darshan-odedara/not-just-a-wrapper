@@ -13,7 +13,7 @@ quiz: [{"question":"What is a good comparison fixture?","options":["Same task, m
 lab: {"task":"Implement the same task in two frameworks and raw Python.","acceptance":["Pin dependency versions and compare state, tools, durability and deployment."],"solution":"Use a typed tool and fixed fake model; inspect traces and restart tests under identical fixtures."}
 references: [{"title":"langchain-ai/langgraph / libs/langgraph/langgraph/graph/state.py","url":"https://github.com/langchain-ai/langgraph/blob/a17c5dc0f228aeec0306ff935080b1a8479b1ea2/libs/langgraph/langgraph/graph/state.py","author":"langchain-ai","type":"Source code","version":"a17c5dc0f228","verifiedAt":"2026-12-19","status":"verified"},{"title":"openai/openai-agents-python / src/agents/run.py","url":"https://github.com/openai/openai-agents-python/blob/c671013a51ed61c3ac7610aa0680d46f45ab6ff8/src/agents/run.py","author":"openai","type":"Source code","version":"c671013a51ed","verifiedAt":"2026-12-19","status":"verified"},{"title":"anthropics/claude-agent-sdk-python / src/claude_agent_sdk/query.py","url":"https://github.com/anthropics/claude-agent-sdk-python/blob/a1ee24436e8d3e16ef8ae070d48df18142621372/src/claude_agent_sdk/query.py","author":"anthropics","type":"Source code","version":"a1ee24436e8d","verifiedAt":"2026-12-19","status":"verified"},{"title":"pydantic/pydantic-ai / pydantic_ai_slim/pydantic_ai/agent/__init__.py","url":"https://github.com/pydantic/pydantic-ai/blob/673c8b24bda051be5b0c27bf9dbbdcfb6d20b6c7/pydantic_ai_slim/pydantic_ai/agent/__init__.py","author":"pydantic","type":"Source code","version":"673c8b24bda0","verifiedAt":"2026-12-19","status":"verified"},{"title":"google/adk-python / src/google/adk/runners.py","url":"https://github.com/google/adk-python/blob/0a39bd4e642f0cb7ba9eca7706fb624653e002a5/src/google/adk/runners.py","author":"google","type":"Source code","version":"0a39bd4e642f","verifiedAt":"2026-12-19","status":"verified"},{"title":"huggingface/smolagents / src/smolagents/agents.py","url":"https://github.com/huggingface/smolagents/blob/d355a138eab746ac4604670146e8c90f251ce6ab/src/smolagents/agents.py","author":"huggingface","type":"Source code","version":"d355a138eab7","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -31,8 +31,19 @@ Choose one task using a deterministic fake model when supported. Trace where mes
 
 Frameworks can save integration work but conceal retry semantics or make observability harder if defaults are opaque. Select based on operational constraints, testability and maintenance rather than feature count. Document unsupported requirements and adapter costs.
 
+## Read six execution interfaces against one contract
+
+Use a fake inventory lookup returning three units. The first model response proposes a read. The second must include the observation. Inspect these entry points at the revisions linked below.
+
+- LangGraph’s StateGraph defines state and node updates. Identify the fields that must survive an interruption and inspect the compiled execution separately.
+- OpenAI Agents SDK exposes Runner.run. Trace how the configured runner receives input and where a handoff changes the active agent.
+- Claude Agent SDK query yields messages from a client. Decide who retains the session and consumes the stream on disconnect.
+- Pydantic AI installs per-run capability dispatch. Test a typed result that passes validation but violates a business rule.
+- Google ADK’s runner handles session routing. Check the branch associated with a function response.
+- smolagents defines MultiStepAgent. Compare a bounded tool action with a code-executing action and list the required isolation controls.
+
+For each implementation, interrupt after the read and before the final answer. Record whether a fresh process can recover the observation with only a run ID. A helper class in the source establishes an inspection point. Recovery remains unproven until the restart test passes.
+
 ## Summary
 
-Explain execution framework and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
-
-
+Compare frameworks by observed state, recovery, permission checks and hosting responsibilities under identical fixtures.

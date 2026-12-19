@@ -13,7 +13,7 @@ quiz: [{"question":"When should a tool proposal run?","options":["After validati
 lab: {"task":"Build a framework-free loop with fake provider and calculator.","acceptance":["Test success, invalid arguments, tool failure and max-step termination."],"solution":"Use a bounded for loop, typed response discriminants and per-call policy, state and trace updates."}
 references: [{"title":"ReAct","url":"https://arxiv.org/abs/2210.03629v3","author":"Yao et al.","type":"Primary source","version":"v3","verifiedAt":"2026-12-19","status":"verified","publishedAt":"6 Oct 2022"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -60,9 +60,14 @@ def run(model, max_steps):
 assert run(fake_model, 2) == "5"
 ```
 
+## Trace the last legal action
+
+A run allows three model calls and two tool executions. Call one proposes a lookup. The host validates it and records a timeout. Call two proposes the same read with a narrower filter. The result identifies the record. Call three must now produce a final answer or stop, because another observation would require an unavailable model turn.
+
+Reserve the resources needed to finish before admitting an action. A tool budget alone cannot prevent a loop that repeatedly emits invalid proposals. Charge model calls even when validation rejects them. Track elapsed time independently so a single stalled call cannot hold a worker indefinitely.
+
+In a trace, record proposal ID, validator outcome, tool observation and stop category. Reconstruct why the run stopped from these fields without depending on private reasoning.
+
 ## Summary
 
-Explain agent loop and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
-
-
-
+Bound the full loop, including invalid attempts and the final response turn.

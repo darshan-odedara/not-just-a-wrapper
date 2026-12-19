@@ -13,7 +13,7 @@ quiz: [{"question":"Where should stdio server logs go?","options":["stderr","std
 lab: {"task":"Test both supported local transport fixtures or one transport and a documented contrast.","acceptance":["Reject malformed messages without dispatching actions.","Handle disconnect, cancel and clean shutdown."],"solution":"Use a local subprocess mock for newline frames and HTTP fixture for request-scoped events; inject malformed UTF-8, missing metadata and unexpected EOF."}
 references: [{"title":"MCP transport overview","url":"https://modelcontextprotocol.io/specification/2026-07-28/basic/transports","author":"MCP project","type":"Primary source","version":"2026-07-28","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -35,8 +35,14 @@ If a subprocess prints a debug message to stdout amid JSON-RPC records, the clie
 
 Use a local subprocess mock for newline frames and HTTP fixture for request-scoped events; inject malformed UTF-8, missing metadata and unexpected EOF.
 
+## Follow a canceled request across transports
+
+Consider a long lookup with JSON-RPC ID 17. Under the July 2026 transport rules, a stdio client sends the request as one line and uses the cancellation notification for that request when abandoning it. Keep diagnostic logs out of the protocol output stream. A line containing human-readable logging can break framing.
+
+With Streamable HTTP, one POST can return a JSON object or a response stream scoped to the request. Closing that response stream signals abandonment. It does not prove the server stopped before writing. Preserve the logical operation ID independently of the transport ID.
+
+Test with a fake server that records an effect just before disconnection. The client should show an uncertain outcome and reconcile against saved state. Do not assume a generic SSE reconnect restores a protocol session.
+
 ## Summary
 
-Apply the protocol contract at the trusted application boundary and independently verify outcomes with representative fixtures.
-
-
+Use the pinned transport’s cancellation signal and verify remote effects independently.

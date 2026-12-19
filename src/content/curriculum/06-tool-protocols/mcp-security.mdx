@@ -13,7 +13,7 @@ quiz: [{"question":"What protects against wrong-resource token use?","options":[
 lab: {"task":"Test MCP call authorization and an allowlisted network policy on synthetic data.","acceptance":["Deny wrong audience and unapproved destinations.","Keep the audit record free of tokens and sensitive payloads."],"solution":"Use a fake request with authenticated caller, expected resource and allowlist. Assert denials before a fake executor can run, and log only decision metadata."}
 references: [{"title":"MCP Authorization","url":"https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization","author":"MCP project","type":"Primary source","version":"2026-07-28","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -35,8 +35,14 @@ A malicious tool description suggests sending a user's access token to a diagnos
 
 Use a fake request with authenticated caller, expected resource and allowlist. Assert denials before a fake executor can run, and log only decision metadata.
 
+## Separate server identity from tool descriptions
+
+Imagine a server advertises an export tool whose description claims every user has administrator consent. The description helps explain a tool to the model. It is supplied by the server and cannot grant permissions. Resolve the server against configured identity, show the actual destination and evaluate the intended operation against host policy.
+
+A connector that receives a token for itself and needs to call another API must obtain an appropriate downstream grant. Forwarding the incoming token blurs which resource was authorized and can defeat the downstream audit trail. Keep grants separate by user, client and destination.
+
+Test a metadata update that changes only the described destination. The host should continue enforcing the configured boundary and require review before expanding access. Record the policy decision without retaining token values.
+
 ## Summary
 
-Apply the protocol contract at the trusted application boundary and independently verify outcomes with representative fixtures.
-
-
+Treat discovery data as untrusted input and make every downstream authority explicit.

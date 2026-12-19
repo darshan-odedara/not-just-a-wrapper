@@ -13,7 +13,7 @@ quiz: [{"question":"What does a harness provide?","options":["Execution, policy,
 lab: {"task":"Define interfaces and build a minimal runtime skeleton.","acceptance":["Wire fake model, registry, permission policy, event log and terminal checks."],"solution":"Implement dependency-injected adapters and a run state machine, then test an end-to-end calculator request and denial case."}
 references: [{"title":"Harness engineering","url":"https://openai.com/index/harness-engineering/","author":"OpenAI","type":"Primary source","version":"2026-02-11","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -53,9 +53,14 @@ The control plane handles authentication, queue submission, workflow state and u
 
 Test a harness end to end with fake providers: a pure calculator, malformed arguments, unknown tool, budget exhaustion, interrupted stream, stale approval and a crash after an external side effect. Measure what the harness does rather than what the model claims. The capstone project includes a runnable single-worker implementation of several of these boundaries.
 
+## Specify the boundary between loop and executor
+
+A model proposes a file edit. The loop creates proposal P3 under run R2 and passes the requested operation to policy. A decision should identify the exact workspace, expected file revision and permitted action. The executor consumes that decision and returns a typed outcome with the observed new revision.
+
+Now replace the executor with one that reports success but leaves the file unchanged. If your harness only checks the return message, the task passes incorrectly. A verifier should reread the workspace and compare the desired content and test results. Store the observed diff as evidence linked to P3.
+
+Repeat with a policy denial. The executor’s call count must stay at zero. This test localizes a boundary failure even if the final answer claims the edit was blocked.
+
 ## Summary
 
-Explain agent harness and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
-
-
-
+Use independent observations to verify the effect and call counts to verify the policy boundary.

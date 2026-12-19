@@ -13,7 +13,7 @@ quiz: [{"question":"What resolves a proposed name?","options":["An explicit regi
 lab: {"task":"Build a registry and test unknown tool, invalid schema, authorization denial and timeout.","acceptance":["Typed dispatch, bounded concurrency and output size.","Errors distinguish invalid input, policy denial and transient failure."],"solution":"Use a mapping of named validators and handlers, check policy separately and wrap await calls in timeouts. Add tests with deterministic fake handlers."}
 references: [{"title":"Function calling","url":"https://developers.openai.com/api/docs/guides/function-calling","author":"OpenAI","type":"Primary source","version":"Rolling API docs","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -35,8 +35,14 @@ If a batch contains five read requests but the downstream service supports two c
 
 Use a mapping of named validators and handlers, check policy separately and wrap await calls in timeouts. Add tests with deterministic fake handlers.
 
+## Decide what crosses the tool boundary
+
+A registry entry needs an input schema, output contract, execution handler, required permission, deadline and effect classification. For lookup_invoice, bind tenant scope from the authenticated session and accept only an invoice ID. Never let the caller override the scope in arguments.
+
+Assume a request has 900 ms remaining. Reserve 200 ms for serialization and response handling. Two independent reads taking 450 ms each fit concurrently but exceed the remaining 700 ms if serialized. A concurrency cap of one therefore changes the feasible plan. Decline work that cannot start in time.
+
+A timeout after dispatch leaves a possible write unresolved. Record whether dispatch occurred and return a distinct status for unknown effects. Bound the returned data even on success. A short summary and an authorized artifact ID can replace a multi-megabyte ledger.
+
 ## Summary
 
-Apply the protocol contract at the trusted application boundary and independently verify outcomes with representative fixtures.
-
-
+Use the registry to connect validation, authority, resource limits and recovery semantics.

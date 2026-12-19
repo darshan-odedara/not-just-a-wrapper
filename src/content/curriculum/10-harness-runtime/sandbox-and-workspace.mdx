@@ -13,7 +13,7 @@ quiz: [{"question":"What do containers typically share?","options":["Host kernel
 lab: {"task":"Run benign commands in an isolated local fixture and test restrictions.","acceptance":["Deny outside paths, network targets and resource limit violations."],"solution":"Use a dedicated restricted execution environment; resolve paths safely, apply OS-level enforcement and test resource/time bounds."}
 references: [{"title":"Harness engineering","url":"https://openai.com/index/harness-engineering/","author":"OpenAI","type":"Primary source","version":"2026-02-11","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -43,9 +43,14 @@ Test a read of a known workspace fixture, an attempted traversal, a symlink refe
 
 A successful execution ends with known exit status, bounded stdout/stderr and declared artifacts. A timed-out execution records an explicit incomplete result and performs cleanup. Shared artifacts should not be deleted during cleanup simply because a temporary work directory references them. Track artifact ownership and immutable IDs separately from disposable workspace paths.
 
+## Separate build outputs from publication authority
+
+An automated build needs source, dependencies, temporary disk and time. It typically has no need to publish a release. Use a disposable workspace with a read-only source snapshot and a separate writable output directory. Provide approved dependencies before execution where feasible.
+
+Give the job a 60-second wall deadline and a storage allowance. Test a benign fixture that exceeds each limit independently. Verify the worker terminates its process group, reports the correct cause and releases the workspace. A timeout returned to the caller is insufficient if the process keeps consuming resources.
+
+Collect only explicitly selected output files after checking location, type and size. Treat output bytes as untrusted. A separate publication step can evaluate approval and provenance before granting access to the release destination.
+
 ## Summary
 
-Explain sandbox and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
-
-
-
+Constrain resources during execution and evaluate artifact release as a separate decision.

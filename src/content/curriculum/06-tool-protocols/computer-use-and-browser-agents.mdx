@@ -13,7 +13,7 @@ quiz: [{"question":"What is a typical structured browser input?","options":["DOM
 lab: {"task":"Automate a synthetic local site with Playwright and an approval gate.","acceptance":["Use accessible locators and verify state changes.","Reject an unapproved submission and preserve trace."],"solution":"Create a local form and preview page, use role-based selectors, track action intent and require explicit matching approval before submission."}
 references: [{"title":"Playwright locators","url":"https://playwright.dev/docs/locators","author":"Microsoft Playwright","type":"Primary source","version":"Rolling documentation","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -35,8 +35,14 @@ On a synthetic support page, clicking a button opens a ticket preview. Before su
 
 Create a local form and preview page, use role-based selectors, track action intent and require explicit matching approval before submission.
 
+## Verify a browser action against live state
+
+A task asks to archive issue 27. The page initially places it in row two. A refresh inserts a new row above it before the click. Coordinates and ordinal selectors now point to issue 26. Locate a row by its stable issue identifier and a control by its accessible role within that row.
+
+Separate observation from commitment. Read the issue ID, workspace and current state. For a consequential action, present those fields for confirmation. Resolve the control again and compare the live identity before acting. If the page changed, stop and request a fresh observation.
+
+After the action, verify the archived state using a new read. A toast proves only that a message was displayed. Preserve a minimal transition record and avoid storing unrelated page content.
+
 ## Summary
 
-Apply the protocol contract at the trusted application boundary and independently verify outcomes with representative fixtures.
-
-
+Tie browser actions to a verified object, scope and postcondition across page changes.

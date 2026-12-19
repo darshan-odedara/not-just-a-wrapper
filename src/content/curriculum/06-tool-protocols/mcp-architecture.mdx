@@ -13,7 +13,7 @@ quiz: [{"question":"What does an MCP server expose?","options":["Tools, resource
 lab: {"task":"Build a local read-only MCP server and client using a pinned revision or clearly labeled mock protocol fixture.","acceptance":["Discover and invoke a single read-only tool.","Record exact protocol and SDK version and reject incompatible requests."],"solution":"Use the official schema and local sample server for the selected revision. Keep a fake server fixture for contract tests and deny unsupported or unauthorized requests."}
 references: [{"title":"MCP specification","url":"https://modelcontextprotocol.io/specification/2026-07-28","author":"MCP project","type":"Primary source","version":"2026-07-28","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -35,8 +35,14 @@ An IDE host can connect to a read-only project documentation server and a separa
 
 Use the official schema and local sample server for the selected revision. Keep a fake server fixture for contract tests and deny unsupported or unauthorized requests.
 
+## Draw the ownership boundary
+
+A desktop host connects to a calendar server and a document server. Both advertise a tool named search. The host needs two client connections and an internal mapping from each displayed choice to its owning server. A bare tool name cannot distinguish a calendar search from a document search.
+
+Give the calendar client a calendar-scoped grant. When a calendar entry mentions a file, resolve the file through a separate document authorization check. A successful calendar read confers no document access. Keep returned content labeled by source when composing the next model request.
+
+Trace discovery, selection and invocation separately. In the modern revision, request metadata identifies the caller’s protocol context. In a legacy connection, initialization establishes session capabilities. Neither mechanism expresses the end user's approval for an individual write.
+
 ## Summary
 
-Apply the protocol contract at the trusted application boundary and independently verify outcomes with representative fixtures.
-
-
+Scope tools by server identity and keep cross-server decisions in the host.

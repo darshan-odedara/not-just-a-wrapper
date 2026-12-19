@@ -13,7 +13,7 @@ quiz: [{"question":"What is a plan?","options":["A revisable action hypothesis",
 lab: {"task":"Compare direct execution and plan-execute on fixed tasks.","acceptance":["Report success, number of model calls and total cost."],"solution":"Define a deterministic planner fixture, executor and verifier; impose a depth and branching budget and compare with direct attempts."}
 references: [{"title":"Tree of Thoughts","url":"https://arxiv.org/abs/2305.10601v2","author":"Yao et al.","type":"Primary source","version":"v2","verifiedAt":"2026-12-19","status":"verified","publishedAt":"17 May 2023"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -31,8 +31,14 @@ A route-finding task has three candidates with estimated values 7,5,2. Expand th
 
 Use search when candidate evaluation is informative; many tasks are best solved directly. Validate plan steps against actual state, ensure bounded actions and persist verified intermediate results. Confidence scores from a model alone are not reliable objective measures.
 
+## Spend a finite search budget
+
+A planner proposes three ways to answer a policy question. Each plan has three refinements. Expanding the first two levels costs 3 + 9 = 12 candidate evaluations. Keeping only the best two first-level plans reduces this to 3 + 6 = 9. A six-evaluation budget permits only one fully expanded first-level plan.
+
+Score cheap constraints first. Discard plans requiring unavailable tools or prohibited data. Then use evidence coverage and estimated remaining cost to allocate expansions. A fluent plan can still fail a hard prerequisite. Preserve one alternative when scores are noisy.
+
+After a lookup reveals that the assumed document was withdrawn, invalidate dependent steps and replan from observed state. Never apply a speculative write to compare candidate branches. Use a simulator for that comparison.
+
 ## Summary
 
-Explain plan and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
-
-
+Count expansions, prune infeasible plans early and replan when evidence invalidates an assumption.

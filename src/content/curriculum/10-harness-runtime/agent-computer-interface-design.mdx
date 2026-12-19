@@ -13,7 +13,7 @@ quiz: [{"question":"What characterizes a useful tool contract?","options":["Clea
 lab: {"task":"Benchmark two editing interfaces on identical synthetic tasks.","acceptance":["Report success, invalid proposals, tool calls and total tokens."],"solution":"Implement bounded fake shell and structured patch interfaces with common fixtures; inject stale context and compare outcomes."}
 references: [{"title":"SWE-agent","url":"https://arxiv.org/abs/2405.15793v3","author":"Yang et al.","type":"Primary source","version":"v3","verifiedAt":"2026-12-19","status":"verified","publishedAt":"6 May 2024"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -31,8 +31,14 @@ Compare two editing tools on a repository task: shell commands manipulating line
 
 Use stable references, clear parameter constraints, separate read and write capabilities and cap outputs. Return enough context to recover from errors without sending huge files. Enforce permissions independently and benchmark interfaces under identical tasks.
 
+## Compare interface designs on a failed patch
+
+A patch replaces a line that occurs twice. A generic text replacement might change both matches. A bounded edit tool can instead return an ambiguous-match error with two line ranges and the observed revision. The next call supplies surrounding context and an expected match count of one.
+
+Compare two interfaces using the same initial workspace and a stub model. Record calls, bytes returned, whether a stale edit was refused and the final diff. Reading 60,000 bytes before each of four edits transfers 240,000 bytes. Four 1,500-byte targeted reads transfer 6,000 bytes, but may omit important callers. Include a cross-file test to expose that tradeoff.
+
+An actionable error states what failed and which observation can resolve it. Cap retries and stop when repeated attempts leave state unchanged.
+
 ## Summary
 
-Explain agent-computer interface and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
-
-
+Measure correct edits and safe recovery alongside context cost when evaluating a tool interface.

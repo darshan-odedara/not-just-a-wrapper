@@ -13,7 +13,7 @@ quiz: [{"question":"What should happen to conflicting facts?","options":["Retain
 lab: {"task":"Implement versioned memory and deletion.","acceptance":["Test conflicts, expiry and removal of derived records."],"solution":"Store fact versions with source IDs, select current eligible records, atomically mark deletion and schedule derivative cleanup with verification."}
 references: [{"title":"MemGPT","url":"https://arxiv.org/abs/2310.08560v2","author":"Packer et al.","type":"Primary source","version":"v2","verifiedAt":"2026-12-19","status":"verified","publishedAt":"12 Oct 2023"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -53,9 +53,14 @@ for record in records:
 assert current("A") is None
 ```
 
+## Propagate deletion through derived memory
+
+A user preference P1 appears in a source event, a profile summary, an embedding index and a cached answer. Deleting only the source row leaves three paths through which the preference can reappear. Record dependencies when deriving each representation.
+
+On withdrawal, make P1 ineligible for reads immediately. Mark dependent summaries stale, remove vector entries and invalidate cached answers. Recompute summaries from still-eligible sources. A delayed indexing job carrying an older revision must check the current deletion marker before publishing anything.
+
+Test restoration from a backup taken before withdrawal. Reapply the deletion ledger before enabling reads and verify the old preference is absent from retrieval and answers. Define separate retention policies for backup copies and minimal audit records.
+
 ## Summary
 
-Explain consolidation and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
-
-
-
+A deletion is complete only when every serving path respects the current eligibility decision.

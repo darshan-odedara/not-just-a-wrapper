@@ -13,7 +13,7 @@ quiz: [{"question":"What does lease expiry permit?","options":["Another worker t
 lab: {"task":"Implement a worker lease and cancellation with fault injection.","acceptance":["Reject stale commits and prevent duplicate logical effects."],"solution":"Persist ownership epoch and expiry, update only matching epoch, renew heartbeat and test a simulated crash/reclaim."}
 references: [{"title":"Temporal Workflow","url":"https://docs.temporal.io/workflows","author":"Temporal","type":"Primary source","version":"Rolling documentation","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -68,10 +68,14 @@ Inject a worker stop after leasing, after recording intent, after remote executi
 
 A single tenant sending thousands of long-running requests can monopolize a shared queue. Per-tenant admission limits and weighted scheduling improve fairness. Monitor queue age by tenant, active leases, retry counts, cancellation latency and percentage of tasks meeting the deadline. Model and GPU capacity vary with sequence length, so use measured resource demand rather than only task counts.
 
+## Calculate a lease failure window
+
+A worker acquires a 30-second lease at time zero and renews at second 10. The new deadline is second 40. At second 12 it pauses for 35 seconds. A replacement claims the job at second 41 and receives epoch 8. The original worker wakes at second 47 holding epoch 7.
+
+Require the state store to check both current ownership and validity when accepting a commit. Epoch 7 must fail even though the old worker has a plausible result. A heartbeat sent after loss of ownership must not restore the old lease.
+
+Shorter leases reduce recovery delay but cause more reassignments during transient pauses. Measure renewal latency, missed heartbeats and duplicate attempts. External services need separate operation keys or their own fencing mechanism.
+
 ## Summary
 
-Explain lease and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
-
-
-
-
+A lease controls scheduling. The resource receiving a write must enforce the current ownership decision.

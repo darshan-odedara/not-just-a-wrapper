@@ -13,7 +13,7 @@ quiz: [{"question":"What does PKCE bind?","options":["Authorization code exchang
 lab: {"task":"Validate issuer, audience, expiry and required resource scope with synthetic fixtures.","acceptance":["Reject wrong audience and expired claims.","Document that claim checks complement signature/introspection validation."],"solution":"Use a trusted token validation library in real code. For a mock fixture pass parsed trusted claims into a separate authorization function and verify each deny case."}
 references: [{"title":"RFC 9700 OAuth Security BCP","url":"https://www.rfc-editor.org/rfc/rfc9700","author":"IETF","type":"Primary source","version":"RFC 9700 · 2025","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -55,9 +55,14 @@ assert not allowed(claims, "other-api", 99)
 assert not allowed(claims, "docs-api", 100)
 ```
 
+## Walk through a delegated document read
+
+A user signs into a document client. The client establishes a pending authorization transaction and sends the authorization server a challenge derived from a fresh verifier. After the user consents, the client receives a short-lived code at its registered redirect URI. The token exchange supplies the matching verifier. This binds code redemption to the initiating client instance.
+
+In an OpenID Connect sign-in the client can receive identity information for its own session. The document API expects an access token intended for that API. For example, a Microsoft Entra client may request a delegated permission exposed by a registered document API. A token issued for another API cannot be substituted just because the user is the same.
+
+After token validation, check the requested document against the user’s resource permissions. Test a valid reader on one allowed and one forbidden document. This distinguishes successful authentication from per-object access.
+
 ## Summary
 
-Apply the protocol contract at the trusted application boundary and independently verify outcomes with representative fixtures.
-
-
-
+Bind the authorization transaction to the client, validate the token for its intended resource and check object-level permissions.

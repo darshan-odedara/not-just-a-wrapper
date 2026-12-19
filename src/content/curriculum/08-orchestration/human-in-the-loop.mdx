@@ -13,7 +13,7 @@ quiz: [{"question":"What must approval bind to?","options":["Exact proposed acti
 lab: {"task":"Build a durable approval gate and reject changed payloads.","acceptance":["Test approve, reject, expiry and stale action hash."],"solution":"Hash a canonical payload and version; store decision with actor identity and expiry, then compare at execution time."}
 references: [{"title":"Harness engineering","url":"https://openai.com/index/harness-engineering/","author":"OpenAI","type":"Primary source","version":"2026-02-11","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -57,9 +57,14 @@ assert not valid({**action, "title": "Changed"}, approval, 99)
 assert not valid(action, approval, 100)
 ```
 
+## Handle edits during an approval pause
+
+A user approves 12 units of item A at 8 per unit. The total is 96. Before the worker resumes, the unit price becomes 9. Although the item and quantity match, the new total is 108. A check that binds approval only to the item ID would authorize a materially different action.
+
+Store the approved terms, price revision, actor, scope and expiry. On resume, re-read the item and permission state and compare the intended effect with the approved representation. A mismatch returns to review with a visible diff. Rejection and expiry should each produce a distinct event.
+
+Two resume messages can arrive concurrently. Claim the waiting transition conditionally and use one operation key for dispatch. The approval record itself cannot guarantee that an external service executes only once.
+
 ## Summary
 
-Explain approval and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
-
-
-
+Resume a paused action only under current authority and the exact terms the reviewer saw.

@@ -13,7 +13,7 @@ quiz: [{"question":"What does a checksum help establish?","options":["Content in
 lab: {"task":"Implement artifact storage and reconnectable SSE fixture.","acceptance":["Verify checksum, authorization, ordered replay and duplicate event handling."],"solution":"Write sample files, record digest and event sequence, implement event retrieval after cursor and test reconnect."}
 references: [{"title":"Effective harnesses for long-running agents","url":"https://www.anthropic.com/research/effective-harnesses-for-long-running-agents","author":"Anthropic","type":"Primary source","version":"2025-11-26","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -63,10 +63,14 @@ When a browser connects, read the last acknowledged event cursor and retrieve ev
 
 For instance, if the client rendered event 12 before disconnect and the run appended events 13–16 in the meantime, reconnect starts after 12 and retrieves 13, 14, 15 and 16. If event 14 happens to arrive twice, the client deduplicates it. A separate request to cancel work should update run state through the control plane, not rely on closing the viewing connection.
 
+## Recover a viewer without rerunning work
+
+The server writes artifact A9 and publishes event 51 containing its ID and checksum. A viewer receives event 51 but disconnects before saving its cursor. On reconnect it asks for events after 50. It must be safe to render event 51 again. Key the rendered item by run and sequence.
+
+Store large bytes before publishing the reference. A crash can leave an orphan artifact, which a cleanup job can remove after a grace period. Reversing the order exposes a reference that might never resolve. Check authorization again when the viewer requests the bytes.
+
+If event 51 survives longer than A9, return an explicit expired state and retain the allowed audit metadata. Replaying history should never initiate a new tool run merely to reconstruct a missing display item.
+
 ## Summary
 
-Explain artifact and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
-
-
-
-
+Use immutable artifact identities and resumable event cursors with independent access and retention checks.

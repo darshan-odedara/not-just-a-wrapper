@@ -13,7 +13,7 @@ quiz: [{"question":"What distinguishes provider input from UI history?","options
 lab: {"task":"Persist messages in SQL and reconstruct a selected branch.","acceptance":["Test branch edits and result lineage."],"solution":"Use immutable message rows and a parent relation; query selected ancestry, detect cycles and filter to authorized conversation scope."}
 references: [{"title":"Effective context engineering","url":"https://www.anthropic.com/research/effective-context-engineering-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2025-09-29","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -58,9 +58,14 @@ assert branch("b") == ["System", "Question A", "Answer A"]
 assert branch("c") == ["System", "Question B"]
 ```
 
+## Rebuild a branch without leaking its sibling
+
+Messages 1 and 2 establish a destination. Message 3 requests a quote for Monday, and tool result 4 contains Monday’s fare. The user edits message 3 to ask for Tuesday. Create message 5 with parent 2. Following parent pointers yields 1, 2, 5. Selecting every message with an ID at most 5 would leak Monday’s fare into Tuesday’s request.
+
+Attach each tool observation to its proposal and branch. If a late Monday result arrives, store it under that original branch without changing the active view. Reconstruct provider messages from a consistent snapshot and include only complete tool exchanges.
+
+Branching changes conversational history. Any booking already executed on Monday remains a real effect. Present it explicitly and require a separate cancellation decision.
+
 ## Summary
 
-Explain conversation lineage and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
-
-
-
+Follow ancestry to reconstruct context and account for real effects across every branch.

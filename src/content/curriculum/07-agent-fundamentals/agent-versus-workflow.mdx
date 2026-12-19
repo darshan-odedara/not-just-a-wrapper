@@ -13,7 +13,7 @@ quiz: [{"question":"Which design has explicit application-defined transitions?",
 lab: {"task":"Implement both designs for synthetic support tickets and compare outcome, tool count and latency.","acceptance":["Record fixed graph and bounded agent trace; test tool failure and unreachable goal."],"solution":"Use a typed task state and fake provider; write a fixed sequence and an iterative dispatcher, then grade final outcomes."}
 references: [{"title":"Building effective agents","url":"https://www.anthropic.com/research/building-effective-agents","author":"Anthropic","type":"Primary source","version":"2024-12-19","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -31,8 +31,14 @@ For a support task, a fixed workflow can classify intent, retrieve policy, gener
 
 Choose explicit termination, maximum steps, time and cost. Use autonomy where the task path is genuinely uncertain and the outcome is verifiable. Measure task success and interventions, and keep authorization deterministic.
 
+## Estimate the value of one autonomous decision
+
+A rules pipeline resolves 84 of 100 tickets using known policy branches. Of the 16 unresolved cases, a bounded agent handles nine correctly and escalates seven. The combined system resolves 93. If each agent invocation costs 0.20, the additional spend is 3.20, or about 0.36 per extra resolution.
+
+Running the agent on all 100 would cost 20 before any savings elsewhere. It could also introduce errors in the 84 routine cases. Compare both designs on the same tasks and check escalation quality. Misclassifying a sensitive ticket as routine can matter more than nine additional low-risk successes.
+
+In the hybrid design, the router owns eligibility, the agent chooses among approved reads, and the host enforces the final action policy. Describe exactly which decision was delegated.
+
 ## Summary
 
-Explain agent and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
-
-
+Place autonomy where the marginal benefit justifies its cost, variance and oversight.
