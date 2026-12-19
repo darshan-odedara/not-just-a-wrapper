@@ -1,0 +1,86 @@
+---
+import Base from '../layouts/Base.astro';
+---
+
+<Base title="Prerequisite primer">
+  <main id="main" class="container max-w-[900px]">
+    <div class="eyebrow">Optional prerequisite</div>
+    <h1 class="page-title">Mathematics and engineering primer</h1>
+    <p class="muted text-lg">
+      A compact bridge from conventional backend development to the numerical and stateful systems
+      used throughout the curriculum. Return here when a lesson uses an unfamiliar concept.
+    </p>
+    <div class="article">
+      <h2>Vectors, matrices and dimensions</h2>
+      <p>
+        A vector is an ordered list of numbers; a matrix is a rectangular array of vectors. A
+        two-dimensional vector (3,4) has an L2 norm of 5 because √(3²+4²)=5. Dot products measure
+        componentwise alignment. The dot product of (3,4) and (1,2) is 11. In a matrix
+        multiplication A × B, the number of columns in A must equal the number of rows in B. The
+        result has the number of rows of A and columns of B.
+      </p>
+      <pre><code>{'a = [3, 4]\nb = [1, 2]\nassert sum(x*y for x,y in zip(a,b)) == 11'}</code></pre>
+      <p>
+        Use shapes as an engineering invariant. If an attention matrix is n×n and values have n
+        rows, the result retains one row per query position. Vector indexes also require compatible
+        dimensions and embedding versions.
+      </p>
+      <h2>Probability and uncertainty</h2>
+      <p>
+        Probabilities lie between zero and one. A categorical distribution describes mutually
+        exclusive outcomes with total probability one. Conditional probability describes an outcome
+        given other observed information. Language models estimate the distribution of each next
+        token conditioned on preceding inputs. Sampling chooses an outcome using that distribution.
+      </p>
+      <p>
+        For two independent tasks with success probability 0.8, both succeeding has probability
+        0.64; at least one succeeds with probability 0.96. If failures share a dependency or task
+        difficulty, that independence assumption may fail. Keep trial and task units explicit when
+        aggregating evaluations.
+      </p>
+      <h2>Text, bytes and serialization</h2>
+      <p>
+        A string is a sequence of encoded text characters; UTF-8 represents Unicode code points as
+        bytes. JavaScript string length counts UTF-16 code units, while Python string length
+        normally counts Unicode code points. Neither gives model token counts. JSON, HTTP and
+        streaming event protocols can split data at transport boundaries, so parse only complete
+        logical messages with incremental decoders.
+      </p>
+      <h2>Concurrency, queues and cancellation</h2>
+      <p>
+        Concurrency lets separate tasks overlap while waiting. Parallelism means executing work at
+        the same instant on distinct resources. An async event loop schedules I/O-bound coroutines,
+        but blocking calls can prevent progress. A bounded queue gives producers a finite number of
+        pending work slots; when it fills, producers wait, shed work or return an explicit overload
+        result.
+      </p>
+      <p>
+        Cancellation is a request to stop. In a distributed system it does not retroactively undo a
+        side effect. Specify deadlines, propagate cancellation and verify remote state before
+        retrying uncertain operations.
+      </p>
+      <h2>Transactions and state</h2>
+      <p>
+        A database transaction groups operations under atomicity and isolation guarantees. A unique
+        constraint can reject duplicate operation keys. A transaction in your database does not
+        include an unrelated remote service, so external effects need an idempotency contract or
+        reconciliation. An event log preserves the order of observed state changes, while a snapshot
+        stores state at a particular version.
+      </p>
+      <h2>Practice before progressing</h2>
+      <ol>
+        <li>Calculate dot products, norms and cosine similarities for three nonzero vectors.</li>
+        <li>Write a Python function that validates two integer inputs and returns their sum.</li>
+        <li>
+          Construct a JSON request with a request ID, a method and parameters; test invalid cases.
+        </li>
+        <li>Simulate two deliveries of the same operation ID and assert one logical result.</li>
+      </ol>
+      <p>
+        Continue to{' '}
+        <a href="/learn/m01/model-landscape-and-lifecycle/">Model landscape and lifecycle</a> once
+        you can explain these properties, or revisit this primer as a reference.
+      </p>
+    </div>
+  </main>
+</Base>

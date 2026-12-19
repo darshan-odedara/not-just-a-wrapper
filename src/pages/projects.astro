@@ -1,11 +1,79 @@
 ---
 import Base from '../layouts/Base.astro';
-const milestones=[
-['Typed agent loop','Fake model invokes calculator; reject invalid args; stop on max steps.'],
-['Context and repository retrieval','Retrieve relevant snippets with source provenance and enforce ACL filtering; measure recall.'],
-['Workflow graph and approvals','Support branching and parallel nodes; reject stale approvals.'],
-['Harness and workspace','Implement tool registry, MCP client, sandbox and artifact store; bound host access.'],
-['Durable distributed execution','Recover worker crashes, deduplicate delivery, cancel and replay event streams.'],
-['Production readiness','Publish trace, eval suite, threat model, load test, cost report, ADRs and deployment guide.']];
+const milestones = [
+  ['Typed agent loop', 'Fake model invokes calculator; reject invalid args; stop on max steps.'],
+  [
+    'Context and repository retrieval',
+    'Retrieve relevant snippets with source provenance and enforce ACL filtering; measure recall.',
+  ],
+  ['Workflow graph and approvals', 'Support branching and parallel nodes; reject stale approvals.'],
+  [
+    'Harness and workspace',
+    'Implement tool registry, MCP client, sandbox and artifact store; bound host access.',
+  ],
+  [
+    'Durable distributed execution',
+    'Recover worker crashes, deduplicate delivery, cancel and replay event streams.',
+  ],
+  [
+    'Production readiness',
+    'Publish trace, eval suite, threat model, load test, cost report, ADRs and deployment guide.',
+  ],
+];
 ---
-<Base title="Projects"><main id="main" class="container max-w-[950px]"><div class="eyebrow">Cumulative capstone</div><h1 class="page-title">Agent Runtime Engine</h1><p class="muted text-lg mb-6">Build a model-agnostic runtime from typed model adapters through durable execution, policy and production evaluation. Use synthetic tasks and fake model providers for repeatable tests.</p><div class="card mb-5"><h2 class="section-title">Reference architecture</h2><div class="flex flex-wrap gap-2 mt-4">{['Browser','API / auth','Control plane','Queue','Workers','Agent loop','Policy gateway','Model / tools'].map((item,i)=><span class="pill">{i>0?'→ ':''}{item}</span>)}</div><p class="mt-4">Persist run, step, event, artifact and approval records in PostgreSQL. Stream events to clients with SSE. Keep external side effects behind an idempotency or reconciliation contract.</p></div>{milestones.map(([title,criteria],i)=><section class="card mb-3"><span class="eyebrow">Milestone {i+1}</span><h2 class="section-title mt-2">{title}</h2><p class="mt-2">{criteria}</p></section>)}</main></Base>
+
+<Base title="Projects">
+  <main id="main" class="container max-w-[950px]">
+    <div class="eyebrow">Cumulative capstone</div>
+    <h1 class="page-title">Agent Runtime Engine</h1>
+    <p class="muted text-lg mb-6">
+      Build a model-agnostic runtime from typed model adapters through durable execution, policy and
+      production evaluation. Use synthetic tasks and fake model providers for repeatable tests.
+    </p>
+    <div class="card mb-5">
+      <h2 class="section-title">Reference architecture</h2>
+      <div class="flex flex-wrap gap-2 mt-4">
+        {[
+          'Browser',
+          'API / auth',
+          'Control plane',
+          'Queue',
+          'Workers',
+          'Agent loop',
+          'Policy gateway',
+          'Model / tools',
+        ].map((item, i) => (
+          <span class="pill">
+            {i > 0 ? '→ ' : ''}
+            {item}
+          </span>
+        ))}
+      </div>
+      <p class="mt-4">
+        Persist run, step, event, artifact and approval records in PostgreSQL. Stream events to
+        clients with SSE. Keep external side effects behind an idempotency or reconciliation
+        contract.
+      </p>
+    </div>
+    <section class="card mb-5">
+      <div class="eyebrow">Runnable reference fixture</div>
+      <h2 class="section-title mt-2">Durable agent loop</h2>
+      <p class="mt-2">
+        Run the self-contained Python example with a fake model and separate SQLite stores. Inspect
+        approval binding, a crash after external ticket creation, idempotent recovery and event
+        replay. This single-worker fixture isolates runtime invariants before you add distributed
+        leases and deployment.
+      </p>
+      <a class="button primary mt-4" href="/labs/agent-runtime.py" download>
+        Download agent-runtime.py ↓
+      </a>
+    </section>
+    {milestones.map(([title, criteria], i) => (
+      <section class="card mb-3">
+        <span class="eyebrow">Milestone {i + 1}</span>
+        <h2 class="section-title mt-2">{title}</h2>
+        <p class="mt-2">{criteria}</p>
+      </section>
+    ))}
+  </main>
+</Base>

@@ -34,17 +34,33 @@ Each MDX lesson owns its permanent ID, domain, title, slug, level, minutes, expl
 - [x] Implement IndexedDB, progress, notes, bookmarks, quizzes, review, import/export.
 - [x] Implement full-text search and capstone/project routes.
 - [x] Author M01 vertical slice with verified sources, math and interactive labs.
-- [ ] Author and verify M02–M15 individually, extending interaction families as required.
+- [x] Draft all M02–M15 lessons, with reusable interaction families and source records.
 - [ ] Verify source revisions, prerequisites, labs and coverage against specification.
-- [ ] Run typecheck, build, unit tests and browser tests including accessibility.
-- [ ] Record remaining gaps explicitly and commit in incremental units.
+- [x] Run lint, typecheck, build, unit tests and browser tests for curriculum, local data, responsive navigation and selected simulations. Full accessibility audit remains open.
+- [x] Record remaining gaps explicitly and commit in incremental units.
 
 The 88 core lessons remain the denominator for completion. Additional prerequisite material should be introduced as optional content where needed. No lesson is considered mastered by merely visiting its page.
 
 
 ## Current coverage
 
-31 authored draft lessons across M01–M05. 57 planned lessons in M06–M15. Each authored draft has its own MDX content, prerequisite IDs, assessment, lab and reference records. All drafts remain pending final review for textbook depth, source version pinning, and lesson-specific visual fidelity. The generated manifest records actual draft status and preserves every master seed.
+88 authored draft lessons across M01–M15. All master lesson IDs have corresponding content files. Each authored draft has its own MDX content, prerequisite IDs, assessment, lab and reference records. All drafts remain pending final review for textbook depth, source version pinning, and lesson-specific visual fidelity. The generated manifest records actual draft status and preserves every master seed.
 
-Current limitations include missing M06–M15 authored content, limited spatial 3D figures, a simplified revision scheduler and limited capstone interactivity. Continue by authoring the tool calling and protocol module and its reusable visualizations. Browser tests initially caught a hydration race in below-the-fold React controls; controls now wait for hydration and storage readiness, and lesson islands hydrate on load.
+Current limitations include draft-level depth for many M03–M15 lessons, limited spatial 3D figures, a transparent configurable review scheduler and a single-worker executable capstone fixture rather than a fully hosted runtime lab. Continue with deeper engineering examples, pinned integration tests, source-specific review, and dedicated visualizations where a shared fixture falls short. Browser tests initially caught a hydration race in below-the-fold React controls; controls now wait for hydration and storage readiness, and lesson islands hydrate on load.
+
+
+
+
+
+## Verification record
+
+- Astro static build generates 96 HTML pages, including all 88 required lesson routes and an optional prerequisite primer.
+- The content verifier confirms all 88 master IDs, executes 42 independent Python fixtures and checks 8,896 generated internal links.
+- The standalone capstone fixture passes assertions for stale approval rejection, denial before execution, crash recovery with one remote ticket, and replay.
+- ESLint and Astro type checking pass; IndexedDB tests cover persistence, validated backup round trips and configurable review intervals.
+- npm audit reports five moderate and four low dependency advisories in the SVG/CSS selector and KaTeX build-time chains; the reported automatic fixes require major downgrades of the selected Astro/MDX and math tooling. Re-evaluate as compatible upstream fixes become available.
+
+Correctness of all lesson-specific production integrations, pinned third-party SDK releases and full accessibility conformance are still pending. Source records are live-checked where used, with dated standards pinned when possible; rolling docs and repository references still need release/commit pinning. Do not promote draft status to reviewed without a content-level acceptance review.
+
+- Playwright: five passing tests, including all 88 lesson routes, full-text search, notes/progress reload, backup export/import, mobile navigation and theme, lifecycle controls, crash-recovery effects, quiz scoring and mastery.
 

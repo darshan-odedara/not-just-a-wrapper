@@ -15,13 +15,33 @@ const curriculum = defineCollection({
     objectives: z.array(z.string()).min(2),
     glossary: z.array(z.object({ term: z.string(), definition: z.string() })),
     visualizationIds: z.array(z.string()),
-    quiz: z.array(z.object({ question: z.string(), options: z.array(z.string()).min(2), answer: z.number().int().nonnegative(), explanation: z.string() })).min(3).max(5),
+    quiz: z
+      .array(
+        z.object({
+          question: z.string(),
+          options: z.array(z.string()).min(2),
+          answer: z.number().int().nonnegative(),
+          explanation: z.string(),
+        }),
+      )
+      .min(3)
+      .max(5),
     lab: z.object({ task: z.string(), acceptance: z.array(z.string()), solution: z.string() }),
-    references: z.array(z.object({ title: z.string(), url: z.url(), author: z.string(), type: z.string(), publishedAt: z.string().optional(), verifiedAt: z.string(), version: z.string(), status: z.enum(['verified', 'pending']) })),
+    references: z.array(
+      z.object({
+        title: z.string(),
+        url: z.url(),
+        author: z.string(),
+        type: z.string(),
+        publishedAt: z.string().optional(),
+        verifiedAt: z.string(),
+        version: z.string(),
+        status: z.enum(['verified', 'pending']),
+      }),
+    ),
     lastReviewed: z.string(),
     contentVersion: z.number().int().positive(),
-    status: z.enum(['reviewed', 'draft'])
-  })
+    status: z.enum(['reviewed', 'draft']),
+  }),
 });
 export const collections = { curriculum };
-

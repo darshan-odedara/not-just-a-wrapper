@@ -9,7 +9,9 @@
     "preview": "astro preview",
     "check": "astro check",
     "test": "node --experimental-strip-types --test tests/storage.test.ts",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "lint": "eslint src tests astro.config.mjs playwright.config.ts",
+    "format": "prettier --write \"src/**/*.{ts,tsx,astro,css}\" \"tests/**/*.ts\" astro.config.mjs playwright.config.ts"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.12",
@@ -32,8 +34,14 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
-    "fake-indexeddb": "^6.2.9"
+    "eslint": "^10.17.0",
+    "eslint-plugin-astro": "^1.7.0",
+    "fake-indexeddb": "^6.2.9",
+    "prettier": "^3.10.3",
+    "prettier-plugin-astro": "^1.1.2",
+    "typescript-eslint": "^8.76.0"
   }
 }

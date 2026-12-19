@@ -2,13 +2,19 @@ import { getCollection } from 'astro:content';
 import manifest from '../data/curriculum.json';
 
 export const modules = manifest;
-export const allSeeds = modules.flatMap(module => module.lessons.map(lesson => ({ ...lesson, domainId: module.id })));
-export const lessonUrl = (domain: string, slug: string) => '/learn/' + domain.toLowerCase() + '/' + slug + '/';
+export const allSeeds = modules.flatMap((module) =>
+  module.lessons.map((lesson) => ({ ...lesson, domainId: module.id })),
+);
+export const lessonUrl = (domain: string, slug: string) =>
+  '/learn/' + domain.toLowerCase() + '/' + slug + '/';
 export async function curriculum() {
   const entries = await getCollection('curriculum');
-  const byId = new Map(entries.map(entry => [entry.data.lessonId, entry]));
+  const byId = new Map(entries.map((entry) => [entry.data.lessonId, entry]));
   if (byId.size !== entries.length) throw new Error('Duplicate lesson IDs');
-  const visited = new Set<string>(), active = new Set<string>();
+  if (entries.length !== allSeeds.length)
+    throw new Error('Every core lesson requires an authored entry');
+  const visited = new Set<string>(),
+    active = new Set<string>();
   function visit(id: string) {
     if (active.has(id)) throw new Error('Prerequisite cycle at ' + id);
     if (visited.has(id)) return;
@@ -19,10 +25,12 @@ export async function curriculum() {
     active.delete(id);
     visited.add(id);
   }
-  entries.forEach(entry => {
-    const seed = allSeeds.find(item => item.id === entry.data.lessonId);
-    if (!seed || seed.domainId !== entry.data.domainId || seed.slug !== entry.data.slug) throw new Error('Manifest mismatch: ' + entry.data.lessonId);
-    if (entry.data.quiz.some(item => item.answer >= item.options.length)) throw new Error('Invalid quiz answer: ' + entry.data.lessonId);
+  entries.forEach((entry) => {
+    const seed = allSeeds.find((item) => item.id === entry.data.lessonId);
+    if (!seed || seed.domainId !== entry.data.domainId || seed.slug !== entry.data.slug)
+      throw new Error('Manifest mismatch: ' + entry.data.lessonId);
+    if (entry.data.quiz.some((item) => item.answer >= item.options.length))
+      throw new Error('Invalid quiz answer: ' + entry.data.lessonId);
     visit(entry.data.lessonId);
   });
   return { entries, byId };

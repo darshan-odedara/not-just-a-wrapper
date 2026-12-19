@@ -10,6 +10,5 @@ export default defineConfig({
   output: 'static',
   integrations: [react(), mdx()],
   markdown: { processor: unified({ remarkPlugins: [remarkMath], rehypePlugins: [rehypeKatex] }) },
-  vite: { plugins: [tailwindcss()] }
+  vite: { plugins: [tailwindcss()] },
 });
-

@@ -2,6 +2,53 @@
 import Base from '../layouts/Base.astro';
 import VisualLab from '../components/visualizations/VisualLab';
 ---
-<Base title="Playground"><main id="main" class="container max-w-[950px]"><div class="eyebrow">Interactive playground</div><h1 class="page-title">Explore the mechanics</h1><p class="muted">Change inputs, inspect numerical results and test assumptions in deterministic simulations.</p>{['tokenizer','attention','sampling','vector','lifecycle','kv','stream','schema','batch','context','compact','skills','isolation','cache','eval'].map(kind=><VisualLab client:visible kind={kind}/>)}</main></Base>
 
-
+<Base title="Playground">
+  <main id="main" class="container max-w-[950px]">
+    <div class="eyebrow">Interactive playground</div>
+    <h1 class="page-title">Explore the mechanics</h1>
+    <p class="muted">
+      Change inputs, inspect numerical results and test assumptions in deterministic simulations.
+    </p>
+    {[
+      'tokenizer',
+      'attention',
+      'sampling',
+      'vector',
+      'lifecycle',
+      'kv',
+      'stream',
+      'schema',
+      'batch',
+      'context',
+      'compact',
+      'skills',
+      'isolation',
+      'cache',
+      'eval',
+      'ingest',
+      'chunk',
+      'fusion',
+      'ann',
+      'graph',
+      'ground',
+      'metrics',
+      'protocol',
+      'auth',
+      'webhook',
+      'workflow',
+      'durable',
+      'approval',
+      'policy',
+      'lease',
+      'infra',
+      'stats',
+      'judge',
+      'trace',
+      'cost',
+      'release',
+    ].map((kind) => (
+      <VisualLab client:visible kind={kind} />
+    ))}
+  </main>
+</Base>

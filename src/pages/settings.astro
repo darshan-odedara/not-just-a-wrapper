@@ -2,4 +2,12 @@
 import Base from '../layouts/Base.astro';
 import Dashboard from '../components/learning/Dashboard';
 ---
-<Base title="Settings"><main id="main" class="container max-w-[850px]"><div class="eyebrow">Preferences</div><h1 class="page-title">Settings</h1><p class="muted mb-6">Your learning data lives on this device in IndexedDB.</p><Dashboard client:load mode="settings" items={[]}/></main></Base>
+
+<Base title="Settings">
+  <main id="main" class="container max-w-[850px]">
+    <div class="eyebrow">Preferences</div>
+    <h1 class="page-title">Settings</h1>
+    <p class="muted mb-6">Your learning data lives on this device in IndexedDB.</p>
+    <Dashboard client:load mode="settings" items={[]} />
+  </main>
+</Base>

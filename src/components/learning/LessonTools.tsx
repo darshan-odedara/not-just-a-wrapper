@@ -1,10 +1,26 @@
 import { useEffect, useState } from 'react';
 import { Bookmark, CheckCircle2, ArrowRight } from 'lucide-react';
-import { emptyRecord, updateRecord, schedule, type LearningRecord } from '../../lib/storage/learning';
+import {
+  emptyRecord,
+  updateRecord,
+  schedule,
+  getIntervals,
+  type LearningRecord,
+} from '../../lib/storage/learning';
 
 type Question = { question: string; options: string[]; answer: number; explanation: string };
 type Lab = { task: string; acceptance: string[]; solution: string };
-export default function LessonTools({ id, version, quiz, lab }: { id: string; version: number; quiz: Question[]; lab: Lab }) {
+export default function LessonTools({
+  id,
+  version,
+  quiz,
+  lab,
+}: {
+  id: string;
+  version: number;
+  quiz: Question[];
+  lab: Lab;
+}) {
   const [record, setRecord] = useState<LearningRecord>(emptyRecord(id, version));
   const [ready, setReady] = useState(false);
   const [notes, setNotes] = useState('');
@@ -13,26 +29,203 @@ export default function LessonTools({ id, version, quiz, lab }: { id: string; ve
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   useEffect(() => {
-    updateRecord(id, current => ({ ...current, status: current.status === 'not_started' ? 'in_progress' : current.status, lastVisitedAt: new Date().toISOString() }), version)
-      .then(value => { setRecord(value); setNotes(value.notes); setReady(true); }).catch(() => setError('Local storage could not be opened.'));
+    updateRecord(
+      id,
+      (current) => ({
+        ...current,
+        status: current.status === 'not_started' ? 'in_progress' : current.status,
+        lastVisitedAt: new Date().toISOString(),
+      }),
+      version,
+    )
+      .then((value) => {
+        setRecord(value);
+        setNotes(value.notes);
+        setReady(true);
+      })
+      .catch(() => setError('Local storage could not be opened.'));
   }, [id, version]);
   async function save(change: (current: LearningRecord) => LearningRecord) {
     setSaving(true);
-    try { setRecord(await updateRecord(id, change, version)); } catch { setError('Changes could not be saved.'); } finally { setSaving(false); }
+    try {
+      setRecord(await updateRecord(id, change, version));
+    } catch {
+      setError('Changes could not be saved.');
+    } finally {
+      setSaving(false);
+    }
   }
-  function submit() {
-    const result = Math.round(100 * quiz.filter((question, i) => answers[i] === question.answer).length / quiz.length);
-    setScore(result); void save(current => schedule({ ...current, quizAttempts: current.quizAttempts + 1, bestScore: Math.max(current.bestScore, result) }, result >= 80));
+  async function submit() {
+    const result = Math.round(
+      (100 * quiz.filter((question, i) => answers[i] === question.answer).length) / quiz.length,
+    );
+    try {
+      const intervals = await getIntervals();
+      setScore(result);
+      await save((current) =>
+        schedule(
+          {
+            ...current,
+            quizAttempts: current.quizAttempts + 1,
+            bestScore: Math.max(current.bestScore, result),
+          },
+          result >= 80,
+          intervals,
+        ),
+      );
+    } catch {
+      setError('Review settings could not be read.');
+    }
   }
-  return <div className="mt-12 space-y-6">
-    {error && <p role="alert">{error}</p>}
-    <section className="figure" aria-labelledby="practice"><div className="eyebrow">Retrieval practice</div><h2 id="practice" className="section-title mt-2">Check your understanding</h2>
-      {quiz.map((q,i) => <fieldset className="mt-6" key={i}><legend className="font-semibold">{i+1}. {q.question}</legend>{q.options.map((option,j) => <label key={j} className="flex gap-2 items-start my-2"><input type="radio" name={id + i} checked={answers[i] === j} onChange={() => {setAnswers({...answers,[i]: j});setScore(null);}}/><span>{option}</span></label>)}{score !== null && <p className="bg-[var(--tint)] rounded p-3 text-sm"><strong>{answers[i] === q.answer ? 'Correct.' : 'Review this concept.'}</strong> {q.explanation}</p>}</fieldset>)}
-      <button className="button primary mt-4" disabled={!ready || saving || Object.keys(answers).length !== quiz.length || score !== null} onClick={submit}>Check answers <ArrowRight size={16}/></button>{score !== null && <p role="status" className="mt-3 font-semibold">Score: {score}%</p>}
-    </section>
-    <section className="figure"><div className="eyebrow">Engineering lab</div><h2 className="section-title mt-2">Put it into practice</h2><p className="my-3">{lab.task}</p><ul className="list-disc pl-5">{lab.acceptance.map(item => <li key={item}>{item}</li>)}</ul><details className="mt-4"><summary className="cursor-pointer font-semibold">Reveal solution approach</summary><p className="whitespace-pre-wrap mt-2">{lab.solution}</p></details><label className="flex gap-2 mt-4"><input type="checkbox" disabled={!ready || saving} checked={record.labStatus==='passed'} onChange={e => void save(current => ({...current,labStatus:e.target.checked?'passed':'pending'}))}/>I have met the acceptance criteria</label></section>
-    <section className="figure"><h2 className="section-title">Personal learning log</h2><label className="block mt-4" htmlFor={'notes-'+id}>Your notes</label><textarea className="field mt-2" id={'notes-'+id} rows={5} disabled={!ready} value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Write down what you learned or want to revisit…"/><div className="flex flex-wrap gap-2 mt-3"><button className="button" disabled={!ready || saving || notes===record.notes} onClick={()=>void save(current=>({...current,notes}))}>Save notes</button><button className="button" disabled={!ready || saving} aria-pressed={record.bookmarks} onClick={()=>void save(current=>({...current,bookmarks:!current.bookmarks}))}><Bookmark size={16} fill={record.bookmarks?'currentColor':'none'}/>{record.bookmarks?'Bookmarked':'Bookmark'}</button></div><label className="block mt-4">Confidence <select className="field mt-1" value={record.confidence} disabled={!ready || saving} onChange={e=>void save(current=>({...current,confidence:Number(e.target.value)}))}>{[0,1,2,3,4,5].map(n=><option key={n} value={n}>{n} / 5</option>)}</select></label><p className="muted mt-3">Mastery: {record.bestScore>=80 && record.labStatus==='passed'?'Achieved':'Quiz ≥ 80% and lab passed required.'}</p><button className="button primary mt-3" disabled={!ready || saving} onClick={()=>void save(current=>({...current,status:current.status==='completed'?'in_progress':'completed'}))}><CheckCircle2 size={17}/>{record.status==='completed'?'Completed · undo':'Mark lesson complete'}</button></section>
-  </div>;
+  return (
+    <div className="mt-12 space-y-6">
+      {error && <p role="alert">{error}</p>}
+      <section className="figure" aria-labelledby="practice">
+        <div className="eyebrow">Retrieval practice</div>
+        <h2 id="practice" className="section-title mt-2">
+          Check your understanding
+        </h2>
+        {quiz.map((q, i) => (
+          <fieldset className="mt-6" key={i}>
+            <legend className="font-semibold">
+              {i + 1}. {q.question}
+            </legend>
+            {q.options.map((option, j) => (
+              <label key={j} className="flex gap-2 items-start my-2">
+                <input
+                  type="radio"
+                  name={id + i}
+                  checked={answers[i] === j}
+                  onChange={() => {
+                    setAnswers({ ...answers, [i]: j });
+                    setScore(null);
+                  }}
+                />
+                <span>{option}</span>
+              </label>
+            ))}
+            {score !== null && (
+              <p className="bg-[var(--tint)] rounded p-3 text-sm">
+                <strong>{answers[i] === q.answer ? 'Correct.' : 'Review this concept.'}</strong>{' '}
+                {q.explanation}
+              </p>
+            )}
+          </fieldset>
+        ))}
+        <button
+          className="button primary mt-4"
+          disabled={
+            !ready || saving || Object.keys(answers).length !== quiz.length || score !== null
+          }
+          onClick={submit}
+        >
+          Check answers <ArrowRight size={16} />
+        </button>
+        {score !== null && (
+          <p role="status" className="mt-3 font-semibold">
+            Score: {score}%
+          </p>
+        )}
+      </section>
+      <section className="figure">
+        <div className="eyebrow">Engineering lab</div>
+        <h2 className="section-title mt-2">Put it into practice</h2>
+        <p className="my-3">{lab.task}</p>
+        <ul className="list-disc pl-5">
+          {lab.acceptance.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
+        <details className="mt-4">
+          <summary className="cursor-pointer font-semibold">Reveal solution approach</summary>
+          <p className="whitespace-pre-wrap mt-2">{lab.solution}</p>
+        </details>
+        <label className="flex gap-2 mt-4">
+          <input
+            type="checkbox"
+            disabled={!ready || saving}
+            checked={record.labStatus === 'passed'}
+            onChange={(e) => {
+              const passed = e.currentTarget.checked;
+              void save((current) => ({
+                ...current,
+                labStatus: passed ? 'passed' : 'pending',
+              }));
+            }}
+          />
+          I have met the acceptance criteria
+        </label>
+      </section>
+      <section className="figure">
+        <h2 className="section-title">Personal learning log</h2>
+        <label className="block mt-4" htmlFor={'notes-' + id}>
+          Your notes
+        </label>
+        <textarea
+          className="field mt-2"
+          id={'notes-' + id}
+          rows={5}
+          disabled={!ready}
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          placeholder="Write down what you learned or want to revisit…"
+        />
+        <div className="flex flex-wrap gap-2 mt-3">
+          <button
+            className="button"
+            disabled={!ready || saving || notes === record.notes}
+            onClick={() => void save((current) => ({ ...current, notes }))}
+          >
+            Save notes
+          </button>
+          <button
+            className="button"
+            disabled={!ready || saving}
+            aria-pressed={record.bookmarks}
+            onClick={() => void save((current) => ({ ...current, bookmarks: !current.bookmarks }))}
+          >
+            <Bookmark size={16} fill={record.bookmarks ? 'currentColor' : 'none'} />
+            {record.bookmarks ? 'Bookmarked' : 'Bookmark'}
+          </button>
+        </div>
+        <label className="block mt-4">
+          Confidence{' '}
+          <select
+            className="field mt-1"
+            value={record.confidence}
+            disabled={!ready || saving}
+            onChange={(e) => {
+              const confidence = Number(e.currentTarget.value);
+              void save((current) => ({ ...current, confidence }));
+            }}
+          >
+            {[0, 1, 2, 3, 4, 5].map((n) => (
+              <option key={n} value={n}>
+                {n} / 5
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="muted mt-3">
+          Mastery:{' '}
+          {record.bestScore >= 80 && record.labStatus === 'passed'
+            ? 'Achieved'
+            : 'Quiz ≥ 80% and lab passed required.'}
+        </p>
+        <button
+          className="button primary mt-3"
+          disabled={!ready || saving}
+          onClick={() =>
+            void save((current) => ({
+              ...current,
+              status: current.status === 'completed' ? 'in_progress' : 'completed',
+            }))
+          }
+        >
+          <CheckCircle2 size={17} />
+          {record.status === 'completed' ? 'Completed · undo' : 'Mark lesson complete'}
+        </button>
+      </section>
+    </div>
+  );
 }
-
-
