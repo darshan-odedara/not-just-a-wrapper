@@ -8,7 +8,12 @@ export const GET: APIRoute = async () => {
         title: data.title,
         domain: data.domainId,
         url: lessonUrl(data.domainId, data.slug),
-        body: body + ' ' + data.glossary.map((g) => g.term + ' ' + g.definition).join(' '),
+        body:
+          data.lessonId +
+          ' ' +
+          body +
+          ' ' +
+          data.glossary.map((g) => g.term + ' ' + g.definition).join(' '),
       })),
     ),
     { headers: { 'Content-Type': 'application/json' } },

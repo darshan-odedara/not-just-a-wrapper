@@ -16,7 +16,7 @@ const { byId } = await curriculum();
       </a>
     </p>
     {modules.map((m) => (
-      <section id={m.id} class="card mb-4 scroll-mt-24">
+      <section id={m.id} class="card mb-4">
         <div class="eyebrow">{m.id}</div>
         <h2 class="section-title mt-2 mb-4">{m.title}</h2>
         {m.lessons.map((l) => (
@@ -31,7 +31,9 @@ const { byId } = await curriculum();
                 <span>{l.title}</span>
               )}
             </div>
-            <span class="pill">{byId.has(l.id) ? 'Study draft' : 'Planned'}</span>
+            <span class="pill">
+              {byId.get(l.id)?.data.status === 'reviewed' ? 'Reviewed' : 'Study draft'}
+            </span>
           </div>
         ))}
       </section>

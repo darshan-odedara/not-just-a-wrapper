@@ -3,7 +3,7 @@ import re
 import json
 import subprocess
 import sys
-import tempfile
+from pathlib import PurePosixPath
 
 root = Path(__file__).resolve().parents[1]
 manifest = json.loads((root / "src/data/curriculum.json").read_text(encoding="utf-8"))
@@ -37,7 +37,11 @@ class LinkCollector(HTMLParser):
     def __init__(self):
         super().__init__()
         self.links = []
+        self.ids = set()
     def handle_starttag(self, tag, attrs):
+        for key, value in attrs:
+            if key == "id":
+                self.ids.add(value)
         if tag == "a":
             for key, value in attrs:
                 if key == "href" and value:
@@ -46,19 +50,22 @@ class LinkCollector(HTMLParser):
 if (root / "dist").is_dir():
     dist = root / "dist"
     checked = 0
+    pages = {}
     for page in dist.rglob("*.html"):
         parser = LinkCollector()
         parser.feed(page.read_text(encoding="utf-8"))
+        pages[page] = parser
+    for page, parser in pages.items():
         for href in parser.links:
             parsed = urlsplit(href)
             if parsed.scheme or parsed.netloc:
                 continue
-            path = parsed.path
-            if not path.startswith("/") or path.startswith("//"):
-                continue
-            target = dist / unquote(path).lstrip("/")
+            path = unquote(parsed.path)
+            target = page if not path else (dist if path.startswith("/") else page.parent) / PurePosixPath(path.lstrip("/"))
             if target.is_dir():
                 target = target / "index.html"
             assert target.is_file(), f"Broken internal link {href} in {page}"
+            if parsed.fragment:
+                assert target in pages and unquote(parsed.fragment) in pages[target].ids, f"Broken anchor {href} in {page}"
             checked += 1
     print(f"Checked {checked} generated internal page links.")

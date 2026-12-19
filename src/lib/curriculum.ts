@@ -13,6 +13,8 @@ export async function curriculum() {
   if (byId.size !== entries.length) throw new Error('Duplicate lesson IDs');
   if (entries.length !== allSeeds.length)
     throw new Error('Every core lesson requires an authored entry');
+  if (new Set(entries.map((e) => e.data.slug)).size !== entries.length)
+    throw new Error('Lesson slugs must be unique across Python download routes');
   const visited = new Set<string>(),
     active = new Set<string>();
   function visit(id: string) {

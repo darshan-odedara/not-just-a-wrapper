@@ -31,6 +31,7 @@
 }
 html {
   scroll-behavior: smooth;
+  scroll-padding-top: 80px;
 }
 body {
   margin: 0;
@@ -60,6 +61,7 @@ button:focus-visible,
 a:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
+select:focus-visible,
 summary:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 3px;
@@ -274,13 +276,13 @@ summary:focus-visible {
   letter-spacing: -0.035em;
   font-weight: 700;
   margin: 42px 0 12px;
-  scroll-margin-top: 95px;
+  scroll-margin-top: 10px;
 }
 .article h3 {
   font-size: 21px;
   font-weight: 650;
   margin: 28px 0 10px;
-  scroll-margin-top: 95px;
+  scroll-margin-top: 10px;
 }
 .article p {
   margin: 14px 0;
@@ -289,6 +291,27 @@ summary:focus-visible {
 .article ol {
   padding-left: 24px;
   margin: 12px 0;
+}
+.article ul {
+  list-style: disc;
+}
+.article ol {
+  list-style: decimal;
+}
+.article .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 4px 0;
+}
+main {
+  overflow-wrap: anywhere;
+}
+.figure fieldset,
+.figure select,
+.figure input,
+.field {
+  min-width: 0;
+  max-width: 100%;
 }
 .article li {
   margin: 6px 0;
@@ -421,7 +444,35 @@ summary:focus-visible {
     gap: 12px;
   }
 }
+@media (max-width: 1050px) {
+  .topnav {
+    min-width: 0;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+}
 @media (max-width: 760px) {
+  html {
+    scroll-padding-top: 125px;
+  }
+  .topnav {
+    flex: 0 0 100%;
+  }
+  .figure {
+    padding: 14px;
+  }
+  .figure td {
+    padding: 6px 2px;
+  }
+  .lesson-row {
+    flex-wrap: wrap;
+  }
+  .figure .flex {
+    flex-wrap: wrap;
+  }
+  .figure label.flex {
+    flex-wrap: nowrap;
+  }
   .topbar {
     height: auto;
     min-height: 60px;
@@ -474,6 +525,22 @@ summary:focus-visible {
   }
   .article {
     font-size: 16px;
+  }
+}
+@media (max-width: 410px) {
+  .brand {
+    font-size: 16px;
+    gap: 5px;
+  }
+  .topbar {
+    gap: 6px;
+    padding-inline: 10px;
+  }
+  .topbar .button {
+    padding-inline: 8px;
+  }
+  .brand-mark {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -117,3 +117,18 @@ test('quiz, lab and crash recovery simulation', async ({ page }) => {
     '/learn/m08/durable-orchestration/',
   );
 });
+
+test('search exposes every match and restores keyboard focus', async ({ page }) => {
+  await page.goto('/');
+  const trigger = page.getByRole('button', { name: /Search/ });
+  await trigger.click();
+  const search = page.getByRole('textbox', { name: 'Search lessons' });
+  await search.fill('model');
+  await expect.poll(() => page.getByRole('search').getByRole('link').count()).toBeGreaterThan(12);
+  await search.fill('D1.01');
+  await expect(
+    page.getByRole('search').getByRole('link', { name: /Model landscape/ }),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+});

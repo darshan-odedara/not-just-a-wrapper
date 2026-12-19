@@ -1,5 +1,6 @@
 import { defineCollection } from 'astro:content';
 import { z } from 'zod';
+import { visualizationIds } from './lib/visualizations';
 import { glob } from 'astro/loaders';
 
 const curriculum = defineCollection({
@@ -13,8 +14,10 @@ const curriculum = defineCollection({
     estimatedMinutes: z.number().positive(),
     prerequisites: z.array(z.string()),
     objectives: z.array(z.string()).min(2),
-    glossary: z.array(z.object({ term: z.string(), definition: z.string() })),
-    visualizationIds: z.array(z.string()),
+    glossary: z
+      .array(z.object({ term: z.string().trim().min(1), definition: z.string().trim().min(1) }))
+      .min(1),
+    visualizationIds: z.array(z.enum(visualizationIds)).min(1),
     quiz: z
       .array(
         z.object({
@@ -26,20 +29,26 @@ const curriculum = defineCollection({
       )
       .min(3)
       .max(5),
-    lab: z.object({ task: z.string(), acceptance: z.array(z.string()), solution: z.string() }),
-    references: z.array(
-      z.object({
-        title: z.string(),
-        url: z.url(),
-        author: z.string(),
-        type: z.string(),
-        publishedAt: z.string().optional(),
-        verifiedAt: z.string(),
-        version: z.string(),
-        status: z.enum(['verified', 'pending']),
-      }),
-    ),
-    lastReviewed: z.string(),
+    lab: z.object({
+      task: z.string(),
+      acceptance: z.array(z.string().trim().min(1)).min(1),
+      solution: z.string().trim().min(1),
+    }),
+    references: z
+      .array(
+        z.object({
+          title: z.string(),
+          url: z.httpUrl(),
+          author: z.string(),
+          type: z.string(),
+          publishedAt: z.string().optional(),
+          verifiedAt: z.iso.date(),
+          version: z.string(),
+          status: z.enum(['verified', 'pending']),
+        }),
+      )
+      .min(1),
+    lastReviewed: z.iso.date(),
     contentVersion: z.number().int().positive(),
     status: z.enum(['reviewed', 'draft']),
   }),
