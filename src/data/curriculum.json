@@ -1,0 +1,884 @@
+[
+  {
+    "id": "M01",
+    "title": "Foundation Models & LLM Internals",
+    "lessons": [
+      {
+        "id": "D1.01",
+        "title": "Model landscape and lifecycle",
+        "slug": "model-landscape-and-lifecycle",
+        "status": "planned",
+        "seed": "Distinguish base, instruction-tuned, reasoning, embedding and multimodal models; pretraining predicts tokens, post-training shapes behavior, inference uses learned weights. Compare hosted versus open-weight models and licenses.",
+        "visual": "Interactive lifecycle pipeline with selectable model types.",
+        "lab": "Choose models for extraction, coding and retrieval; justify using a small evaluation set."
+      },
+      {
+        "id": "D1.02",
+        "title": "Tokenization",
+        "slug": "tokenization",
+        "status": "planned",
+        "seed": "Subword tokenizers map text to IDs; BPE merges frequent pairs; Unicode, code and multilingual text tokenize differently. Context and billing count tokens, not words.",
+        "visual": "Step through BPE merges and compare token counts.",
+        "lab": "Compare actual tokenizer outputs for English, Gujarati and code; record tokenizer version."
+      },
+      {
+        "id": "D1.04",
+        "title": "Transformer and attention",
+        "slug": "transformer-and-attention",
+        "status": "planned",
+        "seed": "Q=XWq, K=XWk, V=XWv; attention=softmax(QK^T/sqrt(dk))V. Causal mask blocks future positions; residuals, normalization, MLP and positional encoding support stacked layers.",
+        "visual": "Token attention heatmap, step matrix multiplication, toggle mask.",
+        "lab": "Compute attention for three tokens with NumPy and verify row sums."
+      },
+      {
+        "id": "D1.05",
+        "title": "Autoregressive inference",
+        "slug": "autoregressive-inference",
+        "status": "planned",
+        "seed": "Prefill processes prompt; decode predicts one token at a time; logits become probabilities; EOS stops generation. Sampling temperature scales logits; top-p truncates cumulative mass; greedy is not guaranteed deterministic across infrastructure.",
+        "visual": "Probability histogram with temperature/top-p controls and seeded sampling.",
+        "lab": "Compare output distributions and structured extraction success over repeated trials."
+      },
+      {
+        "id": "D1.09",
+        "title": "Reasoning and multimodality",
+        "slug": "reasoning-and-multimodality",
+        "status": "planned",
+        "seed": "Reasoning budgets trade latency/cost for task performance; private reasoning is not an API contract. Image/audio/document inputs have distinct tokenization and quality constraints.",
+        "visual": "Compare observable traces and budgets; image patch toy view.",
+        "lab": "Evaluate two model configurations on ten tasks, report cost and accuracy."
+      },
+      {
+        "id": "D1.10",
+        "title": "Model adaptation and selection",
+        "slug": "model-adaptation-and-selection",
+        "status": "planned",
+        "seed": "Explain SFT, LoRA, distillation, quantization and RL conceptually; use retrieval for changing facts, fine-tuning for learned behavior when evidence supports it. Model cards and licenses matter.",
+        "visual": "Decision tree and quality/latency/cost Pareto plot.",
+        "lab": "Create model-selection scorecard; justify not fine-tuning a simple RAG app."
+      }
+    ]
+  },
+  {
+    "id": "M02",
+    "title": "Model APIs & Inference Engineering",
+    "lessons": [
+      {
+        "id": "D1.06",
+        "title": "Context windows and inference efficiency",
+        "slug": "context-windows-and-inference-efficiency",
+        "status": "planned",
+        "seed": "Input, output and provider-specific reasoning tokens compete for budget. KV cache stores past keys/values; approximate cache bytes=2*layers*sequence*KV_heads*head_dim*bytes_per_element per sequence. Prompt caching differs from semantic caching.",
+        "visual": "Animate prefill/decode and memory growth; change sequence length and batch.",
+        "lab": "Calculate cache footprint and measure time to first token versus generation rate."
+      },
+      {
+        "id": "D1.07",
+        "title": "Model APIs and streaming",
+        "slug": "model-apis-and-streaming",
+        "status": "planned",
+        "seed": "Message roles, model selection, stop reasons, errors, cancellation, SSE and streaming deltas. Do not treat partial JSON as validated output.",
+        "visual": "Live mock event timeline with disconnect and reconnect.",
+        "lab": "Implement provider adapter and incremental stream parser with cancellation tests."
+      },
+      {
+        "id": "D1.08",
+        "title": "Structured output and tools",
+        "slug": "structured-output-and-tools",
+        "status": "planned",
+        "seed": "JSON Schema constrains shape, not truth; tool calls are proposals, host validates and executes. Distinguish tool result from assistant output; reject unknown tools and invalid arguments.",
+        "visual": "Interactive request/response sequence and editable schema validator.",
+        "lab": "Build typed calculator and read-only lookup tools with Pydantic validation."
+      },
+      {
+        "id": "D5.02",
+        "title": "Provider abstraction",
+        "slug": "provider-abstraction",
+        "status": "planned",
+        "seed": "Normalize messages, tool calls, usage and errors without hiding provider-specific capabilities; feature negotiation and fallback policies.",
+        "visual": "Provider adapter sequence with capability mismatches.",
+        "lab": "Implement two adapters plus deterministic fake provider."
+      },
+      {
+        "id": "D7.05",
+        "title": "Inference serving",
+        "slug": "inference-serving",
+        "status": "planned",
+        "seed": "Hosted versus self-hosted; batching, continuous batching, KV cache, quantization, vLLM, GPU memory and throughput tradeoffs.",
+        "visual": "Batch scheduler and GPU memory toy simulator.",
+        "lab": "Benchmark local small model or documented mock workload; label results."
+      },
+      {
+        "id": "M02.X01",
+        "title": "Provider contracts and cancellation",
+        "slug": "provider-contracts-and-cancellation",
+        "status": "planned",
+        "seed": "Distinguish request IDs, conversation IDs and idempotency keys; handle partial streams, timeouts, cancellation and provider-specific capabilities.",
+        "visual": "Replay interrupted streams and compare retry policies.",
+        "lab": "Implement a provider adapter with contract tests and cancellation."
+      }
+    ]
+  },
+  {
+    "id": "M03",
+    "title": "Prompt & Context Engineering",
+    "lessons": [
+      {
+        "id": "D2.01",
+        "title": "Context versus prompt engineering",
+        "slug": "context-versus-prompt-engineering",
+        "status": "planned",
+        "seed": "Context is all information supplied at inference: instructions, user input, tools, retrieved evidence, history and state. Separate trusted instructions from untrusted data.",
+        "visual": "Layered context inspector with token counts.",
+        "lab": "Build a context assembly function with typed provenance."
+      },
+      {
+        "id": "D2.02",
+        "title": "Instruction design",
+        "slug": "instruction-design",
+        "status": "planned",
+        "seed": "Specify objective, constraints, examples, output contract and failure behavior; precedence varies by provider. Delimiters aid parsing but are not security boundaries.",
+        "visual": "Edit prompt and compare deterministic fixture outputs.",
+        "lab": "Write extraction prompt and test ambiguous and adversarial inputs."
+      },
+      {
+        "id": "D2.03",
+        "title": "Dynamic context and budgeting",
+        "slug": "dynamic-context-and-budgeting",
+        "status": "planned",
+        "seed": "Reserve output budget, allocate evidence by relevance and recency; account for tool schemas and message overhead. Avoid blindly truncating critical constraints.",
+        "visual": "Drag context blocks into a finite token window.",
+        "lab": "Implement budget allocator preserving required instructions and citations."
+      },
+      {
+        "id": "D2.05",
+        "title": "Compaction and summarization",
+        "slug": "compaction-and-summarization",
+        "status": "planned",
+        "seed": "Summaries are lossy; retain decisions, unresolved tasks, references and exact identifiers; use structured summaries and verify critical facts.",
+        "visual": "Before/after context compression with information-loss markers.",
+        "lab": "Compact a long trace and test preservation of ten required facts."
+      },
+      {
+        "id": "D2.07",
+        "title": "Progressive disclosure and skills",
+        "slug": "progressive-disclosure-and-skills",
+        "status": "planned",
+        "seed": "Expose concise tool metadata first; load detailed instructions and resources only when needed. Skill packages are versioned capabilities, not magical model abilities.",
+        "visual": "Expandable tool catalog and context cost comparison.",
+        "lab": "Build skill registry with lazy loading and version pinning."
+      },
+      {
+        "id": "D2.08",
+        "title": "Context isolation and delegation",
+        "slug": "context-isolation-and-delegation",
+        "status": "planned",
+        "seed": "Subagents receive minimal task-specific context and return typed results; isolate sensitive data and avoid unbounded transcript sharing.",
+        "visual": "Parent/child context graph with visibility toggles.",
+        "lab": "Implement two isolated workers and test cross-scope leakage."
+      },
+      {
+        "id": "D2.09",
+        "title": "Caching and context performance",
+        "slug": "caching-and-context-performance",
+        "status": "planned",
+        "seed": "Exact-prefix caching, response caching and semantic caching have different correctness risks; key by tenant, model, policy and relevant state; invalidate on change.",
+        "visual": "Cache hit/miss timeline with TTL and cost.",
+        "lab": "Benchmark repeated prompts and test tenant-safe cache keys."
+      },
+      {
+        "id": "D2.10",
+        "title": "Context evaluation",
+        "slug": "context-evaluation",
+        "status": "planned",
+        "seed": "Measure task success, evidence recall, token efficiency, stale memory and instruction adherence; run ablations on context components.",
+        "visual": "Compare experiment runs and token/quality curves.",
+        "lab": "Evaluate full context versus selective retrieval and compaction on fixed tasks."
+      }
+    ]
+  },
+  {
+    "id": "M04",
+    "title": "Embeddings, Search & Retrieval",
+    "lessons": [
+      {
+        "id": "D1.03",
+        "title": "Embeddings and similarity",
+        "slug": "embeddings-and-similarity",
+        "status": "planned",
+        "seed": "Vectors represent learned features; cosine = dot(a,b)/(norm(a)*norm(b)); dot product and Euclidean distance differ with normalization. Embedding models are not interchangeable.",
+        "visual": "Rotatable 3D toy vectors with cosine slider and 2D projection.",
+        "lab": "Implement cosine, handle zero vectors, rank five documents."
+      },
+      {
+        "id": "D3.02",
+        "title": "Parsing and ingestion",
+        "slug": "parsing-and-ingestion",
+        "status": "planned",
+        "seed": "Extract text, tables, headings, code and OCR only when needed; track document IDs, versions, permissions and offsets; incremental indexing and deletion.",
+        "visual": "Document-to-record animation with provenance.",
+        "lab": "Parse Markdown and PDF fixtures; test updates and deletion."
+      },
+      {
+        "id": "D3.03",
+        "title": "Chunking",
+        "slug": "chunking",
+        "status": "planned",
+        "seed": "Fixed, recursive, semantic, parent-child and code-aware chunks trade recall against context precision; overlap duplicates tokens.",
+        "visual": "Adjust chunk size/overlap and inspect boundaries.",
+        "lab": "Compare retrieval recall for three chunk strategies."
+      },
+      {
+        "id": "D3.04",
+        "title": "Sparse retrieval",
+        "slug": "sparse-retrieval",
+        "status": "planned",
+        "seed": "Inverted indexes, TF-IDF and BM25; BM25 balances term frequency saturation, inverse document frequency and length normalization.",
+        "visual": "Interactive posting lists and term score breakdown.",
+        "lab": "Implement or use BM25 and test exact identifiers."
+      },
+      {
+        "id": "D3.05",
+        "title": "Dense retrieval and ANN",
+        "slug": "dense-retrieval-and-ann",
+        "status": "planned",
+        "seed": "Exact nearest neighbors versus approximate HNSW; graph navigation trades recall for latency; embeddings need consistent model/version.",
+        "visual": "3D toy HNSW layers and search path; compare exact neighbors.",
+        "lab": "Index vectors with pgvector or Qdrant; measure recall and latency."
+      },
+      {
+        "id": "D3.06",
+        "title": "Hybrid retrieval and reranking",
+        "slug": "hybrid-retrieval-and-reranking",
+        "status": "planned",
+        "seed": "Combine lexical and semantic results; RRF score=sum(1/(k+rank)); cross-encoder reranking scores query-document pairs.",
+        "visual": "Rank fusion animation and adjustable weights.",
+        "lab": "Compare sparse, dense and hybrid retrieval on labeled queries."
+      }
+    ]
+  },
+  {
+    "id": "M05",
+    "title": "RAG & Knowledge Engineering",
+    "lessons": [
+      {
+        "id": "D3.01",
+        "title": "Retrieval architecture",
+        "slug": "retrieval-architecture",
+        "status": "planned",
+        "seed": "Ingestion, indexing, query, retrieval, reranking, generation and citation verification; distinguish source truth from generated claims.",
+        "visual": "End-to-end pipeline with inspectable intermediate records.",
+        "lab": "Build a small citation-grounded FAQ over public docs."
+      },
+      {
+        "id": "D3.07",
+        "title": "Query transformation",
+        "slug": "query-transformation",
+        "status": "planned",
+        "seed": "Rewrite, decompose, expand and route queries; HyDE uses hypothetical text for retrieval, not evidence; avoid changing intent.",
+        "visual": "Query branching and evidence merge graph.",
+        "lab": "Implement multi-query retrieval and evaluate against baseline."
+      },
+      {
+        "id": "D3.08",
+        "title": "Grounded generation",
+        "slug": "grounded-generation",
+        "status": "planned",
+        "seed": "Citations map claims to source spans; abstain when evidence insufficient; retrieved content can contain injection; enforce ACL before retrieval.",
+        "visual": "Evidence-to-claim linking and unsupported claim highlights.",
+        "lab": "Build cited answer generator with abstention and ACL tests."
+      },
+      {
+        "id": "D3.09",
+        "title": "Advanced retrieval",
+        "slug": "advanced-retrieval",
+        "status": "planned",
+        "seed": "GraphRAG, entity graphs, SQL retrieval, multimodal retrieval, agentic and corrective RAG; choose based on query needs rather than novelty.",
+        "visual": "Interactive entity graph and SQL/vector routing simulator.",
+        "lab": "Compare graph traversal versus vector search for relationship questions."
+      },
+      {
+        "id": "D3.10",
+        "title": "RAG evaluation and operations",
+        "slug": "rag-evaluation-and-operations",
+        "status": "planned",
+        "seed": "Recall@k, precision@k, MRR, nDCG, groundedness, freshness and latency; separate retrieval failures from generation failures.",
+        "visual": "Ranking metrics calculator and failure dashboard.",
+        "lab": "Build golden dataset and regression suite; report confidence limitations."
+      }
+    ]
+  },
+  {
+    "id": "M06",
+    "title": "Tool Calling & AI Protocols",
+    "lessons": [
+      {
+        "id": "D5.03",
+        "title": "Tool registry and execution",
+        "slug": "tool-registry-and-execution",
+        "status": "planned",
+        "seed": "Typed schemas, discovery, dispatch, timeouts, cancellation, concurrency, output size limits and error normalization.",
+        "visual": "Tool call lifecycle with invalid argument and timeout controls.",
+        "lab": "Build registry and test unknown tool, invalid schema and timeout."
+      },
+      {
+        "id": "D6.01",
+        "title": "Protocol foundations",
+        "slug": "protocol-foundations",
+        "status": "planned",
+        "seed": "HTTP, JSON-RPC, REST, OpenAPI, JSON Schema, SSE, WebSocket and gRPC solve different transport and contract problems.",
+        "visual": "Request/response versus stream sequence animation.",
+        "lab": "Implement typed HTTP API and SSE client."
+      },
+      {
+        "id": "D6.02",
+        "title": "MCP architecture",
+        "slug": "mcp-architecture",
+        "status": "planned",
+        "seed": "Host manages clients; servers expose capabilities such as tools, resources and prompts; initialization and capability negotiation are versioned.",
+        "visual": "Host/client/server graph with handshake inspector.",
+        "lab": "Build local read-only MCP server and client."
+      },
+      {
+        "id": "D6.03",
+        "title": "MCP transports and lifecycle",
+        "slug": "mcp-transports-and-lifecycle",
+        "status": "planned",
+        "seed": "Study stdio and Streamable HTTP, sessions, notifications, cancellation and errors against current spec; legacy transports clearly labeled.",
+        "visual": "Transport switch and message timeline.",
+        "lab": "Test reconnect, malformed requests and shutdown."
+      },
+      {
+        "id": "D6.04",
+        "title": "MCP capabilities and discovery",
+        "slug": "mcp-capabilities-and-discovery",
+        "status": "planned",
+        "seed": "List and call tools, read resources, get prompts; study optional sampling, elicitation, roots and task-related capabilities only if supported by pinned spec.",
+        "visual": "Capability negotiation playground.",
+        "lab": "Implement discovery and typed invocation with unsupported-feature handling."
+      },
+      {
+        "id": "D6.05",
+        "title": "Authentication and authorization",
+        "slug": "authentication-and-authorization",
+        "status": "planned",
+        "seed": "OAuth authorization code with PKCE, OIDC identity, access versus ID tokens, scopes, audience, expiry, delegated consent; Entra integration example.",
+        "visual": "OAuth sequence diagram with token inspector using synthetic tokens.",
+        "lab": "Validate issuer/audience/expiry and reject wrong audience."
+      },
+      {
+        "id": "D6.06",
+        "title": "MCP security",
+        "slug": "mcp-security",
+        "status": "planned",
+        "seed": "Follow current authorization spec; avoid token passthrough, confused deputy, SSRF and malicious tool descriptions; isolate servers and consent.",
+        "visual": "Trust-boundary diagram with simulated malicious metadata.",
+        "lab": "Test allowlists and token audience enforcement."
+      },
+      {
+        "id": "D6.07",
+        "title": "A2A and agent interoperability",
+        "slug": "a2a-and-agent-interoperability",
+        "status": "planned",
+        "seed": "Agent discovery, task lifecycle, messages and artifacts; A2A complements tool protocols; verify version and supported transports.",
+        "visual": "Two-agent task exchange with status transitions.",
+        "lab": "Build mock interoperable task service using pinned spec."
+      },
+      {
+        "id": "D6.08",
+        "title": "Integration engineering",
+        "slug": "integration-engineering",
+        "status": "planned",
+        "seed": "Adapters for GitHub, issue trackers, databases and enterprise APIs; pagination, rate limits, webhooks, retries and least privilege.",
+        "visual": "Webhook delivery and retry simulator.",
+        "lab": "Implement read-only public issue integration with fixtures."
+      },
+      {
+        "id": "D6.09",
+        "title": "Computer use and browser agents",
+        "slug": "computer-use-and-browser-agents",
+        "status": "planned",
+        "seed": "DOM/accessibility trees versus screenshot actions; navigation state, permissions, confirmation and untrusted page content.",
+        "visual": "Mock browser with inspectable DOM and action trace.",
+        "lab": "Automate a synthetic local site with Playwright and approval gate."
+      },
+      {
+        "id": "D6.10",
+        "title": "Protocol compatibility and contracts",
+        "slug": "protocol-compatibility-and-contracts",
+        "status": "planned",
+        "seed": "Version negotiation, schema evolution, backward compatibility, contract tests and capability discovery; track emerging standards separately.",
+        "visual": "Compatibility matrix and schema diff visualizer.",
+        "lab": "Build integration contract suite with old/new fixtures."
+      }
+    ]
+  },
+  {
+    "id": "M07",
+    "title": "Agent Fundamentals & Design Patterns",
+    "lessons": [
+      {
+        "id": "D4.01",
+        "title": "Agent versus workflow",
+        "slug": "agent-versus-workflow",
+        "status": "planned",
+        "seed": "Workflow follows explicit control flow; agent chooses actions dynamically within constraints. Autonomy is a spectrum; prefer simplest adequate design.",
+        "visual": "Switch between fixed DAG and dynamic loop.",
+        "lab": "Implement both for a support task and compare failure cases."
+      },
+      {
+        "id": "D4.02",
+        "title": "Agent loop and ReAct",
+        "slug": "agent-loop-and-react",
+        "status": "planned",
+        "seed": "Observe, choose action, validate, execute, append result, repeat; termination, max steps, time and token budgets. Show action traces, not hidden reasoning.",
+        "visual": "Step-through agent loop with tool failure and stop conditions.",
+        "lab": "Build framework-free loop with fake model and tests."
+      },
+      {
+        "id": "D4.03",
+        "title": "Workflow patterns",
+        "slug": "workflow-patterns",
+        "status": "planned",
+        "seed": "Prompt chaining, routing, parallelization, orchestrator-worker and evaluator-optimizer; branching and join semantics matter.",
+        "visual": "Editable workflow graph with concurrent event timeline.",
+        "lab": "Implement sequential, conditional and parallel nodes."
+      },
+      {
+        "id": "D4.04",
+        "title": "Planning and search",
+        "slug": "planning-and-search",
+        "status": "planned",
+        "seed": "Plan-execute, replanning, task decomposition, tree search and reflection; more steps may compound errors; plans are hypotheses.",
+        "visual": "Expandable search tree with budget and pruning.",
+        "lab": "Compare direct execution and plan-execute on fixed tasks."
+      }
+    ]
+  },
+  {
+    "id": "M08",
+    "title": "Workflow & Multi-Agent Orchestration",
+    "lessons": [
+      {
+        "id": "D4.05",
+        "title": "State machines and graphs",
+        "slug": "state-machines-and-graphs",
+        "status": "planned",
+        "seed": "Typed state, reducers, transitions, checkpoints, cycles and termination; concurrent writes need merge semantics.",
+        "visual": "Graph editor with state snapshots and conflict injection.",
+        "lab": "Implement a typed graph and then reproduce with LangGraph."
+      },
+      {
+        "id": "D4.06",
+        "title": "Multi-agent coordination",
+        "slug": "multi-agent-coordination",
+        "status": "planned",
+        "seed": "Supervisor, handoff, peer collaboration, specialist workers; communication overhead and correlated failures; explicit ownership.",
+        "visual": "Swimlane animation showing messages and shared artifacts.",
+        "lab": "Build reviewer/implementer pair and compare single-agent baseline."
+      },
+      {
+        "id": "D4.07",
+        "title": "Human-in-the-loop",
+        "slug": "human-in-the-loop",
+        "status": "planned",
+        "seed": "Interrupt before risky actions; approvals bind to exact action and version; reject, edit, timeout, resume and audit.",
+        "visual": "Approval inbox with pause/resume and stale approval scenario.",
+        "lab": "Implement durable approval gate and reject changed payloads."
+      },
+      {
+        "id": "D4.08",
+        "title": "Durable orchestration",
+        "slug": "durable-orchestration",
+        "status": "planned",
+        "seed": "Persist workflow state, retry transient failures, idempotency, compensation, cancellation; distinguish replay from re-executing side effects.",
+        "visual": "Crash and restart timeline with duplicate delivery.",
+        "lab": "Recover a workflow after injected crash without duplicate writes."
+      },
+      {
+        "id": "D4.09",
+        "title": "Framework comparison",
+        "slug": "framework-comparison",
+        "status": "planned",
+        "seed": "Compare LangGraph, OpenAI Agents SDK, Claude Agent SDK, PydanticAI, Google ADK and smolagents by state, tools, durability and deployment; verify current APIs.",
+        "visual": "Capability matrix with trace comparison.",
+        "lab": "Implement same task in two frameworks and raw Python."
+      }
+    ]
+  },
+  {
+    "id": "M09",
+    "title": "Agent Memory & State Management",
+    "lessons": [
+      {
+        "id": "D2.04",
+        "title": "Conversation state",
+        "slug": "conversation-state",
+        "status": "planned",
+        "seed": "Separate UI transcript, provider messages, durable state and tool artifacts. Branches and edits need explicit lineage; store IDs and provenance.",
+        "visual": "Branching conversation tree with replay.",
+        "lab": "Persist messages in SQL and reconstruct a selected branch."
+      },
+      {
+        "id": "D2.06",
+        "title": "Memory architecture",
+        "slug": "memory-architecture",
+        "status": "planned",
+        "seed": "Working, episodic, semantic and procedural memory are useful design categories, not literal human cognition. Memory needs consent, scope, TTL, deletion and retrieval policies.",
+        "visual": "Memory lifecycle graph with expiration and conflict resolution.",
+        "lab": "Implement scoped memory CRUD with expiry and deletion tests."
+      },
+      {
+        "id": "D7.03",
+        "title": "Durable workflows and storage",
+        "slug": "durable-workflows-and-storage",
+        "status": "planned",
+        "seed": "Temporal concepts, event history, deterministic replay, activities, retries, PostgreSQL transactions and outbox pattern.",
+        "visual": "Replay timeline and transaction boundary diagram.",
+        "lab": "Implement durable workflow with idempotent activity."
+      },
+      {
+        "id": "M09.X01",
+        "title": "Memory consolidation and deletion",
+        "slug": "memory-consolidation-and-deletion",
+        "status": "planned",
+        "seed": "Distinguish episodic, semantic and procedural memory; track provenance, freshness, consent and deletion; treat retrieved memory as untrusted data.",
+        "visual": "Inspect a memory timeline with conflicting facts and expiry.",
+        "lab": "Implement versioned memory with deletion and retrieval tests."
+      },
+      {
+        "id": "M09.X02",
+        "title": "State consistency and replay",
+        "slug": "state-consistency-and-replay",
+        "status": "planned",
+        "seed": "Separate workflow state, model context and external side effects; use optimistic concurrency, event logs, snapshots and deduplication.",
+        "visual": "Replay events with duplicate delivery and competing writers.",
+        "lab": "Recover state after a crash without repeating a committed side effect."
+      }
+    ]
+  },
+  {
+    "id": "M10",
+    "title": "Harness & Runtime Engineering",
+    "lessons": [
+      {
+        "id": "D5.01",
+        "title": "Harness anatomy",
+        "slug": "harness-anatomy",
+        "status": "planned",
+        "seed": "Model adapter, loop, context, tools, permissions, execution environment, state, events, artifacts and evaluation form a runtime; harness differs from model and workflow definition.",
+        "visual": "Exploded 2D architecture with optional 3D layer view.",
+        "lab": "Define interfaces and build a minimal runtime skeleton."
+      },
+      {
+        "id": "D5.04",
+        "title": "Sandbox and workspace",
+        "slug": "sandbox-and-workspace",
+        "status": "planned",
+        "seed": "Containers, microVMs and process isolation differ; enforce filesystem/network/resource limits, ephemeral credentials and cleanup. Containers alone are not a complete security boundary.",
+        "visual": "Workspace isolation diagram and simulated denied access.",
+        "lab": "Run benign commands in isolated local lab; test resource and path restrictions."
+      },
+      {
+        "id": "D5.05",
+        "title": "Coding agent interfaces",
+        "slug": "coding-agent-interfaces",
+        "status": "planned",
+        "seed": "Repository maps, symbol search, file reads, patch application, terminal, test runners and git diffs; prefer bounded tools and verify changes.",
+        "visual": "Repository tree and patch/test loop animation.",
+        "lab": "Build read/search/patch tools for a synthetic repository."
+      },
+      {
+        "id": "D5.06",
+        "title": "Long-running agents",
+        "slug": "long-running-agents",
+        "status": "planned",
+        "seed": "Checkpoint progress, structured handoff notes, task ledger, artifact references and fresh context sessions; verify actual environment state.",
+        "visual": "Timeline across context resets and worker restarts.",
+        "lab": "Resume a multi-stage coding task from persisted artifacts."
+      },
+      {
+        "id": "D5.07",
+        "title": "Permissions and policy engine",
+        "slug": "permissions-and-policy-engine",
+        "status": "planned",
+        "seed": "Deny by default; scope tools and resources to identity, tenant and task; approvals and policy checks happen outside model.",
+        "visual": "Policy decision tree and capability inspector.",
+        "lab": "Implement policy checks for read/write/network actions."
+      },
+      {
+        "id": "D5.08",
+        "title": "Artifacts and event streaming",
+        "slug": "artifacts-and-event-streaming",
+        "status": "planned",
+        "seed": "Immutable artifact IDs, checksums, metadata, retention, event sequence numbers and resumable streams; avoid logging secrets.",
+        "visual": "Event replay and artifact lineage graph.",
+        "lab": "Implement artifact store and reconnectable SSE stream."
+      },
+      {
+        "id": "D5.09",
+        "title": "Scheduling and lifecycle",
+        "slug": "scheduling-and-lifecycle",
+        "status": "planned",
+        "seed": "Queued/running/waiting/succeeded/failed/cancelled states; leases, heartbeats, fencing and cleanup; budget enforcement.",
+        "visual": "Worker scheduler simulator with crash and lease expiry.",
+        "lab": "Implement worker lease and cancellation with fault injection."
+      },
+      {
+        "id": "D5.10",
+        "title": "Harness source-code study",
+        "slug": "harness-source-code-study",
+        "status": "planned",
+        "seed": "Trace Codex, OpenHands, OpenCode, Cline and Aider from entry to model, tool and state; compare actual pinned commits, not assumptions.",
+        "visual": "Annotated source navigation and sequence diagrams.",
+        "lab": "Write comparative architecture report and improve own harness."
+      },
+      {
+        "id": "M10.X01",
+        "title": "Agent-computer interface design",
+        "slug": "agent-computer-interface-design",
+        "status": "planned",
+        "seed": "Design tools with clear schemas, bounded outputs, actionable errors and stable file references; compare shell, patch and structured interfaces.",
+        "visual": "Compare tool traces for different interface designs.",
+        "lab": "Benchmark two editing interfaces on identical tasks."
+      }
+    ]
+  },
+  {
+    "id": "M11",
+    "title": "AI Infrastructure & Distributed Systems",
+    "lessons": [
+      {
+        "id": "D7.01",
+        "title": "Async backend",
+        "slug": "async-backend",
+        "status": "planned",
+        "seed": "Event loop, coroutines, bounded concurrency, backpressure, cancellation and blocking I/O; Python asyncio and FastAPI.",
+        "visual": "Event loop timeline with blocking versus async tasks.",
+        "lab": "Implement bounded concurrent requests and cancellation tests."
+      },
+      {
+        "id": "D7.02",
+        "title": "Distributed execution",
+        "slug": "distributed-execution",
+        "status": "planned",
+        "seed": "Control plane versus data plane, queues, workers, leases, heartbeats and at-least-once delivery; use idempotency keys.",
+        "visual": "Worker/queue simulator with duplicate delivery.",
+        "lab": "Build queue-backed worker and crash recovery test."
+      },
+      {
+        "id": "D7.04",
+        "title": "Model gateways",
+        "slug": "model-gateways",
+        "status": "planned",
+        "seed": "Routing, provider capabilities, rate limits, circuit breakers, fallbacks and tenant quotas; fallback may change behavior.",
+        "visual": "Traffic routing simulator with provider outage.",
+        "lab": "Build gateway with fake providers and policy-aware fallback."
+      },
+      {
+        "id": "D7.06",
+        "title": "Deployment and isolation",
+        "slug": "deployment-and-isolation",
+        "status": "planned",
+        "seed": "Docker, Kubernetes jobs/deployments, autoscaling, resource requests, network policy and secrets; start local before cloud.",
+        "visual": "Cluster topology and autoscaling animation.",
+        "lab": "Deploy mock runtime locally with health checks and limits."
+      },
+      {
+        "id": "D7.07",
+        "title": "Multi-tenancy and data architecture",
+        "slug": "multi-tenancy-and-data-architecture",
+        "status": "planned",
+        "seed": "Tenant-scoped state, ACLs, row-level security, encryption, object storage, retention and deletion; control noisy neighbors.",
+        "visual": "Tenant isolation graph and quota simulator.",
+        "lab": "Test cross-tenant access denial and deletion cascade."
+      }
+    ]
+  },
+  {
+    "id": "M12",
+    "title": "AI Evaluation & Benchmarking",
+    "lessons": [
+      {
+        "id": "D8.01",
+        "title": "Evaluation foundations",
+        "slug": "evaluation-foundations",
+        "status": "planned",
+        "seed": "Task, trial, trace, outcome, grader and dataset; evaluate model plus harness; use deterministic checks before subjective judges.",
+        "visual": "Evaluation pipeline with multiple trials.",
+        "lab": "Create ten tasks and deterministic graders."
+      },
+      {
+        "id": "D8.02",
+        "title": "Metrics and statistics",
+        "slug": "metrics-and-statistics",
+        "status": "planned",
+        "seed": "Success rate, precision/recall, confidence intervals, variance, pass@k versus pass^k; independent trials assumption matters. pass@k estimates at least one success; pass^k all k successes.",
+        "visual": "Monte Carlo trial simulator and confidence interval plot.",
+        "lab": "Compare two configs on paired tasks and report uncertainty."
+      },
+      {
+        "id": "D8.03",
+        "title": "LLM-as-judge",
+        "slug": "llm-as-judge",
+        "status": "planned",
+        "seed": "Rubrics, pairwise grading, position/verbosity bias, calibration against humans and judge leakage; judges are not ground truth.",
+        "visual": "Blind pairwise comparison with swapped order.",
+        "lab": "Calibrate judge against human-labeled fixtures."
+      },
+      {
+        "id": "D8.04",
+        "title": "Agent trajectory and outcome evaluation",
+        "slug": "agent-trajectory-and-outcome-evaluation",
+        "status": "planned",
+        "seed": "Tool correctness, side effects, final environment state, task success, intervention and recovery; multiple valid paths possible.",
+        "visual": "Trace explorer and outcome checker.",
+        "lab": "Grade a coding agent using tests and final diff rather than claims."
+      },
+      {
+        "id": "D8.05",
+        "title": "Benchmarks and regression",
+        "slug": "benchmarks-and-regression",
+        "status": "planned",
+        "seed": "SWE-bench, GAIA and task-specific suites; contamination, environment reproducibility and cost; holdout sets and versioned fixtures.",
+        "visual": "Benchmark comparison dashboard with sample size.",
+        "lab": "Build small public-repo benchmark and regression gate."
+      },
+      {
+        "id": "D8.10",
+        "title": "Production evaluation loop",
+        "slug": "production-evaluation-loop",
+        "status": "planned",
+        "seed": "Offline evals, online feedback, shadow/canary, drift, rollback and continuous improvement; monitor cost and latency alongside quality.",
+        "visual": "Dashboard with synthetic time series and regression alert.",
+        "lab": "Run full capstone evaluation, compare baseline and publish limitations."
+      },
+      {
+        "id": "M12.X01",
+        "title": "Experiment design and release gates",
+        "slug": "experiment-design-and-release-gates",
+        "status": "planned",
+        "seed": "Use paired comparisons, confidence intervals, stratified datasets, leakage checks and cost-quality tradeoffs; distinguish offline and online evidence.",
+        "visual": "Adjust sample size and inspect uncertainty in win rates.",
+        "lab": "Build a regression gate using paired task results."
+      }
+    ]
+  },
+  {
+    "id": "M13",
+    "title": "Observability, Reliability & Optimization",
+    "lessons": [
+      {
+        "id": "D8.06",
+        "title": "Observability",
+        "slug": "observability",
+        "status": "planned",
+        "seed": "OpenTelemetry traces/spans, metrics, logs, correlation IDs, sampling and redaction; GenAI semantic conventions may evolve.",
+        "visual": "Waterfall trace with model/tool spans and errors.",
+        "lab": "Instrument runtime and export to local collector or Langfuse/Phoenix."
+      },
+      {
+        "id": "D7.08",
+        "title": "Cost and latency engineering",
+        "slug": "cost-and-latency-engineering",
+        "status": "planned",
+        "seed": "Cost=sum(input tokens*input rate + output tokens*output rate + tool/compute fees), with rates normalized per token; TTFT, inter-token latency, p50/p95/p99, cost per successful task.",
+        "visual": "Editable cost calculator and latency distribution.",
+        "lab": "Measure workload and compare caching, batching and model routing."
+      },
+      {
+        "id": "D7.09",
+        "title": "Reliability and operations",
+        "slug": "reliability-and-operations",
+        "status": "planned",
+        "seed": "SLOs, error budgets, retries with jitter, circuit breakers, bulkheads, load shedding, incident response and disaster recovery.",
+        "visual": "Failure injection dashboard with queue depth and SLO.",
+        "lab": "Run load and chaos tests; write incident runbook."
+      },
+      {
+        "id": "D7.10",
+        "title": "CI/CD and release management",
+        "slug": "ci-cd-and-release-management",
+        "status": "planned",
+        "seed": "Pin model/config/prompt versions, test fixtures, eval gates, canary, rollback and reproducibility; infrastructure as code.",
+        "visual": "Deployment pipeline with regression gate and rollback.",
+        "lab": "Build CI pipeline that blocks failing tests and eval regressions."
+      }
+    ]
+  },
+  {
+    "id": "M14",
+    "title": "AI Security, Safety & Governance",
+    "lessons": [
+      {
+        "id": "D8.07",
+        "title": "Prompt injection and trust boundaries",
+        "slug": "prompt-injection-and-trust-boundaries",
+        "status": "planned",
+        "seed": "Direct/indirect injection, malicious retrieved content and tool outputs; instructions are not authorization. Separate data and control, constrain capabilities and verify outputs.",
+        "visual": "Synthetic injection scenario with blocked action.",
+        "lab": "Test benign adversarial fixtures and policy enforcement."
+      },
+      {
+        "id": "D8.08",
+        "title": "Agent security and privacy",
+        "slug": "agent-security-and-privacy",
+        "status": "planned",
+        "seed": "Least privilege, sandboxing, secrets, egress, SSRF prevention, dependency integrity, tenant isolation, PII redaction and retention.",
+        "visual": "Threat model data-flow diagram with trust boundaries.",
+        "lab": "Write threat model and test access controls using synthetic data."
+      },
+      {
+        "id": "D8.09",
+        "title": "Human oversight and governance",
+        "slug": "human-oversight-and-governance",
+        "status": "planned",
+        "seed": "Risk tiers, approval policies, audit trails, incident response, model/version inventory and responsible disclosure; NIST AI RMF and OWASP guidance.",
+        "visual": "Risk matrix and audit event timeline.",
+        "lab": "Create release checklist and simulated incident response."
+      },
+      {
+        "id": "M14.X01",
+        "title": "Threat modeling and adversarial testing",
+        "slug": "threat-modeling-and-adversarial-testing",
+        "status": "planned",
+        "seed": "Map trust boundaries, assets, attacker capabilities and mitigations; test indirect prompt injection, confused deputy behavior and cross-tenant access using synthetic data.",
+        "visual": "Trace untrusted content through a permission graph.",
+        "lab": "Write adversarial tests that verify denial and audit logging."
+      }
+    ]
+  },
+  {
+    "id": "M15",
+    "title": "Production AI Architecture & Capstone",
+    "lessons": [
+      {
+        "id": "D4.10",
+        "title": "Agent design review",
+        "slug": "agent-design-review",
+        "status": "planned",
+        "seed": "Choose autonomy, boundaries, evaluation and failure policies; avoid unnecessary multi-agent complexity.",
+        "visual": "Architecture decision simulator with cost and reliability.",
+        "lab": "Write ADR and benchmark workflow against simpler baseline."
+      },
+      {
+        "id": "M15.X01",
+        "title": "Architecture tradeoffs and ADRs",
+        "slug": "architecture-tradeoffs-and-adrs",
+        "status": "planned",
+        "seed": "Compare hosted versus self-managed execution, synchronous versus durable workflows, and deterministic versus agentic control; document decisions and rejected alternatives.",
+        "visual": "Switch architecture options and inspect failure domains.",
+        "lab": "Write ADRs and a capacity model for the capstone."
+      },
+      {
+        "id": "M15.X02",
+        "title": "End-to-end production readiness",
+        "slug": "end-to-end-production-readiness",
+        "status": "planned",
+        "seed": "Integrate deployment, threat model, eval gates, SLOs, recovery drills and operational runbooks; demonstrate a full workflow with human approval.",
+        "visual": "Replay a complete execution with injected failures.",
+        "lab": "Deliver the capstone with reproducible tests and a public demo using synthetic data."
+      }
+    ]
+  }
+]
