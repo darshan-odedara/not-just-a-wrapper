@@ -180,7 +180,7 @@ test('mobile labs fit and all playground sliders start with valid values', async
       route,
     ).toBeLessThanOrEqual(320);
     if (route === '/playground/') {
-      await expect(page.locator('.figure h2')).toHaveCount(42);
+      await expect(page.locator('.figure h2')).toHaveCount(44);
       const invalid = await page
         .locator('input[type=range]')
         .evaluateAll((nodes) =>
@@ -196,4 +196,29 @@ test('mobile labs fit and all playground sliders start with valid values', async
     }
   }
   expect(errors).toEqual([]);
+});
+
+test('protocol lessons use separate wire and task exercises', async ({ page }) => {
+  await page.goto('/learn/m06/protocol-foundations/');
+  await page.getByLabel('Inject unrelated response ID').check();
+  await expect(page.getByRole('status')).toContainText('remains pending');
+  await page.getByLabel('Method registered').uncheck();
+  await page.getByLabel(/Send a notification/).check();
+  await expect(page.getByRole('status')).toContainText('No JSON-RPC reply');
+  await page.goto('/learn/m06/a2a-and-agent-interoperability/');
+  const streaming = page.getByLabel('Agent Card advertises streaming');
+  await streaming.uncheck();
+  await expect(page.getByRole('button', { name: 'Send message M1' })).toBeDisabled();
+  await streaming.check();
+  for (const name of [
+    'Send message M1',
+    'Request clarification',
+    'Send clarification M2',
+    'Finish report',
+    'Repeat status',
+  ]) {
+    await page.getByRole('button', { name }).click();
+  }
+  await expect(page.getByText('Artifacts · A-2 (report)')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Cancel task' })).toBeDisabled();
 });

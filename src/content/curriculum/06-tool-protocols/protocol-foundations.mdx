@@ -8,12 +8,12 @@ estimatedMinutes: 25
 prerequisites: ["D1.07"]
 objectives: ["Explain protocol and the associated protocol boundary.","Implement and verify protocol foundations with deterministic fixtures."]
 glossary: [{"term":"Protocol","definition":"Agreed message syntax, semantics and behavior between interacting parties."},{"term":"Contract","definition":"Explicit agreed behavior and message shape between components."}]
-visualizationIds: ["protocol"]
-quiz: [{"question":"What does JSON-RPC identify with an id?","options":["A request-response correlation","A model parameter","A user password"],"answer":0,"explanation":"An HTTP POST contains JSON-RPC request {\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"lookup\",\"params\":{\"id\":\"A\"}}. A response with id=1 correlates it to that call. A JSON-RPC notification has no request ID and normally receives no response. HTTP success does not by itself mean the application-level RPC succeeded: inspect the JSON-RPC result or error."},{"question":"What describes HTTP API operations?","options":["Only SSE","OpenAPI","Cosine similarity"],"answer":1,"explanation":"Choose transport for interaction needs and define versioned contracts. SSE fits server-to-client updates with reconnect semantics; WebSockets can support bidirectional traffic but require application-specific lifecycle handling. Set timeouts and parse malformed input without invoking business handlers."},{"question":"What distinguishes SSE from WebSocket?","options":["SSE carries server-sent events over HTTP","SSE is a model architecture","SSE provides arbitrary tool authority"],"answer":0,"explanation":"HTTP supplies request/response transport semantics, while REST organizes APIs around resources and representations. JSON-RPC 2.0 describes remote method calls using request IDs, method names, parameters and result or error. OpenAPI describes HTTP operations and their schemas; JSON Schema describes JSON data shapes. SSE streams server events, WebSocket provides bidirectional messages and gRPC provides typed remote methods and streaming over supported transports."}]
+visualizationIds: ["rpc"]
+quiz: [{"question":"What does JSON-RPC identify with an id?","options":["A request-response correlation","A model parameter","A user password"],"answer":0,"explanation":"An HTTP POST contains JSON-RPC request {\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"lookup\",\"params\":{\"id\":\"A\"}}. A response with id=1 correlates it to that call. A JSON-RPC notification has no request ID and must receive no JSON-RPC response. HTTP success does not by itself mean the application-level RPC succeeded: inspect the JSON-RPC result or error."},{"question":"What describes HTTP API operations?","options":["Only SSE","OpenAPI","Cosine similarity"],"answer":1,"explanation":"Choose transport for interaction needs and define versioned contracts. SSE fits server-to-client updates with reconnect semantics; WebSockets can support bidirectional traffic but require application-specific lifecycle handling. Set timeouts and parse malformed input without invoking business handlers."},{"question":"What distinguishes SSE from WebSocket?","options":["SSE carries server-sent events over HTTP","SSE is a model architecture","SSE provides arbitrary tool authority"],"answer":0,"explanation":"HTTP supplies request/response transport semantics, while REST organizes APIs around resources and representations. JSON-RPC 2.0 describes remote method calls using request IDs, method names, parameters and result or error. OpenAPI describes HTTP operations and their schemas; JSON Schema describes JSON data shapes. SSE streams server events, WebSocket provides bidirectional messages and gRPC provides typed remote methods and streaming over supported transports."}]
 lab: {"task":"Implement a typed HTTP endpoint and an SSE client.","acceptance":["Validate request and response contracts.","Test fragmented event frames and error responses."],"solution":"Define a JSON Schema for input, expose a JSON-RPC or REST handler plus SSE endpoint, construct a test client with incremental framing and terminal status."}
 references: [{"title":"JSON-RPC 2.0 Specification","url":"https://www.jsonrpc.org/specification","author":"JSON-RPC Working Group","type":"Primary source","version":"Updated 2013-01-04","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -25,7 +25,7 @@ HTTP supplies request/response transport semantics, while REST organizes APIs ar
 
 ## Mechanism and message contract
 
-An HTTP POST contains JSON-RPC request `{"jsonrpc":"2.0","id":1,"method":"lookup","params":{"id":"A"}}`. A response with id=1 correlates it to that call. A JSON-RPC notification has no request ID and normally receives no response. HTTP success does not by itself mean the application-level RPC succeeded: inspect the JSON-RPC result or error.
+An HTTP POST contains JSON-RPC request `{"jsonrpc":"2.0","id":1,"method":"lookup","params":{"id":"A"}}`. A response with id=1 correlates it to that call. A JSON-RPC notification has no request ID and must receive no JSON-RPC response. HTTP success does not by itself mean the application-level RPC succeeded: inspect the JSON-RPC result or error.
 
 ## Worked example and failure modes
 
@@ -34,6 +34,12 @@ Choose transport for interaction needs and define versioned contracts. SSE fits 
 ## Production practice
 
 Define a JSON Schema for input, expose a JSON-RPC or REST handler plus SSE endpoint, construct a test client with incremental framing and terminal status.
+
+## Correlation under concurrency
+
+Suppose a client has requests 7 and 8 in flight. Response 8 arrives first. Resolve the promise stored under 8 and leave 7 pending. A response with an unknown ID cannot safely satisfy either request. After a timeout, discard the expired mapping and handle a late response explicitly. Reusing IDs immediately makes a delayed response ambiguous.
+
+A notification omits the ID entirely. Even if its method is missing, the server must not send a JSON-RPC response to the notification. A transport acknowledgment can still exist. Use a request when the application needs evidence that the operation succeeded.
 
 ## Summary
 

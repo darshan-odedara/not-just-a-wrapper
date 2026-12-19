@@ -36,6 +36,7 @@ export default function LessonTools({
         ...current,
         status: current.status === 'not_started' ? 'in_progress' : current.status,
         lastVisitedAt: new Date().toISOString(),
+        contentVersion: Math.max(current.contentVersion, version),
       }),
       version,
     )

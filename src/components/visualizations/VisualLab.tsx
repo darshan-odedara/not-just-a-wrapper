@@ -101,7 +101,7 @@ export default function VisualLab({ kind, lessonId }: { kind: string; lessonId?:
           'metrics',
         ].includes(kind) ? (
         <RetrievalLab kind={kind} />
-      ) : ['protocol', 'auth', 'webhook'].includes(kind) ? (
+      ) : ['protocol', 'auth', 'webhook', 'rpc', 'a2a'].includes(kind) ? (
         <ProtocolLab kind={kind} />
       ) : ['workflow', 'durable', 'approval', 'policy', 'lease', 'replay'].includes(kind) ? (
         <RuntimeLab kind={kind} lessonId={lessonId} />

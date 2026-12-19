@@ -8,12 +8,12 @@ estimatedMinutes: 25
 prerequisites: ["D6.01","D6.05"]
 objectives: ["Explain a2a and the associated protocol boundary.","Implement and verify a2a and agent interoperability with deterministic fixtures."]
 glossary: [{"term":"A2A","definition":"Agent2Agent protocol for interoperable agent task exchange."},{"term":"Contract","definition":"Explicit agreed behavior and message shape between components."}]
-visualizationIds: ["protocol"]
+visualizationIds: ["a2a"]
 quiz: [{"question":"What advertises an agent's capabilities?","options":["Agent Card","Model tokenizer","GPU cache"],"answer":0,"explanation":"A client discovers an agent interface and validates its protocol version, authentication requirements and supported modes. It sends a message; the receiving agent may return a direct response or a task that continues asynchronously. Track task IDs, status transitions and artifact IDs. Depending on the negotiated interface, poll, stream or receive status notifications."},{"question":"What is an A2A artifact?","options":["An OAuth password","An output associated with an agent task","A model attention cell"],"answer":1,"explanation":"A research service receives a request for a report, returns task T-6 in working state, requests clarification, then completes with artifact A-2. A client must distinguish pending work from an actual completed artifact, honor cancellation and tolerate duplicate status messages. Preserve origin, scope and version of results."},{"question":"How should unsupported versions be handled?","options":["Explicit negotiation or error","Silently drop requirements","Ignore the interface"],"answer":0,"explanation":"A2A supports communication between agents operating across service boundaries. An Agent Card advertises capabilities, interfaces and skills. A task can involve initial messages, status, follow-up input and resulting artifacts. A2A complements MCP, which exposes context and tools to an application."}]
 lab: {"task":"Build a mock interoperable task service on a pinned A2A fixture.","acceptance":["Represent task state, messages and artifacts separately.","Test unsupported capability, cancellation and duplicate messages."],"solution":"Pin a supported interface revision, implement typed task records and deterministic status transitions, validate permissions and write contract tests."}
-references: [{"title":"A2A specification","url":"https://a2a-protocol.org/latest/specification/","author":"A2A project","type":"Primary source","version":"Online spec; examples use 0.3","verifiedAt":"2026-12-19","status":"verified"}]
+references: [{"title":"A2A specification","url":"https://a2a-protocol.org/v1.0.0/specification/","author":"A2A project","type":"Primary source","version":"v1.0.0","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 1
+contentVersion: 2
 status: "draft"
 ---
 
@@ -30,6 +30,17 @@ A client discovers an agent interface and validates its protocol version, authen
 ## Worked example and failure modes
 
 A research service receives a request for a report, returns task T-6 in working state, requests clarification, then completes with artifact A-2. A client must distinguish pending work from an actual completed artifact, honor cancellation and tolerate duplicate status messages. Preserve origin, scope and version of results.
+
+## Following a task across calls
+
+The [A2A 1.0 specification](https://a2a-protocol.org/v1.0.0/specification/) distinguishes a task from a single message. For a non-streaming task response, the default call waits for a terminal or interrupted state. With `returnImmediately` enabled, the caller takes responsibility for tracking further updates. A direct message response has no task to follow.
+
+1. Read the Agent Card. Select a compatible interface and check whether the agent supports streaming. A client that requires streaming should stop before dispatch if that capability is missing.
+2. Send message M1 requesting a report. Persist the returned task ID T-6 and its context ID. A working state confirms that work is underway. It provides no report yet.
+3. If the agent asks which dates to include, treat input required as an interruption. Send M2 with the specified dates on the same task and context. Creating an independent task here could produce two reports.
+4. Track artifact A-2 independently of progress messages. When reconnecting, reconcile against the current task. A repeated status snapshot should leave the displayed artifact count unchanged. Distinct updates can share a status, so never discard an artifact chunk merely because the state still says working.
+
+Cancellation is a request. If completion wins the race, the service can reject cancellation. Display the confirmed state and retain the artifact according to the application's retention policy.
 
 ## Production practice
 

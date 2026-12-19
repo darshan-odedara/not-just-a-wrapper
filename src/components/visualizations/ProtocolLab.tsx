@@ -28,6 +28,8 @@ export default function ProtocolLab({ kind }: { kind: string }) {
   const authorized =
     audience === 'docs-api' && scope === 'read' && !expiry && issuer === 'trusted-idp';
   const [transport, setTransport] = useState('http');
+  if (kind === 'a2a') return <TaskExchange />;
+  if (kind === 'rpc') return <RpcExchange />;
   return (
     <section className="figure">
       <div className="eyebrow">Interactive lab · synthetic protocol fixture</div>
@@ -196,6 +198,145 @@ export default function ProtocolLab({ kind }: { kind: string }) {
           </div>
         </>
       )}
+    </section>
+  );
+}
+
+function RpcExchange() {
+  const [notify, setNotify] = useState(false);
+  const [known, setKnown] = useState(true);
+  const [mismatch, setMismatch] = useState(false);
+  const request = {
+    jsonrpc: '2.0',
+    id: notify ? undefined : 7,
+    method: known ? 'lookup' : 'missing',
+    params: { key: 'A' },
+  };
+  const response = {
+    jsonrpc: '2.0',
+    id: mismatch ? 8 : 7,
+    ...(known
+      ? { result: { value: 'Example' } }
+      : { error: { code: -32601, message: 'Method not found' } }),
+  };
+  return (
+    <section className="figure">
+      <div className="eyebrow">Synthetic exchange · JSON-RPC 2.0</div>
+      <h2 className="section-title">Request and response correlation</h2>
+      <label className="block mt-3">
+        <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} />{' '}
+        Send a notification without an ID
+      </label>
+      <label className="block">
+        <input type="checkbox" checked={known} onChange={(e) => setKnown(e.target.checked)} />{' '}
+        Method registered
+      </label>
+      <label className="block">
+        <input
+          type="checkbox"
+          disabled={notify}
+          checked={!notify && mismatch}
+          onChange={(e) => setMismatch(e.target.checked)}
+        />{' '}
+        Inject unrelated response ID
+      </label>
+      <p className="mt-3">Client to server</p>
+      <pre className="mono whitespace-pre-wrap">{JSON.stringify(request, null, 2)}</pre>
+      <p className="mt-3">Server to client</p>
+      {!notify && (
+        <pre className="mono whitespace-pre-wrap">{JSON.stringify(response, null, 2)}</pre>
+      )}
+      <p role="status" className="card mt-3">
+        {notify
+          ? 'No JSON-RPC reply, even on method failure.'
+          : mismatch
+            ? 'Unmatched ID. Request 7 remains pending.'
+            : known
+              ? 'Request 7 resolved with a result.'
+              : 'Request 7 failed with method error -32601.'}
+      </p>
+    </section>
+  );
+}
+
+const stages = ['Ready', 'Working', 'Input required', 'Working', 'Completed'];
+const actions = [
+  'Send message M1',
+  'Request clarification',
+  'Send clarification M2',
+  'Finish report',
+];
+function TaskExchange() {
+  const [step, setStep] = useState(0);
+  const [supported, setSupported] = useState(true);
+  const [canceled, setCanceled] = useState(false);
+  const [repeat, setRepeat] = useState(false);
+  const terminal = canceled || step === 4;
+  function reset() {
+    setStep(0);
+    setCanceled(false);
+    setRepeat(false);
+  }
+  return (
+    <section className="figure">
+      <div className="eyebrow">Synthetic task · A2A 1.0</div>
+      <h2 className="section-title">Report request and follow-up</h2>
+      <p>
+        The client requires streaming. This mock server accepts cancellation while work is pending.
+        The client ignores repeated snapshots of the same task.
+      </p>
+      <label className="block mt-3">
+        <input
+          type="checkbox"
+          checked={supported}
+          onChange={(e) => {
+            reset();
+            setSupported(e.target.checked);
+          }}
+        />{' '}
+        Agent Card advertises streaming
+      </label>
+      <div className="card mt-3">
+        <p role="status">
+          {!supported
+            ? 'Incompatible capability · no request sent'
+            : (step ? 'T-6 · ' : '') + (canceled ? 'Canceled' : stages[step])}
+        </p>
+        <p>
+          Client messages ·{' '}
+          {step === 0 ? 'None' : step < 3 ? 'M1 (report request)' : 'M1, M2 (scope clarified)'}
+        </p>
+        <p>Artifacts · {step === 4 ? 'A-2 (report)' : 'None'}</p>
+        {repeat && <p>Duplicate status ignored. No new work requested.</p>}
+      </div>
+      <div className="flex flex-wrap gap-2 mt-3">
+        <button
+          className="button primary"
+          disabled={!supported || terminal}
+          onClick={() => {
+            setRepeat(false);
+            setStep((s) => s + 1);
+          }}
+        >
+          {terminal ? 'Task closed' : actions[step]}
+        </button>
+        <button className="button" disabled={!step} onClick={() => setRepeat(true)}>
+          Repeat status
+        </button>
+        <button
+          className="button"
+          disabled={!step || terminal}
+          onClick={() => {
+            setRepeat(false);
+            setCanceled(true);
+          }}
+        >
+          Cancel task
+        </button>
+        <button className="button" onClick={reset}>
+          Reset
+        </button>
+      </div>
     </section>
   );
 }

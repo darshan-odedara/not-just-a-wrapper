@@ -22,6 +22,8 @@ export const visualizationIds = [
   'ground',
   'metrics',
   'protocol',
+  'a2a',
+  'rpc',
   'auth',
   'webhook',
   'workflow',

@@ -55,12 +55,18 @@ Current limitations include draft-level depth for many M03–M15 lessons, limite
 ## Verification record
 
 - Astro static build generates 96 HTML pages, including all 88 required lesson routes and an optional prerequisite primer.
-- The content verifier confirms all 88 master IDs, executes 42 independent Python fixtures and checks 8,896 generated internal links.
+- The content verifier confirms all 88 master IDs, executes 42 independent Python fixtures and checks 9,614 generated internal links including anchors.
 - The standalone capstone fixture passes assertions for stale approval rejection, denial before execution, crash recovery with one remote ticket, and replay.
 - ESLint and Astro type checking pass; IndexedDB tests cover persistence, validated backup round trips and configurable review intervals.
 - npm audit reports five moderate and four low dependency advisories in the SVG/CSS selector and KaTeX build-time chains; the reported automatic fixes require major downgrades of the selected Astro/MDX and math tooling. Re-evaluate as compatible upstream fixes become available.
 
 Correctness of all lesson-specific production integrations, pinned third-party SDK releases and full accessibility conformance are still pending. Source records are live-checked where used, with dated standards pinned when possible; rolling docs and repository references still need release/commit pinning. Do not promote draft status to reviewed without a content-level acceptance review.
 
-- Playwright: five passing tests, including all 88 lesson routes, full-text search, notes/progress reload, backup export/import, mobile navigation and theme, lifecycle controls, crash-recovery effects, quiz scoring and mastery.
+- Playwright ran ten passing tests, including all 88 lesson routes, full-text search, notes/progress reload, backup export/import, mobile navigation and theme, lifecycle controls, crash-recovery effects, quiz scoring and mastery. Regression checks include keyboard focus restoration, 320px layouts, 44 playground figures, retrieval eligibility, replay, exact transition budgets and protocol behavior.
+
+## Review follow-up
+
+The build varies quiz options deterministically while retaining the authored answer key. Immediate successful retries leave the current review date unchanged. The capstone resumes a saved intent without requesting another proposal. D6.01 and D6.07 now have separate JSON-RPC and A2A 1.0 exercises. Both lessons are at content version 2. Existing progress is preserved.
+
+All 88 lessons remain drafts. Shared fixtures still simplify several topics, especially provider abstraction, production evaluation and distributed infrastructure. Automated checks validate structure and selected behavior. They do not establish the correctness of every explanation, reference or lab solution.
 
