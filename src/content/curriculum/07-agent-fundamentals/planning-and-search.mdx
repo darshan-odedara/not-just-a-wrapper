@@ -1,0 +1,38 @@
+---
+lessonId: "D4.04"
+domainId: "M07"
+slug: "planning-and-search"
+title: "Planning and search"
+level: "Advanced"
+estimatedMinutes: 25
+prerequisites: ["D4.02"]
+objectives: ["Explain plan and its architectural purpose.","Implement planning and search with typed state, validation and failure tests."]
+glossary: [{"term":"Plan","definition":"A proposed sequence of actions that may be revised using evidence."},{"term":"Invariant","definition":"A required property that must hold across valid state transitions."}]
+visualizationIds: ["workflow"]
+quiz: [{"question":"What is a plan?","options":["A revisable action hypothesis","A completed outcome","Proof of authorization"],"answer":0,"explanation":"Planning decomposes a goal into subtasks and dependencies. Plan-execute separates proposing actions from executing them; replanning adapts when the environment changes. Search explores several candidate actions rather than committing immediately. A plan is a hypothesis about what will succeed."},{"question":"What limits exponential search growth?","options":["An unlimited prompt","Pruning and depth/branch budgets","More agents without bounds"],"answer":1,"explanation":"A route-finding task has three candidates with estimated values 7,5,2. Expand the best two, run a deterministic verifier and prune branches if they exceed budget or fail constraints. Search costs grow quickly with branching factor and depth: three branches at each of four levels yield up to 81 leaves."},{"question":"What should drive replanning?","options":["Observed state and failures","An invented hidden thought","Random retry only"],"answer":0,"explanation":"Use search when candidate evaluation is informative; many tasks are best solved directly. Validate plan steps against actual state, ensure bounded actions and persist verified intermediate results. Confidence scores from a model alone are not reliable objective measures."}]
+lab: {"task":"Compare direct execution and plan-execute on fixed tasks.","acceptance":["Report success, number of model calls and total cost."],"solution":"Define a deterministic planner fixture, executor and verifier; impose a depth and branching budget and compare with direct attempts."}
+references: [{"title":"Tree of Thoughts","url":"https://arxiv.org/abs/2305.10601","author":"Yao et al.","type":"Primary source","version":"v2 · 2023","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+**Plan.** A proposed sequence of actions that may be revised using evidence.
+
+Planning decomposes a goal into subtasks and dependencies. Plan-execute separates proposing actions from executing them; replanning adapts when the environment changes. Search explores several candidate actions rather than committing immediately. A plan is a hypothesis about what will succeed.
+
+## Mechanism and worked example
+
+A route-finding task has three candidates with estimated values 7,5,2. Expand the best two, run a deterministic verifier and prune branches if they exceed budget or fail constraints. Search costs grow quickly with branching factor and depth: three branches at each of four levels yield up to 81 leaves.
+
+## Failure modes and production relevance
+
+Use search when candidate evaluation is informative; many tasks are best solved directly. Validate plan steps against actual state, ensure bounded actions and persist verified intermediate results. Confidence scores from a model alone are not reliable objective measures.
+
+## Summary
+
+Explain plan and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
+
+

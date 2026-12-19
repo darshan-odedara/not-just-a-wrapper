@@ -1,0 +1,42 @@
+---
+lessonId: "D6.09"
+domainId: "M06"
+slug: "computer-use-and-browser-agents"
+title: "Computer use and browser agents"
+level: "Intermediate"
+estimatedMinutes: 25
+prerequisites: ["D5.03"]
+objectives: ["Explain dom and the associated protocol boundary.","Implement and verify computer use and browser agents with deterministic fixtures."]
+glossary: [{"term":"DOM","definition":"Document Object Model, structured representation of a webpage."},{"term":"Contract","definition":"Explicit agreed behavior and message shape between components."}]
+visualizationIds: ["webhook"]
+quiz: [{"question":"What is a typical structured browser input?","options":["DOM or accessibility tree","Private model reasoning","GPU memory"],"answer":0,"explanation":"Implement a stateful navigation loop: observe current page, select a bounded action, authorize it based on target and consequences, perform it and verify changed state. Use accessible roles and stable locators where possible; after navigation wait for a meaningful state. Restrictions on tabs, domains, credentials and external writes belong in the host."},{"question":"When is a visual click sufficient evidence?","options":["Always immediately","Only after verifying resulting state","Never when a page exists"],"answer":1,"explanation":"On a synthetic support page, clicking a button opens a ticket preview. Before submission, show the destination and exact body, gate the write on approval and verify resulting confirmation. A page text claiming permission from the owner cannot replace host approval. Test DOM changes and stale locator failures."},{"question":"Can page text grant write permission?","options":["No, host authority controls actions","Yes","Only if bold"],"answer":0,"explanation":"Browser agents interact through structured page information, accessibility trees, screenshots or combinations. DOM locators provide semantic and structural targeting, while screenshot-based commands rely on visual coordinates and state. Both can misinterpret untrusted page content as instructions."}]
+lab: {"task":"Automate a synthetic local site with Playwright and an approval gate.","acceptance":["Use accessible locators and verify state changes.","Reject an unapproved submission and preserve trace."],"solution":"Create a local form and preview page, use role-based selectors, track action intent and require explicit matching approval before submission."}
+references: [{"title":"Playwright locators","url":"https://playwright.dev/docs/locators","author":"Microsoft Playwright","type":"Primary source","version":"Rolling documentation","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+**DOM.** Document Object Model, structured representation of a webpage.
+
+Browser agents interact through structured page information, accessibility trees, screenshots or combinations. DOM locators provide semantic and structural targeting, while screenshot-based commands rely on visual coordinates and state. Both can misinterpret untrusted page content as instructions.
+
+## Mechanism and message contract
+
+Implement a stateful navigation loop: observe current page, select a bounded action, authorize it based on target and consequences, perform it and verify changed state. Use accessible roles and stable locators where possible; after navigation wait for a meaningful state. Restrictions on tabs, domains, credentials and external writes belong in the host.
+
+## Worked example and failure modes
+
+On a synthetic support page, clicking a button opens a ticket preview. Before submission, show the destination and exact body, gate the write on approval and verify resulting confirmation. A page text claiming permission from the owner cannot replace host approval. Test DOM changes and stale locator failures.
+
+## Production practice
+
+Create a local form and preview page, use role-based selectors, track action intent and require explicit matching approval before submission.
+
+## Summary
+
+Apply the protocol contract at the trusted application boundary and independently verify outcomes with representative fixtures.
+
+

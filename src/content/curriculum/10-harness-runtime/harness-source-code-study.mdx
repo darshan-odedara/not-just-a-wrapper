@@ -1,0 +1,38 @@
+---
+lessonId: "D5.10"
+domainId: "M10"
+slug: "harness-source-code-study"
+title: "Harness source-code study"
+level: "Advanced"
+estimatedMinutes: 25
+prerequisites: ["D5.01","D5.05"]
+objectives: ["Explain source trace and its architectural purpose.","Implement harness source-code study with typed state, validation and failure tests."]
+glossary: [{"term":"Source trace","definition":"A documented execution path through actual versioned code and runtime events."},{"term":"Invariant","definition":"A required property that must hold across valid state transitions."}]
+visualizationIds: ["workflow"]
+quiz: [{"question":"What makes source study reproducible?","options":["Pinned commits and exact code locations","Project names alone","Unverified descriptions"],"answer":0,"explanation":"Compare Codex, OpenHands, OpenCode, Cline and Aider by tracing public repositories. Their entry points, interfaces and feature sets evolve; use a pinned Git commit for each study. Record where the request enters, how context and model adapters are built, where tool proposals are received and which boundary enforces execution policy."},{"question":"What should a source trace follow?","options":["Invented hidden reasoning","Actual call and state path","Only UI screenshots"],"answer":1,"explanation":"Trace a simple read-only task across each system: command input→session initialization→model request→tool routing→executor→result/state→display. Inspect actual functions and files at the chosen revision and run a local synthetic fixture when possible. Compare shell, structured patch, repository map, streaming and approval interfaces."},{"question":"What proves a recovery claim?","options":["Code plus restart tests","README adjectives","Maximum context length"],"answer":0,"explanation":"Do not infer durable execution merely from a persisted transcript. Locate recovery state, error handling and tests. Record architectural tradeoffs, verified code locations and known unknowns. Improve one feature in your own harness using measured behavior."}]
+lab: {"task":"Write a comparative source report for all five repositories.","acceptance":["Include immutable commit IDs and file/function links for each path."],"solution":"Use git checkout at a chosen commit, follow call graphs and verify observed events with fixture tests; compare concrete interfaces and recovery behavior."}
+references: [{"title":"Codex","url":"https://github.com/openai/codex","author":"OpenAI","type":"Primary source","version":"Repository, rolling","verifiedAt":"2026-12-19","status":"verified"},{"title":"OpenHands","url":"https://github.com/OpenHands/OpenHands","author":"OpenHands","type":"Primary source","version":"Repository, rolling","verifiedAt":"2026-12-19","status":"verified"},{"title":"OpenCode","url":"https://github.com/anomalyco/opencode","author":"OpenCode","type":"Primary source","version":"Repository, rolling","verifiedAt":"2026-12-19","status":"verified"},{"title":"Cline","url":"https://github.com/cline/cline","author":"Cline","type":"Primary source","version":"Repository, rolling","verifiedAt":"2026-12-19","status":"verified"},{"title":"Aider","url":"https://github.com/Aider-AI/aider","author":"Aider","type":"Primary source","version":"Repository, rolling","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+**Source trace.** A documented execution path through actual versioned code and runtime events.
+
+Compare Codex, OpenHands, OpenCode, Cline and Aider by tracing public repositories. Their entry points, interfaces and feature sets evolve; use a pinned Git commit for each study. Record where the request enters, how context and model adapters are built, where tool proposals are received and which boundary enforces execution policy.
+
+## Mechanism and worked example
+
+Trace a simple read-only task across each system: command input→session initialization→model request→tool routing→executor→result/state→display. Inspect actual functions and files at the chosen revision and run a local synthetic fixture when possible. Compare shell, structured patch, repository map, streaming and approval interfaces.
+
+## Failure modes and production relevance
+
+Do not infer durable execution merely from a persisted transcript. Locate recovery state, error handling and tests. Record architectural tradeoffs, verified code locations and known unknowns. Improve one feature in your own harness using measured behavior.
+
+## Summary
+
+Explain source trace and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
+
+

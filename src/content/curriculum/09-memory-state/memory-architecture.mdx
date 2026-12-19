@@ -1,0 +1,38 @@
+---
+lessonId: "D2.06"
+domainId: "M09"
+slug: "memory-architecture"
+title: "Memory architecture"
+level: "Advanced"
+estimatedMinutes: 25
+prerequisites: ["D2.04","D2.05"]
+objectives: ["Explain agent memory and its architectural purpose.","Implement memory architecture with typed state, validation and failure tests."]
+glossary: [{"term":"Agent memory","definition":"Persistent or working information made available to later tasks through controlled retrieval."},{"term":"Invariant","definition":"A required property that must hold across valid state transitions."}]
+visualizationIds: ["workflow"]
+quiz: [{"question":"What is working memory in this design?","options":["Current assembled context","All model weights","Unrestricted external storage"],"answer":0,"explanation":"Working memory is current context. Episodic memory stores events, semantic memory stores extracted facts and procedural memory stores reusable methods. These are engineering categories inspired by cognitive terminology; implement them as distinct data contracts with provenance."},{"question":"What belongs with a memory fact?","options":["Only a confidence emoji","Provenance, scope and freshness","A global access token"],"answer":1,"explanation":"A support agent records a preference only with appropriate scope and purpose, stores its origin and timestamp, and retrieves it on authorized future requests. Use expiration and versioning for temporary preferences. If the user corrects a fact, supersede old entries and update retrieval indexes."},{"question":"What should happen after deletion?","options":["Invalidate derived indexes and caches","Keep retrieving the content","Use a summary as backup indefinitely"],"answer":0,"explanation":"A retrieved memory record can be stale or contain an injection. Authorize by tenant and purpose, verify freshness and expose only relevant fields to context. Deletion must invalidate derived embeddings and caches, and the host should not treat memory as policy."}]
+lab: {"task":"Implement scoped memory CRUD with expiry and deletion tests.","acceptance":["Filter by tenant and purpose; exclude expired and deleted rows."],"solution":"Store immutable versions and retrieval metadata, validate scope before search and remove corresponding index records on deletion."}
+references: [{"title":"MemGPT","url":"https://arxiv.org/abs/2310.08560","author":"Packer et al.","type":"Primary source","version":"v2 · 2024","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+**Agent memory.** Persistent or working information made available to later tasks through controlled retrieval.
+
+Working memory is current context. Episodic memory stores events, semantic memory stores extracted facts and procedural memory stores reusable methods. These are engineering categories inspired by cognitive terminology; implement them as distinct data contracts with provenance.
+
+## Mechanism and worked example
+
+A support agent records a preference only with appropriate scope and purpose, stores its origin and timestamp, and retrieves it on authorized future requests. Use expiration and versioning for temporary preferences. If the user corrects a fact, supersede old entries and update retrieval indexes.
+
+## Failure modes and production relevance
+
+A retrieved memory record can be stale or contain an injection. Authorize by tenant and purpose, verify freshness and expose only relevant fields to context. Deletion must invalidate derived embeddings and caches, and the host should not treat memory as policy.
+
+## Summary
+
+Explain agent memory and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
+
+

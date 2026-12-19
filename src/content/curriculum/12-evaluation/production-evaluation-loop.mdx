@@ -1,0 +1,38 @@
+---
+lessonId: "D8.10"
+domainId: "M12"
+slug: "production-evaluation-loop"
+title: "Production evaluation loop"
+level: "Advanced"
+estimatedMinutes: 25
+prerequisites: ["D8.05"]
+objectives: ["Explain canary in the production AI system.","Implement and measure production evaluation loop against a controlled fixture."]
+glossary: [{"term":"Canary","definition":"Limited exposure of a candidate release to observe real-world behavior before broader rollout."},{"term":"Fixture","definition":"Controlled input and environment for repeatable testing."}]
+visualizationIds: ["eval"]
+quiz: [{"question":"What is shadow execution?","options":["Mirrored evaluation without real side effects","Full production rollout","Model fine-tuning"],"answer":0,"explanation":"Offline evals run versioned fixtures before deployment. Online feedback observes live behavior under consent and logging policy. Shadow deployments process mirrored input without performing real side effects; canaries route a controlled traffic fraction to candidate behavior. Compare metrics with a baseline and plan rollback."},{"question":"What monitors a canary?","options":["Only cost","Declared online quality and operational guardrails","No metrics"],"answer":1,"explanation":"An offline candidate improves fixture success from 82% to 87%, but a canary shows p95 latency 4.8 s compared with 2.0 s and a rise in unsupported claims for a user segment. Stop expansion, investigate traces and roll back if thresholds are violated. A shadow should never execute real writes merely because a candidate proposes them."},{"question":"What should a regression trigger?","options":["Investigation and possible rollback","Ignore severe failure","Increase traffic automatically"],"answer":0,"explanation":"Define release guardrails for quality, cost, latency, security and operational health. Stratify results by input type, language or workload; redact traces and collect only necessary data. Use incident analysis to update future fixtures."}]
+lab: {"task":"Run capstone evaluation and compare a baseline under a synthetic canary.","acceptance":["Publish metrics, limitations and rollback decision."],"solution":"Create a fixed offline suite and synthetic online events, compare baseline/candidate by strata and apply a documented release gate."}
+references: [{"title":"Demystifying evals for AI agents","url":"https://www.anthropic.com/research/demystifying-evals-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2026-01-09","verifiedAt":"2026-12-19","status":"verified"},{"title":"Service Level Objectives","url":"https://sre.google/sre-book/service-level-objectives/","author":"Google SRE","type":"Primary source","version":"2016","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+**Canary.** Limited exposure of a candidate release to observe real-world behavior before broader rollout.
+
+Offline evals run versioned fixtures before deployment. Online feedback observes live behavior under consent and logging policy. Shadow deployments process mirrored input without performing real side effects; canaries route a controlled traffic fraction to candidate behavior. Compare metrics with a baseline and plan rollback.
+
+## Mechanism and worked example
+
+An offline candidate improves fixture success from 82% to 87%, but a canary shows p95 latency 4.8 s compared with 2.0 s and a rise in unsupported claims for a user segment. Stop expansion, investigate traces and roll back if thresholds are violated. A shadow should never execute real writes merely because a candidate proposes them.
+
+## Failure modes and production relevance
+
+Define release guardrails for quality, cost, latency, security and operational health. Stratify results by input type, language or workload; redact traces and collect only necessary data. Use incident analysis to update future fixtures.
+
+## Summary
+
+Explain canary in the production AI system. Use the exercise to verify the numerical or operational consequence against a controlled environment.
+
+

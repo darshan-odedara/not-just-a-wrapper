@@ -1,0 +1,38 @@
+---
+lessonId: "D5.06"
+domainId: "M10"
+slug: "long-running-agents"
+title: "Long-running agents"
+level: "Advanced"
+estimatedMinutes: 25
+prerequisites: ["D5.01","D2.05"]
+objectives: ["Explain checkpoint and its architectural purpose.","Implement long-running agents with typed state, validation and failure tests."]
+glossary: [{"term":"Checkpoint","definition":"Persisted state that enables a later session or worker to resume work."},{"term":"Invariant","definition":"A required property that must hold across valid state transitions."}]
+visualizationIds: ["workflow"]
+quiz: [{"question":"What persists across context windows?","options":["Durable task state and artifact references","All private model computations","Hidden conversation by default"],"answer":0,"explanation":"Long tasks exceed a model context window and may span several worker lifetimes. The harness needs durable objectives, acceptance criteria, task ledger, completed results, pending work and environment references. Each fresh session reconstructs a task-specific context from authoritative state."},{"question":"What should a resuming worker check?","options":["Only previous claimed completion","Actual environment state","Nothing"],"answer":1,"explanation":"An agent has implemented two feature slices and a third test fails. Save commit IDs, exact failing test and artifact paths, plus unresolved decisions. The next session verifies git status and test outputs before resuming. It does not accept a handoff assertion that all tests passed without checking."},{"question":"Why use small verified slices?","options":["Make progress recoverable and testable","Remove need for requirements","Increase uncontrolled scope"],"answer":0,"explanation":"Use small independently verifiable increments, persist completed state and avoid resetting progress because model context resets. Keep retries and budgets run-scoped. Recovery routines should check external effects and workspace state rather than replaying every command."}]
+lab: {"task":"Resume a multi-stage coding task from persisted artifacts.","acceptance":["Recover current state from a structured ledger and environment verification."],"solution":"Create a handoff file and event log, simulate context loss, reconstruct pending tasks and rerun the latest test."}
+references: [{"title":"Effective harnesses for long-running agents","url":"https://www.anthropic.com/research/effective-harnesses-for-long-running-agents","author":"Anthropic","type":"Primary source","version":"2025-11-26","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+**Checkpoint.** Persisted state that enables a later session or worker to resume work.
+
+Long tasks exceed a model context window and may span several worker lifetimes. The harness needs durable objectives, acceptance criteria, task ledger, completed results, pending work and environment references. Each fresh session reconstructs a task-specific context from authoritative state.
+
+## Mechanism and worked example
+
+An agent has implemented two feature slices and a third test fails. Save commit IDs, exact failing test and artifact paths, plus unresolved decisions. The next session verifies git status and test outputs before resuming. It does not accept a handoff assertion that all tests passed without checking.
+
+## Failure modes and production relevance
+
+Use small independently verifiable increments, persist completed state and avoid resetting progress because model context resets. Keep retries and budgets run-scoped. Recovery routines should check external effects and workspace state rather than replaying every command.
+
+## Summary
+
+Explain checkpoint and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
+
+

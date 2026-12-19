@@ -1,0 +1,65 @@
+---
+lessonId: "D4.07"
+domainId: "M08"
+slug: "human-in-the-loop"
+title: "Human-in-the-loop"
+level: "Advanced"
+estimatedMinutes: 25
+prerequisites: ["D4.05","D6.05"]
+objectives: ["Explain approval and its architectural purpose.","Implement human-in-the-loop with typed state, validation and failure tests."]
+glossary: [{"term":"Approval","definition":"A decision bound to the exact proposed action, actor and validity scope."},{"term":"Invariant","definition":"A required property that must hold across valid state transitions."}]
+visualizationIds: ["approval"]
+quiz: [{"question":"What must approval bind to?","options":["Exact proposed action and version","Only the user name","Any future action"],"answer":0,"explanation":"Human approval gates interrupt risky operations. The system must persist the suspended execution, display the proposed action and relevant consequences, capture identity and decision, and verify that the resumed payload matches the approved version. Offer reject, edit or expiry as distinct states."},{"question":"What happens after editing an approved payload?","options":["Keep old approval unconditionally","Re-evaluate the approval","Skip policy"],"answer":1,"explanation":"If a proposal to create ticket A has a digest H1 and the title changes to B with digest H2, the previous approval is stale. Re-check the action and permissions upon resume. A cancellation while waiting invalidates any later approval. Record the decision and action hash in the audit trail."},{"question":"Where is approval enforced?","options":["Trusted runtime boundary","Model text","Retrieved document"],"answer":0,"explanation":"Avoid unbounded waiting and accidental broad consent. Approvals must be scoped and verifiable; make risk and destination clear, and ensure the model cannot forge the approval record. Use durable timeouts and include explicit remediation on rejection."}]
+lab: {"task":"Build a durable approval gate and reject changed payloads.","acceptance":["Test approve, reject, expiry and stale action hash."],"solution":"Hash a canonical payload and version; store decision with actor identity and expiry, then compare at execution time."}
+references: [{"title":"Harness engineering","url":"https://openai.com/index/harness-engineering/","author":"OpenAI","type":"Primary source","version":"2026-02-11","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+**Approval.** A decision bound to the exact proposed action, actor and validity scope.
+
+Human approval gates interrupt risky operations. The system must persist the suspended execution, display the proposed action and relevant consequences, capture identity and decision, and verify that the resumed payload matches the approved version. Offer reject, edit or expiry as distinct states.
+
+## Mechanism and worked example
+
+If a proposal to create ticket A has a digest H1 and the title changes to B with digest H2, the previous approval is stale. Re-check the action and permissions upon resume. A cancellation while waiting invalidates any later approval. Record the decision and action hash in the audit trail.
+
+## Failure modes and production relevance
+
+Avoid unbounded waiting and accidental broad consent. Approvals must be scoped and verifiable; make risk and destination clear, and ensure the model cannot forge the approval record. Use durable timeouts and include explicit remediation on rejection.
+
+## Runnable Python fixture
+
+Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+```python
+import hashlib
+import json
+
+def fingerprint(action):
+    serialized = json.dumps(action, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(serialized.encode()).hexdigest()
+
+action = {"tool": "create_ticket", "title": "Synthetic task"}
+approval = {"hash": fingerprint(action), "actor": "fixture-owner",
+            "expires": 100, "decision": "approve"}
+
+def valid(action, approval, now):
+    return (approval["decision"] == "approve"
+            and now < approval["expires"]
+            and fingerprint(action) == approval["hash"])
+
+assert valid(action, approval, 99)
+assert not valid({**action, "title": "Changed"}, approval, 99)
+assert not valid(action, approval, 100)
+```
+
+## Summary
+
+Explain approval and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
+
+
+

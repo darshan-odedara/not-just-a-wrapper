@@ -1,0 +1,69 @@
+---
+lessonId: "M09.X02"
+domainId: "M09"
+slug: "state-consistency-and-replay"
+title: "State consistency and replay"
+level: "Advanced"
+estimatedMinutes: 25
+prerequisites: ["D7.03","D4.05"]
+objectives: ["Explain optimistic concurrency and its architectural purpose.","Implement state consistency and replay with typed state, validation and failure tests."]
+glossary: [{"term":"Optimistic concurrency","definition":"Update conditioned on the previously read version matching current state."},{"term":"Invariant","definition":"A required property that must hold across valid state transitions."}]
+visualizationIds: ["replay"]
+quiz: [{"question":"What happens when expected version differs?","options":["Reject or retry after reloading","Overwrite silently","Update model weights"],"answer":0,"explanation":"Workflow state records execution progress. Context is a view of selected information for inference. Remote effects are state changes in other services. Conflating these makes crash recovery ambiguous. Use append-only events, snapshots and versioned state updates."},{"question":"What does a snapshot contain?","options":["Every private model thought","State at a recorded version","A global token budget"],"answer":1,"explanation":"Two workers read run version 5. Worker A commits outcome event and increments to 6; worker B attempts an update conditioned on version 5 and fails. It reloads state and determines whether work was already committed. An event ID or sequence constraint deduplicates repeated delivery. Snapshot version plus later events reconstructs state."},{"question":"What must replay avoid?","options":["Re-executing committed external work","Reading events","Rebuilding state"],"answer":0,"explanation":"Replay should not run external effects as ordinary state-reducer code. Side effects require recorded intent/results and service reconciliation. Avoid ordering assumptions across independent runs; sequence numbers are per stream, and concurrent writes need atomic ordering."}]
+lab: {"task":"Recover state after a crash without repeating a committed effect.","acceptance":["Test competing writer and duplicate event delivery."],"solution":"Use a unique event key, expected-version update and deterministic reducer. Restore snapshot plus later events; query fake provider by operation ID for uncertain effects."}
+references: [{"title":"Temporal Workflow","url":"https://docs.temporal.io/workflows","author":"Temporal","type":"Primary source","version":"Rolling documentation","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+**Optimistic concurrency.** Update conditioned on the previously read version matching current state.
+
+Workflow state records execution progress. Context is a view of selected information for inference. Remote effects are state changes in other services. Conflating these makes crash recovery ambiguous. Use append-only events, snapshots and versioned state updates.
+
+## Mechanism and worked example
+
+Two workers read run version 5. Worker A commits outcome event and increments to 6; worker B attempts an update conditioned on version 5 and fails. It reloads state and determines whether work was already committed. An event ID or sequence constraint deduplicates repeated delivery. Snapshot version plus later events reconstructs state.
+
+## Failure modes and production relevance
+
+Replay should not run external effects as ordinary state-reducer code. Side effects require recorded intent/results and service reconciliation. Avoid ordering assumptions across independent runs; sequence numbers are per stream, and concurrent writes need atomic ordering.
+
+## Runnable Python fixture
+
+Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+```python
+class State:
+    def __init__(self):
+        self.version = 0
+        self.events = {}
+
+    def append(self, expected_version, event_id, payload):
+        if event_id in self.events:
+            return False
+        if expected_version != self.version:
+            raise RuntimeError("Concurrent update")
+        self.events[event_id] = payload
+        self.version += 1
+        return True
+
+state = State()
+assert state.append(0, "e1", {"status":"done"})
+assert not state.append(0, "e1", {"status":"done"})
+try:
+    state.append(0, "e2", {"status":"failed"})
+except RuntimeError:
+    pass
+else:
+    raise AssertionError("Stale writer accepted")
+```
+
+## Summary
+
+Explain optimistic concurrency and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
+
+
+

@@ -1,0 +1,61 @@
+---
+lessonId: "D4.08"
+domainId: "M08"
+slug: "durable-orchestration"
+title: "Durable orchestration"
+level: "Advanced"
+estimatedMinutes: 25
+prerequisites: ["D4.05","D6.08"]
+objectives: ["Explain idempotency and its architectural purpose.","Implement durable orchestration with typed state, validation and failure tests."]
+glossary: [{"term":"Idempotency","definition":"Repeated delivery of the same logical operation has the intended single effect under a service contract."},{"term":"Invariant","definition":"A required property that must hold across valid state transitions."}]
+visualizationIds: ["durable"]
+quiz: [{"question":"Why is a local DB transaction insufficient for a remote ticket API?","options":["The remote operation is outside the transaction","It cannot store strings","It prevents retries"],"answer":0,"explanation":"Durable execution persists workflow state so a worker can crash and recover. Checkpointed state, retries and replay must be designed around external effects. A local transaction cannot atomically include an arbitrary remote service."},{"question":"What does a new worker do after ambiguous remote success?","options":["Create again blindly","Reconcile using operation key","Delete the event log"],"answer":1,"explanation":"A ticket run follows queued→leased→intent recorded→remote ticket created→worker crashes→lease expires→new worker reconciles by operation key→result persisted→completed. Without protection, retrying create can make a second ticket. With a provider-supported idempotency key and result reconciliation, repeated delivery returns one logical ticket. Unknown outcomes must be explicit."},{"question":"What should replay avoid?","options":["Re-executing completed side effects","Reconstructing state","Reading checkpoints"],"answer":0,"explanation":"Use persistent execution intents, unique operation keys, bounded retries and fencing for lease ownership. If a service has no idempotency contract, reconcile through authoritative lookup or require intervention. Compensation is a new side effect and must be tracked. Replay reconstructs state rather than redoing completed actions."}]
+lab: {"task":"Recover a workflow after injected crashes at every boundary.","acceptance":["Finish with one ticket or explicit unresolved status; no silent duplication."],"solution":"Store intent and operation key before the remote call, fake a provider supporting key lookup, reconcile on lease expiration and test all crash phases."}
+references: [{"title":"Temporal Workflow","url":"https://docs.temporal.io/workflows","author":"Temporal","type":"Primary source","version":"Rolling documentation","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+**Idempotency.** Repeated delivery of the same logical operation has the intended single effect under a service contract.
+
+Durable execution persists workflow state so a worker can crash and recover. Checkpointed state, retries and replay must be designed around external effects. A local transaction cannot atomically include an arbitrary remote service.
+
+## Mechanism and worked example
+
+A ticket run follows queued→leased→intent recorded→remote ticket created→worker crashes→lease expires→new worker reconciles by operation key→result persisted→completed. Without protection, retrying create can make a second ticket. With a provider-supported idempotency key and result reconciliation, repeated delivery returns one logical ticket. Unknown outcomes must be explicit.
+
+## Failure modes and production relevance
+
+Use persistent execution intents, unique operation keys, bounded retries and fencing for lease ownership. If a service has no idempotency contract, reconcile through authoritative lookup or require intervention. Compensation is a new side effect and must be tracked. Replay reconstructs state rather than redoing completed actions.
+
+## Runnable Python fixture
+
+Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+```python
+class TicketService:
+    def __init__(self):
+        self.tickets = {}
+
+    def create(self, operation_id):
+        return self.tickets.setdefault(operation_id, f"T-{len(self.tickets)+1}")
+
+remote = TicketService()
+store = {"intent": "run-7/create-ticket", "result": None}
+ticket = remote.create(store["intent"])
+# Worker crashes before writing the result.
+recovered_ticket = remote.create(store["intent"])
+store["result"] = recovered_ticket
+assert recovered_ticket == ticket
+assert len(remote.tickets) == 1
+```
+
+## Summary
+
+Explain idempotency and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
+
+
+

@@ -1,0 +1,38 @@
+---
+lessonId: "D7.10"
+domainId: "M13"
+slug: "ci-cd-and-release-management"
+title: "CI/CD and release management"
+level: "Advanced"
+estimatedMinutes: 25
+prerequisites: ["D8.05","D7.09"]
+objectives: ["Explain canary rollout in the production AI system.","Implement and measure ci/cd and release management against a controlled fixture."]
+glossary: [{"term":"Canary rollout","definition":"Progressive deployment to a small traffic subset with monitored criteria."},{"term":"Fixture","definition":"Controlled input and environment for repeatable testing."}]
+visualizationIds: ["release"]
+quiz: [{"question":"What should a release pin?","options":["Code, model/config and evaluation fixtures","Only the UI title","Nothing"],"answer":0,"explanation":"Version model and tokenizer configuration, prompts, tool schemas, evaluation data, runtime code and infrastructure. Continuous integration runs code and contract tests plus eval gates. Deployment uses reproducible artifacts and declared rollout criteria. Canary provides evidence before expansion."},{"question":"Why preserve workflow version in run state?","options":["Increase token counts","Support compatible resumption and replay","Hide trace data"],"answer":1,"explanation":"A new prompt improves task success but invalidates a tool schema used by older workers. Contract tests should catch this before deployment; a staged rollout keeps old and new execution compatible. Persist run configuration version so retries and replay select supported logic. Rollback may require data migration compatibility."},{"question":"What blocks a bad release?","options":["Declared tests and eval gate","Marketing copy","Manual guess alone"],"answer":0,"explanation":"Record artifact digests and dependency lockfiles, maintain rollback paths, isolate tests from real effects and monitor release guardrails. Never deploy an incompatible workflow definition over active runs without version strategy."}]
+lab: {"task":"Build CI pipeline that blocks failing tests and eval regressions.","acceptance":["Pin versions and simulate rollback."],"solution":"Define build/test/eval stages, immutable artifact metadata, canary gate and rollback decision with fake traffic."}
+references: [{"title":"Release Engineering","url":"https://sre.google/sre-book/release-engineering/","author":"Google SRE","type":"Primary source","version":"2016","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+**Canary rollout.** Progressive deployment to a small traffic subset with monitored criteria.
+
+Version model and tokenizer configuration, prompts, tool schemas, evaluation data, runtime code and infrastructure. Continuous integration runs code and contract tests plus eval gates. Deployment uses reproducible artifacts and declared rollout criteria. Canary provides evidence before expansion.
+
+## Mechanism and worked example
+
+A new prompt improves task success but invalidates a tool schema used by older workers. Contract tests should catch this before deployment; a staged rollout keeps old and new execution compatible. Persist run configuration version so retries and replay select supported logic. Rollback may require data migration compatibility.
+
+## Failure modes and production relevance
+
+Record artifact digests and dependency lockfiles, maintain rollback paths, isolate tests from real effects and monitor release guardrails. Never deploy an incompatible workflow definition over active runs without version strategy.
+
+## Summary
+
+Explain canary rollout in the production AI system. Use the exercise to verify the numerical or operational consequence against a controlled environment.
+
+

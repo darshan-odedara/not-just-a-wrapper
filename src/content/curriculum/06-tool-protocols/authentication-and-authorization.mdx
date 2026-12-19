@@ -1,0 +1,63 @@
+---
+lessonId: "D6.05"
+domainId: "M06"
+slug: "authentication-and-authorization"
+title: "Authentication and authorization"
+level: "Intermediate"
+estimatedMinutes: 25
+prerequisites: ["D6.01"]
+objectives: ["Explain oauth and the associated protocol boundary.","Implement and verify authentication and authorization with deterministic fixtures."]
+glossary: [{"term":"OAuth","definition":"A delegated authorization framework for limited access to protected resources."},{"term":"Contract","definition":"Explicit agreed behavior and message shape between components."}]
+visualizationIds: ["auth"]
+quiz: [{"question":"What does PKCE bind?","options":["Authorization code exchange to verifier","The model weights to a token","A resource to a database password"],"answer":0,"explanation":"A client creates a high-entropy verifier and sends its derived challenge with the authorization request. The authorization server authenticates the person and returns a code; the client exchanges it with the verifier. A resource server validates token signature or introspection, issuer, expected audience, expiry and scope, then applies resource-level policy. For enterprise integrations, pin issuer and tenant configuration and use an audited library."},{"question":"Can an ID token automatically authorize resource API access?","options":["Yes","No, use the resource's access-token contract","Only if it is a JWT"],"answer":1,"explanation":"A token audience for api-A must be rejected by api-B even if the signature is valid. A read scope for invoices does not grant permission to modify every invoice. A tenant's identity and ownership rules must also be checked. Use synthetic claims in labs and avoid token exposure in logs."},{"question":"Why validate audience?","options":["Prevent a token for another resource from being accepted","Increase token length","Choose embedding model"],"answer":0,"explanation":"Authentication establishes identity; authorization determines which resources and actions are allowed. OAuth authorization code flow with PKCE links a code exchange to a client-generated verifier. OpenID Connect adds identity semantics and ID tokens over OAuth. An access token targets a protected resource; an ID token identifies an authentication result to a client."}]
+lab: {"task":"Validate issuer, audience, expiry and required resource scope with synthetic fixtures.","acceptance":["Reject wrong audience and expired claims.","Document that claim checks complement signature/introspection validation."],"solution":"Use a trusted token validation library in real code. For a mock fixture pass parsed trusted claims into a separate authorization function and verify each deny case."}
+references: [{"title":"RFC 9700 OAuth Security BCP","url":"https://www.rfc-editor.org/rfc/rfc9700","author":"IETF","type":"Primary source","version":"RFC 9700 · 2025","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+**OAuth.** A delegated authorization framework for limited access to protected resources.
+
+Authentication establishes identity; authorization determines which resources and actions are allowed. OAuth authorization code flow with PKCE links a code exchange to a client-generated verifier. OpenID Connect adds identity semantics and ID tokens over OAuth. An access token targets a protected resource; an ID token identifies an authentication result to a client.
+
+## Mechanism and message contract
+
+A client creates a high-entropy verifier and sends its derived challenge with the authorization request. The authorization server authenticates the person and returns a code; the client exchanges it with the verifier. A resource server validates token signature or introspection, issuer, expected audience, expiry and scope, then applies resource-level policy. For enterprise integrations, pin issuer and tenant configuration and use an audited library.
+
+## Worked example and failure modes
+
+A token audience for api-A must be rejected by api-B even if the signature is valid. A read scope for invoices does not grant permission to modify every invoice. A tenant's identity and ownership rules must also be checked. Use synthetic claims in labs and avoid token exposure in logs.
+
+## Production practice
+
+Use a trusted token validation library in real code. For a mock fixture pass parsed trusted claims into a separate authorization function and verify each deny case.
+
+## Runnable Python fixture
+
+Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+```python
+# Synthetic previously authenticated claims only.
+# Production token verification must use a trusted library.
+def allowed(claims, audience, now):
+    return (claims["iss"] == "trusted-idp"
+            and claims["aud"] == audience
+            and claims["exp"] > now
+            and "read" in claims["scopes"])
+
+claims = {"iss":"trusted-idp", "aud":"docs-api", "exp":100,
+          "scopes":{"read"}}
+assert allowed(claims, "docs-api", 99)
+assert not allowed(claims, "other-api", 99)
+assert not allowed(claims, "docs-api", 100)
+```
+
+## Summary
+
+Apply the protocol contract at the trusted application boundary and independently verify outcomes with representative fixtures.
+
+
+

@@ -1,0 +1,68 @@
+---
+lessonId: "D4.02"
+domainId: "M07"
+slug: "agent-loop-and-react"
+title: "Agent loop and ReAct"
+level: "Advanced"
+estimatedMinutes: 25
+prerequisites: ["D4.01","D1.08"]
+objectives: ["Explain agent loop and its architectural purpose.","Implement agent loop and react with typed state, validation and failure tests."]
+glossary: [{"term":"Agent loop","definition":"A bounded feedback cycle between model proposals and environment observations."},{"term":"Invariant","definition":"A required property that must hold across valid state transitions."}]
+visualizationIds: ["workflow"]
+quiz: [{"question":"When should a tool proposal run?","options":["After validation and authorization","Immediately","Only after printing model thoughts"],"answer":0,"explanation":"An agent loop builds context, calls a model, checks its returned proposal, executes approved tools and appends results to state. ReAct explores interleaving reasoning-related generation and action; production observability should record actual tool proposals, results and state transitions rather than invent private reasoning."},{"question":"What stops a nonterminating model?","options":["More conversation history only","Explicit budgets and terminal states","A hidden prompt alone"],"answer":1,"explanation":"Use an explicit final response variant and tool-request variant. Validate all arguments and resolve call IDs before invoking. After a tool failure, feed an actionable typed result back into context. If no valid final answer is produced before budget exhaustion, terminate with an explicit status. A three-step budget allows at most three model decisions, including retry decisions."},{"question":"What should a trace capture?","options":["Observed calls, results and states","Invented private reasoning","Only branding"],"answer":0,"explanation":"A fake model first calls add(2,3), observes 5, then returns a final answer. A second fixture repeatedly calls an unknown tool; its attempts must be rejected, count toward the budget and stop. Model final output is validated against the task contract."}]
+lab: {"task":"Build a framework-free loop with fake provider and calculator.","acceptance":["Test success, invalid arguments, tool failure and max-step termination."],"solution":"Use a bounded for loop, typed response discriminants and per-call policy, state and trace updates."}
+references: [{"title":"ReAct","url":"https://arxiv.org/abs/2210.03629","author":"Yao et al.","type":"Primary source","version":"v3 · 2023","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+**Agent loop.** A bounded feedback cycle between model proposals and environment observations.
+
+An agent loop builds context, calls a model, checks its returned proposal, executes approved tools and appends results to state. ReAct explores interleaving reasoning-related generation and action; production observability should record actual tool proposals, results and state transitions rather than invent private reasoning.
+
+## Mechanism and worked example
+
+Use an explicit final response variant and tool-request variant. Validate all arguments and resolve call IDs before invoking. After a tool failure, feed an actionable typed result back into context. If no valid final answer is produced before budget exhaustion, terminate with an explicit status. A three-step budget allows at most three model decisions, including retry decisions.
+
+## Failure modes and production relevance
+
+A fake model first calls add(2,3), observes 5, then returns a final answer. A second fixture repeatedly calls an unknown tool; its attempts must be rejected, count toward the budget and stop. Model final output is validated against the task contract.
+
+## Runnable Python fixture
+
+Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+```python
+def fake_model(observations):
+    if not observations:
+        return {"tool": "add", "args": [2, 3]}
+    return {"final": str(observations[-1])}
+
+def run(model, max_steps):
+    observations = []
+    for _ in range(max_steps):
+        response = model(tuple(observations))
+        if "final" in response:
+            return response["final"]
+        if response.get("tool") != "add":
+            observations.append("Unknown tool")
+            continue
+        args = response.get("args", [])
+        if len(args) != 2 or any(type(x) is not int for x in args):
+            observations.append("Invalid arguments")
+            continue
+        observations.append(sum(args))
+    raise TimeoutError("Step budget exhausted")
+
+assert run(fake_model, 2) == "5"
+```
+
+## Summary
+
+Explain agent loop and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
+
+
+

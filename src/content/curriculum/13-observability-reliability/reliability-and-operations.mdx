@@ -1,0 +1,51 @@
+---
+lessonId: "D7.09"
+domainId: "M13"
+slug: "reliability-and-operations"
+title: "Reliability and operations"
+level: "Advanced"
+estimatedMinutes: 25
+prerequisites: ["D7.02","D8.06"]
+objectives: ["Explain slo in the production AI system.","Implement and measure reliability and operations against a controlled fixture."]
+glossary: [{"term":"SLO","definition":"A target value of a measurable service-level indicator over a defined window."},{"term":"Fixture","definition":"Controlled input and environment for repeatable testing."}]
+visualizationIds: ["infra"]
+quiz: [{"question":"What is an error budget?","options":["Allowed SLO shortfall","Unlimited request budget","Model context limit"],"answer":0,"explanation":"Reliability requires defined behavior such as success rate and latency under expected load. An error budget is the allowed shortfall from an SLO. Retries with jitter address transient failures but may amplify overload. Circuit breakers, bulkheads and load shedding protect capacity and isolate faults."},{"question":"Why add retry jitter?","options":["Grant permissions","Avoid synchronized retry spikes","Remove all failures"],"answer":1,"explanation":"For 100,000 requests and a 99.9% availability SLO, the simple count-based error budget is 100 failures in that window. If 80 failures occur, only 20 remain under that count assumption. A sudden outage can consume budget quickly; alerts should reflect both short and long burn rates."},{"question":"What is load shedding?","options":["Reject excess work to preserve system health","Ignore queue depth","Delete successful state"],"answer":0,"explanation":"Define failure classification, queue limits, timeout hierarchy and incident roles. Test dependency outage, duplicate delivery and data recovery. A runbook should explain detection, mitigation, verification and escalation with measurable outcomes."}]
+lab: {"task":"Run load and chaos tests and write a runbook.","acceptance":["Verify bounded retry, breaker, queue and recovery behavior."],"solution":"Use fake dependency failures and rate-limited workload, collect SLO metrics and execute mitigation steps against synthetic incidents."}
+references: [{"title":"Service Level Objectives","url":"https://sre.google/sre-book/service-level-objectives/","author":"Google SRE","type":"Primary source","version":"2016","verifiedAt":"2026-12-19","status":"verified"},{"title":"Handling Overload","url":"https://sre.google/sre-book/handling-overload/","author":"Google SRE","type":"Primary source","version":"2016","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+**SLO.** A target value of a measurable service-level indicator over a defined window.
+
+Reliability requires defined behavior such as success rate and latency under expected load. An error budget is the allowed shortfall from an SLO. Retries with jitter address transient failures but may amplify overload. Circuit breakers, bulkheads and load shedding protect capacity and isolate faults.
+
+## Mechanism and worked example
+
+For 100,000 requests and a 99.9% availability SLO, the simple count-based error budget is 100 failures in that window. If 80 failures occur, only 20 remain under that count assumption. A sudden outage can consume budget quickly; alerts should reflect both short and long burn rates.
+
+## Failure modes and production relevance
+
+Define failure classification, queue limits, timeout hierarchy and incident roles. Test dependency outage, duplicate delivery and data recovery. A runbook should explain detection, mitigation, verification and escalation with measurable outcomes.
+
+## Runnable Python fixture
+
+Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+```python
+def error_budget(total, target):
+    return total - round(total * target)
+
+assert error_budget(100_000, .999) == 100
+assert error_budget(100_000, .999) - 80 == 20
+```
+
+## Summary
+
+Explain slo in the production AI system. Use the exercise to verify the numerical or operational consequence against a controlled environment.
+
+
+

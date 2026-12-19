@@ -1,0 +1,67 @@
+---
+lessonId: "D4.05"
+domainId: "M08"
+slug: "state-machines-and-graphs"
+title: "State machines and graphs"
+level: "Advanced"
+estimatedMinutes: 25
+prerequisites: ["D4.03"]
+objectives: ["Explain state machine and its architectural purpose.","Implement state machines and graphs with typed state, validation and failure tests."]
+glossary: [{"term":"State machine","definition":"Named states and allowed event-driven transitions."},{"term":"Invariant","definition":"A required property that must hold across valid state transitions."}]
+visualizationIds: ["workflow"]
+quiz: [{"question":"What defines allowed evolution?","options":["Transition rules","The model name","Output font"],"answer":0,"explanation":"A graph models execution paths, but a state machine adds precise state semantics. State includes task data, version, current node, outputs and terminal status. Nodes produce typed updates; reducers apply transitions. Cycles require termination conditions."},{"question":"What prevents stale concurrent overwrites?","options":["Unlimited retries","Version check or merge policy","More tokens"],"answer":1,"explanation":"Example: pending→running→waiting_approval→running→completed. A cancellation from waiting_approval moves to cancelled, and a later approval must not resume that terminal state. Two workers editing the same scalar field need version checking or an explicit merge rule."},{"question":"Can a terminal cancelled state resume from a late approval automatically?","options":["No","Always","Only if a message is long"],"answer":0,"explanation":"Store durable checkpoints at meaningful boundaries and define deterministic reducers for repeatable replay. Graph engines provide abstractions but cannot infer business invariants such as which states permit writes."}]
+lab: {"task":"Implement a typed graph and reproduce a small version with LangGraph.","acceptance":["Test illegal transitions and concurrent update conflicts."],"solution":"Use discriminated state types, a transition map and versioned updates; persist transition events and test terminal-state invariants."}
+references: [{"title":"LangGraph","url":"https://github.com/langchain-ai/langgraph","author":"LangChain","type":"Primary source","version":"Repository, rolling","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+**State machine.** Named states and allowed event-driven transitions.
+
+A graph models execution paths, but a state machine adds precise state semantics. State includes task data, version, current node, outputs and terminal status. Nodes produce typed updates; reducers apply transitions. Cycles require termination conditions.
+
+## Mechanism and worked example
+
+Example: pending→running→waiting_approval→running→completed. A cancellation from waiting_approval moves to cancelled, and a later approval must not resume that terminal state. Two workers editing the same scalar field need version checking or an explicit merge rule.
+
+## Failure modes and production relevance
+
+Store durable checkpoints at meaningful boundaries and define deterministic reducers for repeatable replay. Graph engines provide abstractions but cannot infer business invariants such as which states permit writes.
+
+## Runnable Python fixture
+
+Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+```python
+ALLOWED = {
+    "pending": {"running", "cancelled"},
+    "running": {"waiting_approval", "completed", "failed", "cancelled"},
+    "waiting_approval": {"running", "cancelled"},
+    "completed": set(), "failed": set(), "cancelled": set(),
+}
+
+def transition(state, proposed):
+    if proposed not in ALLOWED[state]:
+        raise ValueError("Invalid transition")
+    return proposed
+
+state = transition("pending", "running")
+state = transition(state, "waiting_approval")
+assert transition(state, "cancelled") == "cancelled"
+try:
+    transition("cancelled", "running")
+except ValueError:
+    pass
+else:
+    raise AssertionError("Cancelled state resumed")
+```
+
+## Summary
+
+Explain state machine and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
+
+
+

@@ -1,0 +1,38 @@
+---
+lessonId: "D5.01"
+domainId: "M10"
+slug: "harness-anatomy"
+title: "Harness anatomy"
+level: "Advanced"
+estimatedMinutes: 25
+prerequisites: ["D4.02","D5.03","D2.04"]
+objectives: ["Explain agent harness and its architectural purpose.","Implement harness anatomy with typed state, validation and failure tests."]
+glossary: [{"term":"Agent harness","definition":"The runtime environment and control logic around model calls and tools."},{"term":"Invariant","definition":"A required property that must hold across valid state transitions."}]
+visualizationIds: ["workflow"]
+quiz: [{"question":"What does a harness provide?","options":["Execution, policy, state and observability","Only model weights","Only an HTML page"],"answer":0,"explanation":"The harness turns a probabilistic model's responses into controlled application execution. It contains model adapters, context assembly, loop, tool registry, permission policy, execution environment, state, event stream, artifacts and evaluation. Workflow definitions describe task-level paths; the harness supplies their execution primitives."},{"question":"What should validate final coding outcomes?","options":["Claimed success alone","Tests and actual diff checks","Token count"],"answer":1,"explanation":"For a repository repair task, an API creates a run. The runtime loads scoped context and invokes the model. A tool proposal to patch a file is validated and authorized; the sandbox executes it, state and diff are persisted, tests run, and the model receives observed results. A final answer is accepted only after the configured verification."},{"question":"Where should permission enforcement live?","options":["Runtime policy boundary","Model instructions alone","Retrieved files"],"answer":0,"explanation":"Separate capabilities from permissions and control from model content. Track model/configuration versions and budgets, persist durable state and make failures observable. Measure harness design with real task outcomes rather than isolated model responses."}]
+lab: {"task":"Define interfaces and build a minimal runtime skeleton.","acceptance":["Wire fake model, registry, permission policy, event log and terminal checks."],"solution":"Implement dependency-injected adapters and a run state machine, then test an end-to-end calculator request and denial case."}
+references: [{"title":"Harness engineering","url":"https://openai.com/index/harness-engineering/","author":"OpenAI","type":"Primary source","version":"2026-02-11","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+**Agent harness.** The runtime environment and control logic around model calls and tools.
+
+The harness turns a probabilistic model's responses into controlled application execution. It contains model adapters, context assembly, loop, tool registry, permission policy, execution environment, state, event stream, artifacts and evaluation. Workflow definitions describe task-level paths; the harness supplies their execution primitives.
+
+## Mechanism and worked example
+
+For a repository repair task, an API creates a run. The runtime loads scoped context and invokes the model. A tool proposal to patch a file is validated and authorized; the sandbox executes it, state and diff are persisted, tests run, and the model receives observed results. A final answer is accepted only after the configured verification.
+
+## Failure modes and production relevance
+
+Separate capabilities from permissions and control from model content. Track model/configuration versions and budgets, persist durable state and make failures observable. Measure harness design with real task outcomes rather than isolated model responses.
+
+## Summary
+
+Explain agent harness and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
+
+

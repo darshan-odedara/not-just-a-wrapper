@@ -1,0 +1,38 @@
+---
+lessonId: "D8.03"
+domainId: "M12"
+slug: "llm-as-judge"
+title: "LLM-as-judge"
+level: "Advanced"
+estimatedMinutes: 25
+prerequisites: ["D8.01","D8.02"]
+objectives: ["Explain rubric in the production AI system.","Implement and measure llm-as-judge against a controlled fixture."]
+glossary: [{"term":"Rubric","definition":"Explicit grading dimensions and criteria used to judge responses."},{"term":"Fixture","definition":"Controlled input and environment for repeatable testing."}]
+visualizationIds: ["judge"]
+quiz: [{"question":"What can position swapping reveal?","options":["Order bias","GPU memory","Tool authorization"],"answer":0,"explanation":"Model judges can assess open-ended properties that are hard to test deterministically. Supply a clear rubric, reference facts where appropriate, output contract and instructions to treat evaluated responses as data. Pairwise grading can ask which answer better satisfies a task; pointwise grading evaluates a single answer."},{"question":"What calibrates a judge?","options":["Its own score alone","Agreement against independent labels","Token length"],"answer":1,"explanation":"A judge prefers answer A in order A/B but answer B when swapped. This indicates order sensitivity. Evaluate both orders, record disagreement and compare against human labels. Check verbosity bias, self-preference and leakage of labels or reference answers. Use a blind fixture set."},{"question":"What belongs in a rubric?","options":["Explicit grading criteria","Hidden access keys","Random selection"],"answer":0,"explanation":"A judge score is a noisy measurement, not ground truth. Calibrate with human ratings and deterministic tests. Pin judge model, rubric and configuration, redact sensitive content and report uncertainty. Keep separate graders for factual correctness and writing quality."}]
+lab: {"task":"Calibrate a judge against labeled human fixtures.","acceptance":["Test position swapping and report agreement."],"solution":"Create pairwise and rubric prompts, randomize response order, compare judge/human labels and analyze disagreement strata."}
+references: [{"title":"Judging LLM-as-a-Judge","url":"https://arxiv.org/abs/2306.05685","author":"Zheng et al.","type":"Primary source","version":"v4 · 2023","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+**Rubric.** Explicit grading dimensions and criteria used to judge responses.
+
+Model judges can assess open-ended properties that are hard to test deterministically. Supply a clear rubric, reference facts where appropriate, output contract and instructions to treat evaluated responses as data. Pairwise grading can ask which answer better satisfies a task; pointwise grading evaluates a single answer.
+
+## Mechanism and worked example
+
+A judge prefers answer A in order A/B but answer B when swapped. This indicates order sensitivity. Evaluate both orders, record disagreement and compare against human labels. Check verbosity bias, self-preference and leakage of labels or reference answers. Use a blind fixture set.
+
+## Failure modes and production relevance
+
+A judge score is a noisy measurement, not ground truth. Calibrate with human ratings and deterministic tests. Pin judge model, rubric and configuration, redact sensitive content and report uncertainty. Keep separate graders for factual correctness and writing quality.
+
+## Summary
+
+Explain rubric in the production AI system. Use the exercise to verify the numerical or operational consequence against a controlled environment.
+
+

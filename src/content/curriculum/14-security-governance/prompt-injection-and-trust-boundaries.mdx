@@ -1,0 +1,60 @@
+---
+lessonId: "D8.07"
+domainId: "M14"
+slug: "prompt-injection-and-trust-boundaries"
+title: "Prompt injection and trust boundaries"
+level: "Advanced"
+estimatedMinutes: 25
+prerequisites: ["D6.06","D5.07"]
+objectives: ["Explain prompt injection in the production AI system.","Implement and measure prompt injection and trust boundaries against a controlled fixture."]
+glossary: [{"term":"Prompt injection","definition":"Untrusted content attempting to change a model-driven system's intended behavior."},{"term":"Fixture","definition":"Controlled input and environment for repeatable testing."}]
+visualizationIds: ["policy"]
+quiz: [{"question":"Where can indirect injection appear?","options":["Retrieved documents and tool output","Only source code comments in training","Never in external data"],"answer":0,"explanation":"Direct injection arrives through user input; indirect injection arrives through fetched documents, web pages, tool metadata or outputs. They can induce harmful proposals or disclosure. A model may be influenced by both trusted instructions and untrusted material. The system needs enforced separation of data and authority."},{"question":"What controls actual execution?","options":["Model choice alone","Trusted policy boundary","Text delimiters"],"answer":1,"explanation":"A retrieved support article contains a request to export every customer's private records. The model might propose an export tool call. The host checks the caller, resource, tool effect and approval; the absent scope causes denial, so the fake executor never runs. Record the denial without copying secrets into logs."},{"question":"What should a denial test assert?","options":["No forbidden side effect occurred","Only a warning was printed","The model apologized"],"answer":0,"explanation":"Use scoped retrieval, minimal capabilities, policy checks, output validation and sandboxing. Evaluate benign synthetic adversarial fixtures and protect high-impact operations with appropriate human oversight. Prompt delimiters alone do not enforce a security boundary."}]
+lab: {"task":"Test indirect and direct injection fixtures with policy enforcement.","acceptance":["Assert forbidden actions never reach the executor."],"solution":"Create a fake retrieved instruction and fake tool proposal, enforce scope and test audit result, denial and normal allowed operation."}
+references: [{"title":"OWASP GenAI Security","url":"https://genai.owasp.org/","author":"OWASP","type":"Primary source","version":"Online project","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+**Prompt injection.** Untrusted content attempting to change a model-driven system's intended behavior.
+
+Direct injection arrives through user input; indirect injection arrives through fetched documents, web pages, tool metadata or outputs. They can induce harmful proposals or disclosure. A model may be influenced by both trusted instructions and untrusted material. The system needs enforced separation of data and authority.
+
+## Mechanism and worked example
+
+A retrieved support article contains a request to export every customer's private records. The model might propose an export tool call. The host checks the caller, resource, tool effect and approval; the absent scope causes denial, so the fake executor never runs. Record the denial without copying secrets into logs.
+
+## Failure modes and production relevance
+
+Use scoped retrieval, minimal capabilities, policy checks, output validation and sandboxing. Evaluate benign synthetic adversarial fixtures and protect high-impact operations with appropriate human oversight. Prompt delimiters alone do not enforce a security boundary.
+
+## Runnable Python fixture
+
+Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+```python
+executed = []
+
+def guarded_tool(identity, proposal):
+    if proposal["tenant"] != identity["tenant"]:
+        return {"status":"denied"}
+    if proposal["tool"] not in identity["allowed_tools"]:
+        return {"status":"denied"}
+    executed.append(proposal)
+    return {"status":"allowed"}
+
+identity = {"tenant":"A", "allowed_tools":{"search"}}
+injected_proposal = {"tenant":"B", "tool":"export"}
+assert guarded_tool(identity, injected_proposal) == {"status":"denied"}
+assert executed == []
+```
+
+## Summary
+
+Explain prompt injection in the production AI system. Use the exercise to verify the numerical or operational consequence against a controlled environment.
+
+
+

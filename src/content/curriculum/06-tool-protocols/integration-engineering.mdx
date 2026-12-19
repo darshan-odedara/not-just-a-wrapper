@@ -1,0 +1,42 @@
+---
+lessonId: "D6.08"
+domainId: "M06"
+slug: "integration-engineering"
+title: "Integration engineering"
+level: "Intermediate"
+estimatedMinutes: 25
+prerequisites: ["D6.05","D5.03"]
+objectives: ["Explain webhook and the associated protocol boundary.","Implement and verify integration engineering with deterministic fixtures."]
+glossary: [{"term":"Webhook","definition":"An external event notification delivered to an application endpoint."},{"term":"Contract","definition":"Explicit agreed behavior and message shape between components."}]
+visualizationIds: ["webhook"]
+quiz: [{"question":"What should drive pagination?","options":["Provider continuation links or cursors","Guessing the last URL","A random model response"],"answer":0,"explanation":"Use provider-supplied continuation links or cursor tokens rather than inventing page URLs. Respect rate limits, use conditional requests when available and back off on transient errors. Verify webhook authentication and event identity before handling, record deduplication keys and acknowledge after durable acceptance. Scope credentials to the minimal operation set."},{"question":"How should rate limits be handled?","options":["Immediate unlimited retry","Honor provider hints and bounded retries","Disable auth"],"answer":1,"explanation":"Three pages contain 25, 25 and 7 issues; a service must follow the final continuation and return 57 unique records. A duplicate webhook delivered twice must trigger one logical effect. If a page request receives a temporary rate limit response, wait based on provider hints rather than retrying immediately."},{"question":"What protects repeated webhook processing?","options":["Deduplication and idempotent handler design","Longer descriptions","No event IDs"],"answer":0,"explanation":"Agent integrations with issue trackers, repositories and databases need more than a successful API call. Pagination, rate limits, subscription delivery, access scope and error handling determine whether an adapter is robust."}]
+lab: {"task":"Implement a read-only issue adapter over deterministic fixtures.","acceptance":["Test all pages, rate-limit retry and duplicate deliveries.","Avoid state-changing API calls in the lab."],"solution":"Represent a page with records and next cursor, loop with a maximum and deduplicate stable IDs. Simulate a transient error and honor the supplied retry delay."}
+references: [{"title":"GitHub API best practices","url":"https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api","author":"GitHub","type":"Primary source","version":"Rolling documentation","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+**Webhook.** An external event notification delivered to an application endpoint.
+
+Agent integrations with issue trackers, repositories and databases need more than a successful API call. Pagination, rate limits, subscription delivery, access scope and error handling determine whether an adapter is robust.
+
+## Mechanism and message contract
+
+Use provider-supplied continuation links or cursor tokens rather than inventing page URLs. Respect rate limits, use conditional requests when available and back off on transient errors. Verify webhook authentication and event identity before handling, record deduplication keys and acknowledge after durable acceptance. Scope credentials to the minimal operation set.
+
+## Worked example and failure modes
+
+Three pages contain 25, 25 and 7 issues; a service must follow the final continuation and return 57 unique records. A duplicate webhook delivered twice must trigger one logical effect. If a page request receives a temporary rate limit response, wait based on provider hints rather than retrying immediately.
+
+## Production practice
+
+Represent a page with records and next cursor, loop with a maximum and deduplicate stable IDs. Simulate a transient error and honor the supplied retry delay.
+
+## Summary
+
+Apply the protocol contract at the trusted application boundary and independently verify outcomes with representative fixtures.
+
+

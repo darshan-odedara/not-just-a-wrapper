@@ -1,0 +1,38 @@
+---
+lessonId: "D4.10"
+domainId: "M15"
+slug: "agent-design-review"
+title: "Agent design review"
+level: "Advanced"
+estimatedMinutes: 25
+prerequisites: ["D8.04","D5.01","D8.07"]
+objectives: ["Explain architecture decision record in the production AI system.","Implement and measure agent design review against a controlled fixture."]
+glossary: [{"term":"Architecture decision record","definition":"A concise record of a consequential decision, context, alternatives and evidence."},{"term":"Fixture","definition":"Controlled input and environment for repeatable testing."}]
+visualizationIds: ["release"]
+quiz: [{"question":"What should autonomy selection depend on?","options":["Measured task need and constraints","Framework popularity","Number of agents"],"answer":0,"explanation":"Review a proposed agent architecture against task uncertainty, available tools, action impact, runtime durability, latency, cost, data policy, evaluation and operations. Consider whether a deterministic workflow or simple model call can meet the requirement. Record tradeoffs using comparable fixture outcomes."},{"question":"What belongs in an ADR?","options":["Only code output","Decision, context, alternatives and evidence","All raw secrets"],"answer":1,"explanation":"A fixed workflow solves 85 of 100 tasks at lower cost, while a dynamic agent solves 90 but makes two unauthorized action proposals that the host blocks. The architecture review examines which tasks require flexibility, whether increased latency/cost is acceptable, and whether policy controls and evaluation evidence support deployment."},{"question":"What validates a design?","options":["Outcome and failure tests","Component diagram alone","Agent claims"],"answer":0,"explanation":"Select the smallest adequate autonomy and scope, require task acceptance and realistic failure testing, and track unresolved risks. Use explicit ADRs for authorization, memory, persistence and routing; revisit when evidence or requirements change."}]
+lab: {"task":"Write an ADR and benchmark a workflow against a bounded agent.","acceptance":["Record actual task success, cost and policy outcomes."],"solution":"Compare identical tasks, evaluate constraints, write a decision with rejected alternatives and evidence."}
+references: [{"title":"Building effective agents","url":"https://www.anthropic.com/research/building-effective-agents","author":"Anthropic","type":"Primary source","version":"2024-12-19","verifiedAt":"2026-12-19","status":"verified"},{"title":"Harness design for long-running apps","url":"https://www.anthropic.com/research/harness-design-long-running-apps","author":"Anthropic","type":"Primary source","version":"2026-03-24","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+**Architecture decision record.** A concise record of a consequential decision, context, alternatives and evidence.
+
+Review a proposed agent architecture against task uncertainty, available tools, action impact, runtime durability, latency, cost, data policy, evaluation and operations. Consider whether a deterministic workflow or simple model call can meet the requirement. Record tradeoffs using comparable fixture outcomes.
+
+## Mechanism and worked example
+
+A fixed workflow solves 85 of 100 tasks at lower cost, while a dynamic agent solves 90 but makes two unauthorized action proposals that the host blocks. The architecture review examines which tasks require flexibility, whether increased latency/cost is acceptable, and whether policy controls and evaluation evidence support deployment.
+
+## Failure modes and production relevance
+
+Select the smallest adequate autonomy and scope, require task acceptance and realistic failure testing, and track unresolved risks. Use explicit ADRs for authorization, memory, persistence and routing; revisit when evidence or requirements change.
+
+## Summary
+
+Explain architecture decision record in the production AI system. Use the exercise to verify the numerical or operational consequence against a controlled environment.
+
+

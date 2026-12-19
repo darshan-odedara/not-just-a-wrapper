@@ -1,0 +1,55 @@
+---
+lessonId: "M12.X01"
+domainId: "M12"
+slug: "experiment-design-and-release-gates"
+title: "Experiment design and release gates"
+level: "Advanced"
+estimatedMinutes: 25
+prerequisites: ["D8.02","D8.05"]
+objectives: ["Explain paired comparison in the production AI system.","Implement and measure experiment design and release gates against a controlled fixture."]
+glossary: [{"term":"Paired comparison","definition":"An experiment applying two configurations to the same task units."},{"term":"Fixture","definition":"Controlled input and environment for repeatable testing."}]
+visualizationIds: ["stats"]
+quiz: [{"question":"Why pair tasks?","options":["Control task-difficulty differences","Remove all uncertainty","Avoid test fixtures"],"answer":0,"explanation":"A paired design reduces variation due to task difficulty. Run baseline and candidate on matched task fixtures under the same model, environment and budgets except the intended treatment. Randomize order where feasible and predefine primary and secondary metrics."},{"question":"What should gate thresholds be?","options":["Chosen to ensure a pass","Defined before examining candidate results","Ignored for rare tasks"],"answer":1,"explanation":"In 100 paired tasks, candidate improves 18 and regresses 10, yielding net +8 percentage points. The 28 discordant pairs matter for uncertainty. Separate high-severity regressions and estimate paired differences using a task-level bootstrap or suitable paired test. Stratification ensures rare but important categories are visible."},{"question":"How handle severe regressions?","options":["Evaluate separately against hard criteria","Average them away","Remove labels"],"answer":0,"explanation":"Avoid choosing success criteria only after seeing results. A release gate can require no security regressions, acceptable quality uncertainty and bounded p95/cost increase. Report sample composition, leakage checks and limitations."}]
+lab: {"task":"Build a paired regression gate.","acceptance":["Test cases where aggregate success improves but severe errors worsen."],"solution":"Store task-level baseline/candidate outcomes and severity; compute paired deltas, uncertainty and declared threshold checks."}
+references: [{"title":"Demystifying evals for AI agents","url":"https://www.anthropic.com/research/demystifying-evals-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2026-01-09","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+**Paired comparison.** An experiment applying two configurations to the same task units.
+
+A paired design reduces variation due to task difficulty. Run baseline and candidate on matched task fixtures under the same model, environment and budgets except the intended treatment. Randomize order where feasible and predefine primary and secondary metrics.
+
+## Mechanism and worked example
+
+In 100 paired tasks, candidate improves 18 and regresses 10, yielding net +8 percentage points. The 28 discordant pairs matter for uncertainty. Separate high-severity regressions and estimate paired differences using a task-level bootstrap or suitable paired test. Stratification ensures rare but important categories are visible.
+
+## Failure modes and production relevance
+
+Avoid choosing success criteria only after seeing results. A release gate can require no security regressions, acceptable quality uncertainty and bounded p95/cost increase. Report sample composition, leakage checks and limitations.
+
+## Runnable Python fixture
+
+Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+```python
+baseline = [True, False, True, False]
+candidate = [True, True, False, True]
+
+disagreements = [(a, b) for a, b in zip(baseline, candidate) if a != b]
+improved = sum(not a and b for a, b in disagreements)
+regressed = sum(a and not b for a, b in disagreements)
+delta = (improved - regressed) / len(baseline)
+
+assert (improved, regressed, delta) == (2, 1, .25)
+```
+
+## Summary
+
+Explain paired comparison in the production AI system. Use the exercise to verify the numerical or operational consequence against a controlled environment.
+
+
+

@@ -1,0 +1,61 @@
+---
+lessonId: "M09.X01"
+domainId: "M09"
+slug: "memory-consolidation-and-deletion"
+title: "Memory consolidation and deletion"
+level: "Advanced"
+estimatedMinutes: 25
+prerequisites: ["D2.06"]
+objectives: ["Explain consolidation and its architectural purpose.","Implement memory consolidation and deletion with typed state, validation and failure tests."]
+glossary: [{"term":"Consolidation","definition":"Deriving durable summaries or facts from prior records while retaining linkable provenance."},{"term":"Invariant","definition":"A required property that must hold across valid state transitions."}]
+visualizationIds: ["workflow"]
+quiz: [{"question":"What should happen to conflicting facts?","options":["Retain version history and resolve with evidence","Merge them blindly","Always keep first"],"answer":0,"explanation":"Episodic records preserve what happened; semantic facts summarize what might remain useful; procedural records capture methods. Consolidation should reconcile conflicts and retain links to source events. A newly generated fact is a candidate until checked against scope and evidence."},{"question":"What is a derived memory record?","options":["A new authorization","A summary or fact linked to source events","A model license"],"answer":1,"explanation":"A memory record says the user's timezone is T1; a later user correction specifies T2. Store a new version with correction provenance, mark T1 superseded and update the index. If the user requests deletion, remove the persisted records and invalidate derived caches under the retention policy."},{"question":"How is deletion verified?","options":["Check original and derivative stores","Hide UI only","Change prompt"],"answer":0,"explanation":"Define which fields may be remembered, for what purpose and for how long. Consolidation must not invent facts or silently combine tenants. Deletion should follow references into all derivative stores, including embeddings. Audit deletion by IDs rather than retaining sensitive text in logs."}]
+lab: {"task":"Implement versioned memory and deletion.","acceptance":["Test conflicts, expiry and removal of derived records."],"solution":"Store fact versions with source IDs, select current eligible records, atomically mark deletion and schedule derivative cleanup with verification."}
+references: [{"title":"MemGPT","url":"https://arxiv.org/abs/2310.08560","author":"Packer et al.","type":"Primary source","version":"v2 · 2024","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+**Consolidation.** Deriving durable summaries or facts from prior records while retaining linkable provenance.
+
+Episodic records preserve what happened; semantic facts summarize what might remain useful; procedural records capture methods. Consolidation should reconcile conflicts and retain links to source events. A newly generated fact is a candidate until checked against scope and evidence.
+
+## Mechanism and worked example
+
+A memory record says the user's timezone is T1; a later user correction specifies T2. Store a new version with correction provenance, mark T1 superseded and update the index. If the user requests deletion, remove the persisted records and invalidate derived caches under the retention policy.
+
+## Failure modes and production relevance
+
+Define which fields may be remembered, for what purpose and for how long. Consolidation must not invent facts or silently combine tenants. Deletion should follow references into all derivative stores, including embeddings. Audit deletion by IDs rather than retaining sensitive text in logs.
+
+## Runnable Python fixture
+
+Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+```python
+records = [
+    {"id":"f1", "tenant":"A", "value":"T1", "version":1, "deleted":False},
+    {"id":"f2", "tenant":"A", "value":"T2", "version":2, "deleted":False},
+    {"id":"f3", "tenant":"B", "value":"Private", "version":1, "deleted":False},
+]
+
+def current(tenant):
+    eligible = [r for r in records if r["tenant"] == tenant and not r["deleted"]]
+    return max(eligible, key=lambda record: record["version"], default=None)
+
+assert current("A")["value"] == "T2"
+for record in records:
+    if record["tenant"] == "A":
+        record["deleted"] = True
+assert current("A") is None
+```
+
+## Summary
+
+Explain consolidation and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
+
+
+

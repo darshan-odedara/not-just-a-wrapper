@@ -1,0 +1,38 @@
+---
+lessonId: "D4.01"
+domainId: "M07"
+slug: "agent-versus-workflow"
+title: "Agent versus workflow"
+level: "Advanced"
+estimatedMinutes: 25
+prerequisites: ["D5.03","D2.03"]
+objectives: ["Explain agent and its architectural purpose.","Implement agent versus workflow with typed state, validation and failure tests."]
+glossary: [{"term":"Agent","definition":"A runtime pattern in which a model chooses actions dynamically under host constraints."},{"term":"Invariant","definition":"A required property that must hold across valid state transitions."}]
+visualizationIds: ["workflow"]
+quiz: [{"question":"Which design has explicit application-defined transitions?","options":["Workflow","Unbounded model loop","Embedding"],"answer":0,"explanation":"A workflow encodes transitions and decisions in application code. An agent's model can select tool calls or next steps using context and observations. The autonomy spectrum includes a fixed classifier pipeline, configurable branching and bounded dynamic loops. Both can use tools or models."},{"question":"What justifies more autonomy?","options":["A higher model price","Task uncertainty with measurable benefit","Decorative complexity"],"answer":1,"explanation":"For a support task, a fixed workflow can classify intent, retrieve policy, generate reply and validate. An agent might inspect an order, retrieve policy, request missing details and revise its plan based on results. Compare these on identical tasks including tool failure. Four fixed calls at 200 ms each give 800 ms service time; an agent making seven similarly sized calls gives 1.4 s plus orchestration."},{"question":"Who enforces execution boundaries?","options":["Host","Model alone","User text alone"],"answer":0,"explanation":"Choose explicit termination, maximum steps, time and cost. Use autonomy where the task path is genuinely uncertain and the outcome is verifiable. Measure task success and interventions, and keep authorization deterministic."}]
+lab: {"task":"Implement both designs for synthetic support tickets and compare outcome, tool count and latency.","acceptance":["Record fixed graph and bounded agent trace; test tool failure and unreachable goal."],"solution":"Use a typed task state and fake provider; write a fixed sequence and an iterative dispatcher, then grade final outcomes."}
+references: [{"title":"Building effective agents","url":"https://www.anthropic.com/research/building-effective-agents","author":"Anthropic","type":"Primary source","version":"2024-12-19","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+**Agent.** A runtime pattern in which a model chooses actions dynamically under host constraints.
+
+A workflow encodes transitions and decisions in application code. An agent's model can select tool calls or next steps using context and observations. The autonomy spectrum includes a fixed classifier pipeline, configurable branching and bounded dynamic loops. Both can use tools or models.
+
+## Mechanism and worked example
+
+For a support task, a fixed workflow can classify intent, retrieve policy, generate reply and validate. An agent might inspect an order, retrieve policy, request missing details and revise its plan based on results. Compare these on identical tasks including tool failure. Four fixed calls at 200 ms each give 800 ms service time; an agent making seven similarly sized calls gives 1.4 s plus orchestration.
+
+## Failure modes and production relevance
+
+Choose explicit termination, maximum steps, time and cost. Use autonomy where the task path is genuinely uncertain and the outcome is verifiable. Measure task success and interventions, and keep authorization deterministic.
+
+## Summary
+
+Explain agent and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
+
+

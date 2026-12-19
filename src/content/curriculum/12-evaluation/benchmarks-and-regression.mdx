@@ -1,0 +1,38 @@
+---
+lessonId: "D8.05"
+domainId: "M12"
+slug: "benchmarks-and-regression"
+title: "Benchmarks and regression"
+level: "Advanced"
+estimatedMinutes: 25
+prerequisites: ["D8.04","D8.02"]
+objectives: ["Explain benchmark in the production AI system.","Implement and measure benchmarks and regression against a controlled fixture."]
+glossary: [{"term":"Benchmark","definition":"Versioned tasks, environments and graders enabling repeated comparative evaluation."},{"term":"Fixture","definition":"Controlled input and environment for repeatable testing."}]
+visualizationIds: ["eval"]
+quiz: [{"question":"What makes benchmark results comparable?","options":["Same task variant and evaluation environment","Same company name","Different costs ignored"],"answer":0,"explanation":"SWE-bench evaluates issue-resolution tasks in software repositories; GAIA targets general assistant problem solving involving practical information and tools. Public benchmark scores can help compare methods but depend on task subset, model, harness, environment, grader and contamination. A production task-specific benchmark is usually needed."},{"question":"What is contamination?","options":["A network timeout","Test data exposure influencing results","A theme preference"],"answer":1,"explanation":"Run a selected repository task at an immutable commit with pinned dependencies and tests. Use holdouts that were not used for prompt or harness tuning. Compare baseline and candidate with the same budgets and environment. Report exact benchmark variant, success denominator, cost and unresolved tasks."},{"question":"Why use a task-specific suite?","options":["Public tasks may differ from production requirements","Public benchmarks are always false","All users share the same tasks"],"answer":0,"explanation":"Avoid contamination by separating validation and held-out set, monitoring model updates and including fresh realistic fixtures. Pin infrastructure and isolate tasks, since missing dependencies can look like model errors. Regression gates should identify severe regressions even when averages improve."}]
+lab: {"task":"Build a small public-repo benchmark and release gate.","acceptance":["Pin source commits, dependencies and grader versions."],"solution":"Select holdout tasks, reproduce environment, record results under baseline and candidate, and fail gate on a declared regression rule."}
+references: [{"title":"SWE-bench","url":"https://arxiv.org/abs/2310.06770","author":"Jimenez et al.","type":"Primary source","version":"v3 · 2024","verifiedAt":"2026-12-19","status":"verified"},{"title":"GAIA","url":"https://arxiv.org/abs/2311.12983","author":"Mialon et al.","type":"Primary source","version":"2023","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+**Benchmark.** Versioned tasks, environments and graders enabling repeated comparative evaluation.
+
+SWE-bench evaluates issue-resolution tasks in software repositories; GAIA targets general assistant problem solving involving practical information and tools. Public benchmark scores can help compare methods but depend on task subset, model, harness, environment, grader and contamination. A production task-specific benchmark is usually needed.
+
+## Mechanism and worked example
+
+Run a selected repository task at an immutable commit with pinned dependencies and tests. Use holdouts that were not used for prompt or harness tuning. Compare baseline and candidate with the same budgets and environment. Report exact benchmark variant, success denominator, cost and unresolved tasks.
+
+## Failure modes and production relevance
+
+Avoid contamination by separating validation and held-out set, monitoring model updates and including fresh realistic fixtures. Pin infrastructure and isolate tasks, since missing dependencies can look like model errors. Regression gates should identify severe regressions even when averages improve.
+
+## Summary
+
+Explain benchmark in the production AI system. Use the exercise to verify the numerical or operational consequence against a controlled environment.
+
+

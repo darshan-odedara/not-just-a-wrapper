@@ -1,0 +1,38 @@
+---
+lessonId: "D4.09"
+domainId: "M08"
+slug: "framework-comparison"
+title: "Framework comparison"
+level: "Advanced"
+estimatedMinutes: 25
+prerequisites: ["D4.02","D4.05"]
+objectives: ["Explain execution framework and its architectural purpose.","Implement framework comparison with typed state, validation and failure tests."]
+glossary: [{"term":"Execution framework","definition":"A library/runtime exposing abstractions to implement agent or workflow behavior."},{"term":"Invariant","definition":"A required property that must hold across valid state transitions."}]
+visualizationIds: ["workflow"]
+quiz: [{"question":"What is a good comparison fixture?","options":["Same task, model and failure cases","Different tasks with no metrics","Only feature marketing"],"answer":0,"explanation":"LangGraph emphasizes stateful graph execution; OpenAI Agents SDK provides agent, tool and handoff abstractions; Claude Agent SDK exposes coding-agent capabilities; PydanticAI uses typed Python interfaces; ADK supports agent development and orchestration; smolagents offers lightweight tool and code-driven agents. These projects evolve, so compare pinned releases rather than relying on category labels."},{"question":"Why pin framework versions?","options":["It guarantees all security","APIs and behavior evolve","It removes persistence needs"],"answer":1,"explanation":"Choose one task using a deterministic fake model when supported. Trace where messages, tools, state, cancellation and errors pass through each framework. Run the same success and failure fixtures in raw Python and two frameworks; inspect persistence and recovery behavior rather than assuming deployment guarantees."},{"question":"What proves durability?","options":["Recovery tests against persisted state","Library name","A polished demo"],"answer":0,"explanation":"Frameworks can save integration work but conceal retry semantics or make observability harder if defaults are opaque. Select based on operational constraints, testability and maintenance rather than feature count. Document unsupported requirements and adapter costs."}]
+lab: {"task":"Implement the same task in two frameworks and raw Python.","acceptance":["Pin dependency versions and compare state, tools, durability and deployment."],"solution":"Use a typed tool and fixed fake model; inspect traces and restart tests under identical fixtures."}
+references: [{"title":"LangGraph","url":"https://github.com/langchain-ai/langgraph","author":"LangChain","type":"Primary source","version":"Repository, rolling","verifiedAt":"2026-12-19","status":"verified"},{"title":"OpenAI Agents SDK","url":"https://github.com/openai/openai-agents-python","author":"OpenAI","type":"Primary source","version":"Repository, rolling","verifiedAt":"2026-12-19","status":"verified"},{"title":"Claude Agent SDK","url":"https://github.com/anthropics/claude-agent-sdk-python","author":"Anthropic","type":"Primary source","version":"Repository, rolling","verifiedAt":"2026-12-19","status":"verified"},{"title":"PydanticAI","url":"https://pydantic.dev/docs/ai/overview/","author":"Pydantic","type":"Primary source","version":"Rolling documentation","verifiedAt":"2026-12-19","status":"verified"},{"title":"Google ADK","url":"https://adk.dev/","author":"Google","type":"Primary source","version":"Rolling documentation","verifiedAt":"2026-12-19","status":"verified"},{"title":"smolagents","url":"https://github.com/huggingface/smolagents","author":"Hugging Face","type":"Primary source","version":"Repository, rolling","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+**Execution framework.** A library/runtime exposing abstractions to implement agent or workflow behavior.
+
+LangGraph emphasizes stateful graph execution; OpenAI Agents SDK provides agent, tool and handoff abstractions; Claude Agent SDK exposes coding-agent capabilities; PydanticAI uses typed Python interfaces; ADK supports agent development and orchestration; smolagents offers lightweight tool and code-driven agents. These projects evolve, so compare pinned releases rather than relying on category labels.
+
+## Mechanism and worked example
+
+Choose one task using a deterministic fake model when supported. Trace where messages, tools, state, cancellation and errors pass through each framework. Run the same success and failure fixtures in raw Python and two frameworks; inspect persistence and recovery behavior rather than assuming deployment guarantees.
+
+## Failure modes and production relevance
+
+Frameworks can save integration work but conceal retry semantics or make observability harder if defaults are opaque. Select based on operational constraints, testability and maintenance rather than feature count. Document unsupported requirements and adapter costs.
+
+## Summary
+
+Explain execution framework and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
+
+

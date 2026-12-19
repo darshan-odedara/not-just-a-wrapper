@@ -1,0 +1,42 @@
+---
+lessonId: "D6.02"
+domainId: "M06"
+slug: "mcp-architecture"
+title: "MCP architecture"
+level: "Intermediate"
+estimatedMinutes: 25
+prerequisites: ["D6.01","D5.03"]
+objectives: ["Explain mcp and the associated protocol boundary.","Implement and verify mcp architecture with deterministic fixtures."]
+glossary: [{"term":"MCP","definition":"Model Context Protocol, a standardized interface between applications and context/tool servers."},{"term":"Contract","definition":"Explicit agreed behavior and message shape between components."}]
+visualizationIds: ["protocol"]
+quiz: [{"question":"What does an MCP server expose?","options":["Tools, resources and prompts as supported","Model training weights necessarily","A new user identity automatically"],"answer":0,"explanation":"The current revision, 2026-07-28, differs materially from the 2025-11-25 and earlier handshake-based revisions. Modern requests carry protocol version, client information and capabilities as metadata on each request. Legacy clients establish these via initialize and a later initialized notification. Select a pinned protocol revision before implementing."},{"question":"How is version declared in the 2026-07-28 revision?","options":["Only legacy initialize handshake","Per-request metadata","Not at all"],"answer":1,"explanation":"An IDE host can connect to a read-only project documentation server and a separate issue-tracker server. The host's client checks version compatibility and capability metadata, discovers tools, validates a lookup request and forwards it to the selected server. The model receives results, while execution and policy remain in the trusted host and server."},{"question":"Who retains authorization responsibility?","options":["The host and server","The model","The tool description alone"],"answer":0,"explanation":"MCP lets a host manage access to external capabilities through clients that communicate with servers. Servers can expose tools, resources and prompts. The host integrates discovered capabilities into its model and user interfaces, manages identity and permission policy, and invokes approved requests."}]
+lab: {"task":"Build a local read-only MCP server and client using a pinned revision or clearly labeled mock protocol fixture.","acceptance":["Discover and invoke a single read-only tool.","Record exact protocol and SDK version and reject incompatible requests."],"solution":"Use the official schema and local sample server for the selected revision. Keep a fake server fixture for contract tests and deny unsupported or unauthorized requests."}
+references: [{"title":"MCP specification","url":"https://modelcontextprotocol.io/specification/2026-07-28","author":"MCP project","type":"Primary source","version":"2026-07-28","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+**MCP.** Model Context Protocol, a standardized interface between applications and context/tool servers.
+
+MCP lets a host manage access to external capabilities through clients that communicate with servers. Servers can expose tools, resources and prompts. The host integrates discovered capabilities into its model and user interfaces, manages identity and permission policy, and invokes approved requests.
+
+## Mechanism and message contract
+
+The current revision, 2026-07-28, differs materially from the 2025-11-25 and earlier handshake-based revisions. Modern requests carry protocol version, client information and capabilities as metadata on each request. Legacy clients establish these via initialize and a later initialized notification. Select a pinned protocol revision before implementing.
+
+## Worked example and failure modes
+
+An IDE host can connect to a read-only project documentation server and a separate issue-tracker server. The host's client checks version compatibility and capability metadata, discovers tools, validates a lookup request and forwards it to the selected server. The model receives results, while execution and policy remain in the trusted host and server.
+
+## Production practice
+
+Use the official schema and local sample server for the selected revision. Keep a fake server fixture for contract tests and deny unsupported or unauthorized requests.
+
+## Summary
+
+Apply the protocol contract at the trusted application boundary and independently verify outcomes with representative fixtures.
+
+

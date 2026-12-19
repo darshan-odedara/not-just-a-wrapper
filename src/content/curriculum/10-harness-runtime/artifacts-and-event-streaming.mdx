@@ -1,0 +1,59 @@
+---
+lessonId: "D5.08"
+domainId: "M10"
+slug: "artifacts-and-event-streaming"
+title: "Artifacts and event streaming"
+level: "Advanced"
+estimatedMinutes: 25
+prerequisites: ["D5.01","D1.07"]
+objectives: ["Explain artifact and its architectural purpose.","Implement artifacts and event streaming with typed state, validation and failure tests."]
+glossary: [{"term":"Artifact","definition":"A versioned or immutable output object with identity and metadata."},{"term":"Invariant","definition":"A required property that must hold across valid state transitions."}]
+visualizationIds: ["workflow"]
+quiz: [{"question":"What does a checksum help establish?","options":["Content integrity","Caller access permission","Semantic correctness"],"answer":0,"explanation":"Agent tools produce files, diffs, reports and test logs. Store large outputs separately from transient model context. Give each artifact an ID, content checksum, storage location, ownership, creation time and retention policy. Events describe run transitions and refer to artifacts."},{"question":"What should SSE replay do?","options":["Re-execute tools","Return missed recorded events","Change run IDs"],"answer":1,"explanation":"Assign monotonically increasing sequence numbers per run. A browser receives events through SSE and reconnects using its last seen sequence. The server replays missing events from durable storage rather than rerunning tool actions. Deduplicate client rendering by run and sequence."},{"question":"What protects artifact access?","options":["Access policy checks","Long filenames","The model's tool result alone"],"answer":0,"explanation":"Persist artifact metadata and corresponding events consistently, using a transaction or outbox. Avoid logging secrets, cap outputs and check access on artifact download. Checksums detect content changes but do not prove authorization or quality."}]
+lab: {"task":"Implement artifact storage and reconnectable SSE fixture.","acceptance":["Verify checksum, authorization, ordered replay and duplicate event handling."],"solution":"Write sample files, record digest and event sequence, implement event retrieval after cursor and test reconnect."}
+references: [{"title":"Effective harnesses for long-running agents","url":"https://www.anthropic.com/research/effective-harnesses-for-long-running-agents","author":"Anthropic","type":"Primary source","version":"2025-11-26","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+**Artifact.** A versioned or immutable output object with identity and metadata.
+
+Agent tools produce files, diffs, reports and test logs. Store large outputs separately from transient model context. Give each artifact an ID, content checksum, storage location, ownership, creation time and retention policy. Events describe run transitions and refer to artifacts.
+
+## Mechanism and worked example
+
+Assign monotonically increasing sequence numbers per run. A browser receives events through SSE and reconnects using its last seen sequence. The server replays missing events from durable storage rather than rerunning tool actions. Deduplicate client rendering by run and sequence.
+
+## Failure modes and production relevance
+
+Persist artifact metadata and corresponding events consistently, using a transaction or outbox. Avoid logging secrets, cap outputs and check access on artifact download. Checksums detect content changes but do not prove authorization or quality.
+
+## Runnable Python fixture
+
+Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+```python
+from hashlib import sha256
+
+artifact = b"synthetic test output"
+digest = sha256(artifact).hexdigest()
+events = [{"seq":1, "kind":"started"},
+          {"seq":2, "kind":"artifact", "checksum":digest},
+          {"seq":3, "kind":"completed"}]
+
+def replay_after(cursor):
+    return [event for event in events if event["seq"] > cursor]
+
+assert [e["seq"] for e in replay_after(1)] == [2, 3]
+assert sha256(artifact).hexdigest() == events[1]["checksum"]
+```
+
+## Summary
+
+Explain artifact and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
+
+
+

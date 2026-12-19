@@ -1,0 +1,66 @@
+---
+lessonId: "D2.04"
+domainId: "M09"
+slug: "conversation-state"
+title: "Conversation state"
+level: "Advanced"
+estimatedMinutes: 25
+prerequisites: ["D2.01","D4.05"]
+objectives: ["Explain conversation lineage and its architectural purpose.","Implement conversation state with typed state, validation and failure tests."]
+glossary: [{"term":"Conversation lineage","definition":"Parent relationships among message versions and branches."},{"term":"Invariant","definition":"A required property that must hold across valid state transitions."}]
+visualizationIds: ["workflow"]
+quiz: [{"question":"What distinguishes provider input from UI history?","options":["It is assembled and serialized for inference","They are always identical","It contains only passwords"],"answer":0,"explanation":"A chat transcript is the user-facing history. Provider messages are the serialized inference input. Durable state stores application truth such as task status, tool results and artifacts. These representations overlap but have different requirements."},{"question":"How can an edit preserve old branch history?","options":["Overwrite all prior records","Create a new message branch","Copy unrelated effects"],"answer":1,"explanation":"Represent a message with ID, parent ID, conversation ID, role, timestamp, version and content reference. Selecting a branch walks parent pointers to the root, reverses the sequence and rebuilds the context. Editing a previous user message creates another branch rather than silently overwriting an already executed history."},{"question":"What identifies a branch?","options":["Explicit lineage of message IDs","A token count","A model temperature"],"answer":0,"explanation":"If message M3 is edited after tool execution under branch A, branch B should not inherit an unrelated tool result unless the application explicitly validates its applicability. Preserve source IDs and authorization state across reconstruction."}]
+lab: {"task":"Persist messages in SQL and reconstruct a selected branch.","acceptance":["Test branch edits and result lineage."],"solution":"Use immutable message rows and a parent relation; query selected ancestry, detect cycles and filter to authorized conversation scope."}
+references: [{"title":"Effective context engineering","url":"https://www.anthropic.com/research/effective-context-engineering-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2025-09-29","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+**Conversation lineage.** Parent relationships among message versions and branches.
+
+A chat transcript is the user-facing history. Provider messages are the serialized inference input. Durable state stores application truth such as task status, tool results and artifacts. These representations overlap but have different requirements.
+
+## Mechanism and worked example
+
+Represent a message with ID, parent ID, conversation ID, role, timestamp, version and content reference. Selecting a branch walks parent pointers to the root, reverses the sequence and rebuilds the context. Editing a previous user message creates another branch rather than silently overwriting an already executed history.
+
+## Failure modes and production relevance
+
+If message M3 is edited after tool execution under branch A, branch B should not inherit an unrelated tool result unless the application explicitly validates its applicability. Preserve source IDs and authorization state across reconstruction.
+
+## Runnable Python fixture
+
+Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+```python
+messages = {
+    "root": (None, "System"),
+    "a": ("root", "Question A"),
+    "b": ("a", "Answer A"),
+    "c": ("root", "Question B"),
+}
+
+def branch(leaf):
+    chain, seen = [], set()
+    while leaf is not None:
+        if leaf in seen:
+            raise ValueError("Cycle")
+        seen.add(leaf)
+        parent, content = messages[leaf]
+        chain.append(content)
+        leaf = parent
+    return list(reversed(chain))
+
+assert branch("b") == ["System", "Question A", "Answer A"]
+assert branch("c") == ["System", "Question B"]
+```
+
+## Summary
+
+Explain conversation lineage and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
+
+
+

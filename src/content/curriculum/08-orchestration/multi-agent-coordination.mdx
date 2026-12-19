@@ -1,0 +1,38 @@
+---
+lessonId: "D4.06"
+domainId: "M08"
+slug: "multi-agent-coordination"
+title: "Multi-agent coordination"
+level: "Advanced"
+estimatedMinutes: 25
+prerequisites: ["D4.05","D2.08"]
+objectives: ["Explain supervisor and its architectural purpose.","Implement multi-agent coordination with typed state, validation and failure tests."]
+glossary: [{"term":"Supervisor","definition":"A coordinator that assigns tasks and merges worker results."},{"term":"Invariant","definition":"A required property that must hold across valid state transitions."}]
+visualizationIds: ["workflow"]
+quiz: [{"question":"What is a supervisor's role?","options":["Coordinate tasks and merge results","Become the embedding model","Grant unrestricted access"],"answer":0,"explanation":"Multi-agent designs can use supervisor-worker, handoff or peer collaboration. Each worker needs an explicit role, bounded input, output contract and resource ownership. More workers create extra communication, latency and potentially correlated errors."},{"question":"Why might multiple agents fail similarly?","options":["They are always independent","Correlated training and context errors","They share no information"],"answer":1,"explanation":"An implementer edits a local fixture; a reviewer checks the diff and tests and returns structured findings. The coordinator verifies findings against the source and applies a limited revision cycle. Two independent workers may both inherit the same model's blind spots; agreement is insufficient evidence of correctness."},{"question":"How to judge the final outcome?","options":["Objective acceptance tests","Worker consensus alone","Longest transcript"],"answer":0,"explanation":"Compare with a single-agent baseline and objective graders. Parallelize independent subtasks, manage shared files with ownership or isolated workspaces, bound messaging and cancellations, and audit any delegated capabilities."}]
+lab: {"task":"Build a reviewer/implementer pair and compare a single-agent baseline.","acceptance":["Use objective tests, scoped inputs and bounded revision."],"solution":"Provide typed findings, isolate artifact ownership and evaluate the final fixture rather than accepting agreement."}
+references: [{"title":"Building effective agents","url":"https://www.anthropic.com/research/building-effective-agents","author":"Anthropic","type":"Primary source","version":"2024-12-19","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+**Supervisor.** A coordinator that assigns tasks and merges worker results.
+
+Multi-agent designs can use supervisor-worker, handoff or peer collaboration. Each worker needs an explicit role, bounded input, output contract and resource ownership. More workers create extra communication, latency and potentially correlated errors.
+
+## Mechanism and worked example
+
+An implementer edits a local fixture; a reviewer checks the diff and tests and returns structured findings. The coordinator verifies findings against the source and applies a limited revision cycle. Two independent workers may both inherit the same model's blind spots; agreement is insufficient evidence of correctness.
+
+## Failure modes and production relevance
+
+Compare with a single-agent baseline and objective graders. Parallelize independent subtasks, manage shared files with ownership or isolated workspaces, bound messaging and cancellations, and audit any delegated capabilities.
+
+## Summary
+
+Explain supervisor and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
+
+

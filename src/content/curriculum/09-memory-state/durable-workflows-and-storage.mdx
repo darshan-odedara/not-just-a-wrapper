@@ -1,0 +1,38 @@
+---
+lessonId: "D7.03"
+domainId: "M09"
+slug: "durable-workflows-and-storage"
+title: "Durable workflows and storage"
+level: "Advanced"
+estimatedMinutes: 25
+prerequisites: ["D4.08"]
+objectives: ["Explain activity and its architectural purpose.","Implement durable workflows and storage with typed state, validation and failure tests."]
+glossary: [{"term":"Activity","definition":"An externally executed operation whose result is recorded by a workflow engine."},{"term":"Invariant","definition":"A required property that must hold across valid state transitions."}]
+visualizationIds: ["workflow"]
+quiz: [{"question":"What should be deterministic in replay?","options":["Workflow decisions given recorded history","Remote side effects themselves","All external timing"],"answer":0,"explanation":"A workflow engine such as Temporal can reconstruct workflow state using deterministic execution and recorded event history. Workflow code orchestrates; external I/O belongs in activities whose scheduled results are recorded. Retries can occur at activity boundaries."},{"question":"What does an outbox transaction combine?","options":["Model weights and embeddings","Business state and a pending event","Private reasoning and messages"],"answer":1,"explanation":"A workflow requests charge invoice I-7, records the planned activity and later captures its result. A crash after scheduling permits replay of the workflow history without rescheduling the effect as a new intent. The activity may still execute more than once, so use an operation key at the remote boundary."},{"question":"Why make activities idempotent?","options":["Delivery and retries can repeat","It prevents all outages","It changes context size"],"answer":0,"explanation":"In a relational design, transactional outbox writes business state and a pending event together, then relays it asynchronously. Consumers deduplicate because relay delivery may repeat. Version workflow code and handle replay compatibility when logic changes."}]
+lab: {"task":"Implement durable workflow with an idempotent activity.","acceptance":["Replay preserved history without duplicating effects."],"solution":"Use a fake activity service with unique keys, record activity result events and reconstruct the orchestrator from history after a simulated restart."}
+references: [{"title":"Temporal Workflow","url":"https://docs.temporal.io/workflows","author":"Temporal","type":"Primary source","version":"Rolling documentation","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+**Activity.** An externally executed operation whose result is recorded by a workflow engine.
+
+A workflow engine such as Temporal can reconstruct workflow state using deterministic execution and recorded event history. Workflow code orchestrates; external I/O belongs in activities whose scheduled results are recorded. Retries can occur at activity boundaries.
+
+## Mechanism and worked example
+
+A workflow requests charge invoice I-7, records the planned activity and later captures its result. A crash after scheduling permits replay of the workflow history without rescheduling the effect as a new intent. The activity may still execute more than once, so use an operation key at the remote boundary.
+
+## Failure modes and production relevance
+
+In a relational design, transactional outbox writes business state and a pending event together, then relays it asynchronously. Consumers deduplicate because relay delivery may repeat. Version workflow code and handle replay compatibility when logic changes.
+
+## Summary
+
+Explain activity and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
+
+

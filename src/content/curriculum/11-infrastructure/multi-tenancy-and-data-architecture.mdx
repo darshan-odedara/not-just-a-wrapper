@@ -1,0 +1,38 @@
+---
+lessonId: "D7.07"
+domainId: "M11"
+slug: "multi-tenancy-and-data-architecture"
+title: "Multi-tenancy and data architecture"
+level: "Advanced"
+estimatedMinutes: 25
+prerequisites: ["D7.02","D5.07"]
+objectives: ["Explain tenant isolation in the production AI system.","Implement and measure multi-tenancy and data architecture against a controlled fixture."]
+glossary: [{"term":"Tenant isolation","definition":"Preventing one organization's data or resource access from crossing into another scope."},{"term":"Fixture","definition":"Controlled input and environment for repeatable testing."}]
+visualizationIds: ["policy"]
+quiz: [{"question":"Where must tenant scope apply?","options":["State, retrieval, artifacts and caches","Only UI color","Only user instructions"],"answer":0,"explanation":"Data architecture must scope runs, messages, artifacts, indexes, cache keys and usage to authenticated tenants. Database row-level security can enforce allowed rows using access policies; application-level checks and separate credentials complement it. Object storage references require authorization before retrieval."},{"question":"What is RLS?","options":["A sampling algorithm","Database row-level security","A model family"],"answer":1,"explanation":"A request authenticated for tenant A tries to read run B-123 belonging to B. The database policy checks tenant_id using a trusted identity mapping and returns no unauthorized row. A vector search must also restrict candidates and cache by tenant. Administrative bypass roles and connection pooling require special consideration."},{"question":"What can deletion need to cover?","options":["Original and derived data","UI transcript only","Only cache metadata"],"answer":0,"explanation":"Use tenant-scoped unique constraints and quotas to reduce noisy-neighbor effects. Encrypt where required, minimize sensitive records and implement retention/deletion across relational rows, embeddings, artifacts and cache. Verify isolated reads and writes in tests."}]
+lab: {"task":"Test cross-tenant access denial and deletion cascade in a synthetic database.","acceptance":["Prove unauthorized rows, artifact URLs and retrieval records are unavailable."],"solution":"Use composite tenant/resource keys and RLS policies with scoped roles, plus integration tests covering reads, writes and deletion."}
+references: [{"title":"Row Security Policies","url":"https://www.postgresql.org/docs/19/ddl-rowsecurity.html","author":"PostgreSQL","type":"Primary source","version":"19","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+**Tenant isolation.** Preventing one organization's data or resource access from crossing into another scope.
+
+Data architecture must scope runs, messages, artifacts, indexes, cache keys and usage to authenticated tenants. Database row-level security can enforce allowed rows using access policies; application-level checks and separate credentials complement it. Object storage references require authorization before retrieval.
+
+## Mechanism and worked example
+
+A request authenticated for tenant A tries to read run B-123 belonging to B. The database policy checks tenant_id using a trusted identity mapping and returns no unauthorized row. A vector search must also restrict candidates and cache by tenant. Administrative bypass roles and connection pooling require special consideration.
+
+## Failure modes and production relevance
+
+Use tenant-scoped unique constraints and quotas to reduce noisy-neighbor effects. Encrypt where required, minimize sensitive records and implement retention/deletion across relational rows, embeddings, artifacts and cache. Verify isolated reads and writes in tests.
+
+## Summary
+
+Explain tenant isolation in the production AI system. Use the exercise to verify the numerical or operational consequence against a controlled environment.
+
+

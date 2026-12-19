@@ -1,0 +1,38 @@
+---
+lessonId: "D7.02"
+domainId: "M11"
+slug: "distributed-execution"
+title: "Distributed execution"
+level: "Advanced"
+estimatedMinutes: 25
+prerequisites: ["D5.09","D7.01"]
+objectives: ["Explain control plane in the production AI system.","Implement and measure distributed execution against a controlled fixture."]
+glossary: [{"term":"Control plane","definition":"Services coordinating work, policy, routing and state rather than performing each job's computation."},{"term":"Fixture","definition":"Controlled input and environment for repeatable testing."}]
+visualizationIds: ["infra"]
+quiz: [{"question":"What does at-least-once delivery allow?","options":["Duplicate messages","Exactly one effect guarantees","No failures"],"answer":0,"explanation":"A distributed runtime separates control-plane admission and scheduling from data-plane workers. Durable queues buffer load and may deliver tasks at least once. Each work item has a stable ID, attempt number, lease owner and deadline. Workers heartbeat, record results and acknowledge only after durable state."},{"question":"When acknowledge a durable job?","options":["Before any work","After result commit or defined responsibility transfer","After deleting state"],"answer":1,"explanation":"If a worker crashes after result persistence but before queue acknowledgement, the message may be delivered again. The next worker checks the durable operation record and completes without repeating the effect. Use unique constraints or compare-and-set for state, plus remote idempotency/reconciliation for external services."},{"question":"What protects stale worker writes?","options":["Ownership epoch/fencing","A model prompt","Queue length"],"answer":0,"explanation":"Design for queue backlog, worker failure, duplicate delivery and uneven tenant traffic. Fencing protects stale writes, and cancellation must be checked at execution boundaries. Measure queue age and throughput before scaling."}]
+lab: {"task":"Build a queue-backed worker with fake at-least-once delivery and a crash test.","acceptance":["Detect duplicate work and recover durable terminal state."],"solution":"Persist task ID, operation key, lease and outcome; acknowledge only after commit; inject crash before and after commit."}
+references: [{"title":"Temporal Workflow","url":"https://docs.temporal.io/workflows","author":"Temporal","type":"Primary source","version":"Rolling documentation","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+**Control plane.** Services coordinating work, policy, routing and state rather than performing each job's computation.
+
+A distributed runtime separates control-plane admission and scheduling from data-plane workers. Durable queues buffer load and may deliver tasks at least once. Each work item has a stable ID, attempt number, lease owner and deadline. Workers heartbeat, record results and acknowledge only after durable state.
+
+## Mechanism and worked example
+
+If a worker crashes after result persistence but before queue acknowledgement, the message may be delivered again. The next worker checks the durable operation record and completes without repeating the effect. Use unique constraints or compare-and-set for state, plus remote idempotency/reconciliation for external services.
+
+## Failure modes and production relevance
+
+Design for queue backlog, worker failure, duplicate delivery and uneven tenant traffic. Fencing protects stale writes, and cancellation must be checked at execution boundaries. Measure queue age and throughput before scaling.
+
+## Summary
+
+Explain control plane in the production AI system. Use the exercise to verify the numerical or operational consequence against a controlled environment.
+
+

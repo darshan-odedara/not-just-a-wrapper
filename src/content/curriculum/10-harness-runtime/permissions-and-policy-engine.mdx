@@ -1,0 +1,54 @@
+---
+lessonId: "D5.07"
+domainId: "M10"
+slug: "permissions-and-policy-engine"
+title: "Permissions and policy engine"
+level: "Advanced"
+estimatedMinutes: 25
+prerequisites: ["D5.01","D6.05"]
+objectives: ["Explain policy decision and its architectural purpose.","Implement permissions and policy engine with typed state, validation and failure tests."]
+glossary: [{"term":"Policy decision","definition":"Trusted determination whether a particular identity may execute an exact requested action."},{"term":"Invariant","definition":"A required property that must hold across valid state transitions."}]
+visualizationIds: ["policy"]
+quiz: [{"question":"What is a safe default when required authorization is missing?","options":["Deny","Allow every action","Ask model to decide"],"answer":0,"explanation":"A registry advertises capabilities. A permission engine decides whether a caller may use a capability on the requested resource. Evaluate identity, tenant, resource, action, task, environment and risk. Default deny when required facts or rules are absent."},{"question":"Does an allowed tool name imply allowed access to every resource?","options":["Always","No","Only in a chat"],"answer":1,"explanation":"A user requests read of docs/A and write of config/system. Their read policy permits docs/A but grants no write scope. The model can propose either, but the executor runs only authorized actions. Risky changes may require an action-bound approval after policy permits the operation."},{"question":"When should policy be checked?","options":["Every execution attempt including resumed work","Only once on initial prompt","After external effect"],"answer":0,"explanation":"Place authorization checks on every execution path, including workers, retries and resumed actions. Prevent policy bypass through arbitrary shell commands or alternate tool names. Record scoped decision metadata and ensure a denied request cannot reach the executor."}]
+lab: {"task":"Implement a policy engine for read/write/network actions.","acceptance":["Deny absent scopes, cross-tenant resources and unapproved effects."],"solution":"Evaluate typed action records against a scoped allowlist, check approval hash where required and use a fake executor to assert denials."}
+references: [{"title":"Harness engineering","url":"https://openai.com/index/harness-engineering/","author":"OpenAI","type":"Primary source","version":"2026-02-11","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+**Policy decision.** Trusted determination whether a particular identity may execute an exact requested action.
+
+A registry advertises capabilities. A permission engine decides whether a caller may use a capability on the requested resource. Evaluate identity, tenant, resource, action, task, environment and risk. Default deny when required facts or rules are absent.
+
+## Mechanism and worked example
+
+A user requests read of docs/A and write of config/system. Their read policy permits docs/A but grants no write scope. The model can propose either, but the executor runs only authorized actions. Risky changes may require an action-bound approval after policy permits the operation.
+
+## Failure modes and production relevance
+
+Place authorization checks on every execution path, including workers, retries and resumed actions. Prevent policy bypass through arbitrary shell commands or alternate tool names. Record scoped decision metadata and ensure a denied request cannot reach the executor.
+
+## Runnable Python fixture
+
+Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+```python
+def authorize(identity, action):
+    return (identity["tenant"] == action["tenant"]
+            and action["operation"] in identity["scopes"])
+
+identity = {"tenant": "A", "scopes": {"read"}}
+assert authorize(identity, {"tenant":"A", "operation":"read"})
+assert not authorize(identity, {"tenant":"B", "operation":"read"})
+assert not authorize(identity, {"tenant":"A", "operation":"write"})
+```
+
+## Summary
+
+Explain policy decision and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
+
+
+

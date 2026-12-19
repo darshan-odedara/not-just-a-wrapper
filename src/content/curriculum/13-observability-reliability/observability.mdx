@@ -1,0 +1,38 @@
+---
+lessonId: "D8.06"
+domainId: "M13"
+slug: "observability"
+title: "Observability"
+level: "Advanced"
+estimatedMinutes: 25
+prerequisites: ["D5.08","D7.02"]
+objectives: ["Explain span in the production AI system.","Implement and measure observability against a controlled fixture."]
+glossary: [{"term":"Span","definition":"A timed operation within a trace with attributes, status and relationships."},{"term":"Fixture","definition":"Controlled input and environment for repeatable testing."}]
+visualizationIds: ["trace"]
+quiz: [{"question":"What joins spans into a trace?","options":["Trace context and IDs","Exact token punctuation","A shared password"],"answer":0,"explanation":"A distributed trace represents a request's path across components via related spans. Metrics aggregate numerical observations over time; logs provide events and details. OpenTelemetry standardizes instrumentation and collection. GenAI conventions evolve and their old documentation page has moved to a dedicated repository, so pin instrumentation and semantic convention versions."},{"question":"Can overlapping span times sum beyond wall time?","options":["Never","Yes","Only if no tools"],"answer":1,"explanation":"A run's trace contains API span 20 ms, queue span 150 ms, model span 900 ms and tool span 400 ms. Parallel spans can overlap; the critical path determines end-to-end latency. Include correlation IDs, model/config, token usage and bounded error metadata. Never assume summing all spans yields wall time."},{"question":"What protects sensitive telemetry?","options":["Data minimization, redaction and access policy","Logging everything","Unbounded cardinality"],"answer":0,"explanation":"Use sampling and redaction to control overhead and sensitive data exposure. Record events at real boundaries, distinguish error status from successful refusal and export to a local collector. Monitor missing traces and cardinality."}]
+lab: {"task":"Instrument runtime and export traces to a local collector or trace UI.","acceptance":["Show model/tool spans, correlation and redacted errors."],"solution":"Create a root run span and children for model and tool operations, propagate context through workers and inspect fake requests."}
+references: [{"title":"OpenTelemetry traces","url":"https://opentelemetry.io/docs/concepts/signals/traces/","author":"OpenTelemetry","type":"Primary source","version":"Rolling documentation","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+**Span.** A timed operation within a trace with attributes, status and relationships.
+
+A distributed trace represents a request's path across components via related spans. Metrics aggregate numerical observations over time; logs provide events and details. OpenTelemetry standardizes instrumentation and collection. GenAI conventions evolve and their old documentation page has moved to a dedicated repository, so pin instrumentation and semantic convention versions.
+
+## Mechanism and worked example
+
+A run's trace contains API span 20 ms, queue span 150 ms, model span 900 ms and tool span 400 ms. Parallel spans can overlap; the critical path determines end-to-end latency. Include correlation IDs, model/config, token usage and bounded error metadata. Never assume summing all spans yields wall time.
+
+## Failure modes and production relevance
+
+Use sampling and redaction to control overhead and sensitive data exposure. Record events at real boundaries, distinguish error status from successful refusal and export to a local collector. Monitor missing traces and cardinality.
+
+## Summary
+
+Explain span in the production AI system. Use the exercise to verify the numerical or operational consequence against a controlled environment.
+
+

@@ -1,0 +1,42 @@
+---
+lessonId: "D6.03"
+domainId: "M06"
+slug: "mcp-transports-and-lifecycle"
+title: "MCP transports and lifecycle"
+level: "Intermediate"
+estimatedMinutes: 25
+prerequisites: ["D6.02"]
+objectives: ["Explain streamable http and the associated protocol boundary.","Implement and verify mcp transports and lifecycle with deterministic fixtures."]
+glossary: [{"term":"Streamable HTTP","definition":"MCP transport binding using HTTP requests and JSON or request-scoped SSE responses."},{"term":"Contract","definition":"Explicit agreed behavior and message shape between components."}]
+visualizationIds: ["stream"]
+quiz: [{"question":"Where should stdio server logs go?","options":["stderr","stdout mixed with messages","Model token IDs"],"answer":0,"explanation":"Legacy transport implementations can support sessions and initialization and may expose older HTTP+SSE transport behavior. Keep those labeled by revision. A modern client sends a request with its version metadata (also the MCP-Protocol-Version header over HTTP), then handles a result, error or request-scoped stream. Transport cancellation and termination follow the selected binding's contract."},{"question":"What can Streamable HTTP replies contain?","options":["Only image files","JSON or request-scoped SSE","Only WebSocket frames"],"answer":1,"explanation":"If a subprocess prints a debug message to stdout amid JSON-RPC records, the client may misparse the frame. If an HTTP stream disconnects after a tool action, the client cannot infer that the action failed. Record request and operation IDs and reconcile effects before retry."},{"question":"What should a disconnected side-effecting call require?","options":["Reconciliation or explicit unresolved outcome","Blind retry","Assume no effect"],"answer":0,"explanation":"The transport binding frames and delivers protocol messages. In the 2026-07-28 MCP revision, stdio carries newline-delimited UTF-8 JSON-RPC over a subprocess's standard input and output; logging belongs on stderr. Streamable HTTP sends messages via POST to a single endpoint and returns JSON or request-scoped SSE. Modern requests carry their own protocol metadata."}]
+lab: {"task":"Test both supported local transport fixtures or one transport and a documented contrast.","acceptance":["Reject malformed messages without dispatching actions.","Handle disconnect, cancel and clean shutdown."],"solution":"Use a local subprocess mock for newline frames and HTTP fixture for request-scoped events; inject malformed UTF-8, missing metadata and unexpected EOF."}
+references: [{"title":"MCP transport overview","url":"https://modelcontextprotocol.io/specification/2026-07-28/basic/transports","author":"MCP project","type":"Primary source","version":"2026-07-28","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+**Streamable HTTP.** MCP transport binding using HTTP requests and JSON or request-scoped SSE responses.
+
+The transport binding frames and delivers protocol messages. In the 2026-07-28 MCP revision, stdio carries newline-delimited UTF-8 JSON-RPC over a subprocess's standard input and output; logging belongs on stderr. Streamable HTTP sends messages via POST to a single endpoint and returns JSON or request-scoped SSE. Modern requests carry their own protocol metadata.
+
+## Mechanism and message contract
+
+Legacy transport implementations can support sessions and initialization and may expose older HTTP+SSE transport behavior. Keep those labeled by revision. A modern client sends a request with its version metadata (also the MCP-Protocol-Version header over HTTP), then handles a result, error or request-scoped stream. Transport cancellation and termination follow the selected binding's contract.
+
+## Worked example and failure modes
+
+If a subprocess prints a debug message to stdout amid JSON-RPC records, the client may misparse the frame. If an HTTP stream disconnects after a tool action, the client cannot infer that the action failed. Record request and operation IDs and reconcile effects before retry.
+
+## Production practice
+
+Use a local subprocess mock for newline frames and HTTP fixture for request-scoped events; inject malformed UTF-8, missing metadata and unexpected EOF.
+
+## Summary
+
+Apply the protocol contract at the trusted application boundary and independently verify outcomes with representative fixtures.
+
+

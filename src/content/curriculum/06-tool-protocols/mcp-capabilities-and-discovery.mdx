@@ -1,0 +1,42 @@
+---
+lessonId: "D6.04"
+domainId: "M06"
+slug: "mcp-capabilities-and-discovery"
+title: "MCP capabilities and discovery"
+level: "Intermediate"
+estimatedMinutes: 25
+prerequisites: ["D6.02"]
+objectives: ["Explain capability declaration and the associated protocol boundary.","Implement and verify mcp capabilities and discovery with deterministic fixtures."]
+glossary: [{"term":"Capability declaration","definition":"Structured metadata advertising a supported feature under a protocol revision."},{"term":"Contract","definition":"Explicit agreed behavior and message shape between components."}]
+visualizationIds: ["protocol"]
+quiz: [{"question":"What distinguishes tools from resources?","options":["Tools are invocable capabilities; resources are addressable data","Both are always model weights","Resources always write data"],"answer":0,"explanation":"Load descriptions for available features, retain their provenance and schemas, and expose only allowed operations to the model. For supported server tools, tools/list discovers descriptions and tools/call invokes an approved named tool. A protocol client should distinguish unsupported feature, invalid parameters, authorization denial and execution failure."},{"question":"Does discovery grant access?","options":["Yes, always","No, authorization is separate","Only when a server name is known"],"answer":1,"explanation":"A server publishes search_docs and create_ticket. A read-only user is permitted search_docs only, even if the other tool is discoverable. An extension requiring a client capability should be selected only if the current client supports it. For older server-initiated sampling, elicitation or roots, consult that revision instead of assuming legacy message directions apply to modern MCP."},{"question":"What should unsupported extensions cause?","options":["Explicit unsupported-feature handling","Silent undefined behavior","Unlimited fallback"],"answer":0,"explanation":"Tool discovery supplies named operations and input schemas. Resources provide addressable data, while prompts provide reusable prompt templates. Their exact methods, metadata and extension contracts depend on the pinned MCP revision. Modern 2026-07-28 protocol messages carry version and capability metadata per request; legacy revisions negotiated them during initialization."}]
+lab: {"task":"Implement discovery and typed invocation with unsupported-feature tests.","acceptance":["Validate tool schemas and capability metadata.","Verify unavailable or forbidden features are denied."],"solution":"Create a fake discovery response and registry filtered by host policy; test invocation success, unknown capability, malformed args and cross-scope resources."}
+references: [{"title":"MCP Tools","url":"https://modelcontextprotocol.io/specification/2026-07-28/server/tools","author":"MCP project","type":"Primary source","version":"2026-07-28","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+**Capability declaration.** Structured metadata advertising a supported feature under a protocol revision.
+
+Tool discovery supplies named operations and input schemas. Resources provide addressable data, while prompts provide reusable prompt templates. Their exact methods, metadata and extension contracts depend on the pinned MCP revision. Modern 2026-07-28 protocol messages carry version and capability metadata per request; legacy revisions negotiated them during initialization.
+
+## Mechanism and message contract
+
+Load descriptions for available features, retain their provenance and schemas, and expose only allowed operations to the model. For supported server tools, tools/list discovers descriptions and tools/call invokes an approved named tool. A protocol client should distinguish unsupported feature, invalid parameters, authorization denial and execution failure.
+
+## Worked example and failure modes
+
+A server publishes search_docs and create_ticket. A read-only user is permitted search_docs only, even if the other tool is discoverable. An extension requiring a client capability should be selected only if the current client supports it. For older server-initiated sampling, elicitation or roots, consult that revision instead of assuming legacy message directions apply to modern MCP.
+
+## Production practice
+
+Create a fake discovery response and registry filtered by host policy; test invocation success, unknown capability, malformed args and cross-scope resources.
+
+## Summary
+
+Apply the protocol contract at the trusted application boundary and independently verify outcomes with representative fixtures.
+
+

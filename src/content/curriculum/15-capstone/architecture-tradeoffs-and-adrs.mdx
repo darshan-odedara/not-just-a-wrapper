@@ -1,0 +1,51 @@
+---
+lessonId: "M15.X01"
+domainId: "M15"
+slug: "architecture-tradeoffs-and-adrs"
+title: "Architecture tradeoffs and ADRs"
+level: "Advanced"
+estimatedMinutes: 25
+prerequisites: ["D4.10","D7.06","D7.09"]
+objectives: ["Explain failure domain in the production AI system.","Implement and measure architecture tradeoffs and adrs against a controlled fixture."]
+glossary: [{"term":"Failure domain","definition":"A set of components that may fail together or share a common dependency."},{"term":"Fixture","definition":"Controlled input and environment for repeatable testing."}]
+visualizationIds: ["infra"]
+quiz: [{"question":"What determines steady-state average work in progress?","options":["Arrival rate times time in system","Price alone","Token ID"],"answer":0,"explanation":"Choose hosted versus self-managed model execution, synchronous versus durable processing and deterministic control versus dynamic agents. Tradeoffs depend on workload, security boundaries, skills, reliability targets and support costs. Capacity planning uses arrival rates and resource demand rather than request count alone."},{"question":"What should an ADR preserve?","options":["Only selected tool name","Assumptions and rejected options","Private model reasoning"],"answer":1,"explanation":"A workload averages 2 requests/sec with 5 seconds of active service time; under steady-state assumptions about 10 requests are active on average. A single worker with concurrency 2 cannot meet that demand by itself. Add capacity for burst and tail behavior; model token throughput, queue waiting and dependency quotas must also be considered."},{"question":"Why separate failure domains?","options":["Limit correlated outages and understand dependencies","Increase prompt length","Avoid all tests"],"answer":0,"explanation":"Record failure domains, recovery behavior and operational ownership. Include explicit assumptions and alternatives in ADRs. Revisit the decision when usage, provider contracts or data residency requirements change."}]
+lab: {"task":"Write ADRs and capacity model for capstone.","acceptance":["Compare failure domains, latency, cost and operational overhead."],"solution":"Use workload rates and service times, estimate concurrency and deployment needs, then document uncertainty and recovery paths."}
+references: [{"title":"Service Level Objectives","url":"https://sre.google/sre-book/service-level-objectives/","author":"Google SRE","type":"Primary source","version":"2016","verifiedAt":"2026-12-19","status":"verified"},{"title":"Harness design for long-running apps","url":"https://www.anthropic.com/research/harness-design-long-running-apps","author":"Anthropic","type":"Primary source","version":"2026-03-24","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+**Failure domain.** A set of components that may fail together or share a common dependency.
+
+Choose hosted versus self-managed model execution, synchronous versus durable processing and deterministic control versus dynamic agents. Tradeoffs depend on workload, security boundaries, skills, reliability targets and support costs. Capacity planning uses arrival rates and resource demand rather than request count alone.
+
+## Mechanism and worked example
+
+A workload averages 2 requests/sec with 5 seconds of active service time; under steady-state assumptions about 10 requests are active on average. A single worker with concurrency 2 cannot meet that demand by itself. Add capacity for burst and tail behavior; model token throughput, queue waiting and dependency quotas must also be considered.
+
+## Failure modes and production relevance
+
+Record failure domains, recovery behavior and operational ownership. Include explicit assumptions and alternatives in ADRs. Revisit the decision when usage, provider contracts or data residency requirements change.
+
+## Runnable Python fixture
+
+Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+```python
+def mean_active_jobs(arrivals_per_second, mean_time_seconds):
+    return arrivals_per_second * mean_time_seconds
+
+assert mean_active_jobs(2, 5) == 10
+# This is a steady-state mean, not a tail-latency or burst guarantee.
+```
+
+## Summary
+
+Explain failure domain in the production AI system. Use the exercise to verify the numerical or operational consequence against a controlled environment.
+
+
+

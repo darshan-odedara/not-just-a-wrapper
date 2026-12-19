@@ -1,0 +1,54 @@
+---
+lessonId: "D8.02"
+domainId: "M12"
+slug: "metrics-and-statistics"
+title: "Metrics and statistics"
+level: "Advanced"
+estimatedMinutes: 25
+prerequisites: ["D8.01"]
+objectives: ["Explain confidence interval in the production AI system.","Implement and measure metrics and statistics against a controlled fixture."]
+glossary: [{"term":"Confidence interval","definition":"A range produced by a statistical procedure with specified repeated-sampling coverage under its assumptions."},{"term":"Fixture","definition":"Controlled input and environment for repeatable testing."}]
+visualizationIds: ["stats"]
+quiz: [{"question":"What is pass@k?","options":["At least one success among k attempts","All attempts succeed","Mean tokens"],"answer":0,"explanation":"Success rate is successes divided by attempts. Accuracy, precision, recall and F1 measure different outcomes; use class-specific metrics for imbalance. Repeated trials estimate stochastic variation, but correlated trials and tasks violate simple independence assumptions. Pass@k asks whether at least one of k attempts succeeds; pass^k asks if all k succeed."},{"question":"What is pass^k?","options":["Only one succeeds","All k attempts succeed","Median latency"],"answer":1,"explanation":"If independent attempts each have success probability 0.8, pass@3 = 1 - (0.2)^3 = 0.992 and pass^3 = 0.8^3 = 0.512. They measure distinct user experiences. For 80 successes of 100 Bernoulli trials, a normal approximation gives standard error sqrt(0.8*0.2/100)=0.04 and approximate 95% interval 0.722–0.878; Wilson or exact intervals are preferable near boundaries or with small samples."},{"question":"What assumption matters for multiplying probabilities?","options":["Independent trials","Identical token IDs","Same UI theme"],"answer":0,"explanation":"Use paired comparisons when two configs run on identical tasks. Report uncertainty and per-stratum behavior rather than comparing single aggregate numbers. Do not treat attempts sharing environment and prompt history as independent."}]
+lab: {"task":"Compare two configs on paired tasks and report uncertainty.","acceptance":["Distinguish pass@k from pass^k; include per-task results."],"solution":"Simulate independent Bernoulli trials, compare estimates and intervals, then bootstrap task-level paired differences for the evaluation fixture."}
+references: [{"title":"Demystifying evals for AI agents","url":"https://www.anthropic.com/research/demystifying-evals-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2026-01-09","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+**Confidence interval.** A range produced by a statistical procedure with specified repeated-sampling coverage under its assumptions.
+
+Success rate is successes divided by attempts. Accuracy, precision, recall and F1 measure different outcomes; use class-specific metrics for imbalance. Repeated trials estimate stochastic variation, but correlated trials and tasks violate simple independence assumptions. Pass@k asks whether at least one of k attempts succeeds; pass^k asks if all k succeed.
+
+## Mechanism and worked example
+
+If independent attempts each have success probability 0.8, pass@3 = 1 - (0.2)^3 = 0.992 and pass^3 = 0.8^3 = 0.512. They measure distinct user experiences. For 80 successes of 100 Bernoulli trials, a normal approximation gives standard error sqrt(0.8*0.2/100)=0.04 and approximate 95% interval 0.722–0.878; Wilson or exact intervals are preferable near boundaries or with small samples.
+
+## Failure modes and production relevance
+
+Use paired comparisons when two configs run on identical tasks. Report uncertainty and per-stratum behavior rather than comparing single aggregate numbers. Do not treat attempts sharing environment and prompt history as independent.
+
+## Runnable Python fixture
+
+Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+```python
+def at_least_one(p, k):
+    return 1 - (1 - p) ** k
+
+def all_success(p, k):
+    return p ** k
+
+assert abs(at_least_one(.8, 3) - .992) < 1e-9
+assert abs(all_success(.8, 3) - .512) < 1e-9
+```
+
+## Summary
+
+Explain confidence interval in the production AI system. Use the exercise to verify the numerical or operational consequence against a controlled environment.
+
+
+
