@@ -31,8 +31,21 @@ Create an ephemeral workspace rooted in a permitted directory with explicit moun
 
 A tool proposes reading ../secret.txt from a workspace root. The executor resolves the target and rejects it before opening the file. A path prefix string match alone is insufficient against sibling directories or symlink escapes. Test both direct and indirect boundary violations.
 
+## Isolation model and controls
+
+Process-level isolation separates address spaces but may leave filesystem, network and OS credentials shared. Containers restrict namespaces and resources; misconfigured mounts or privileged capabilities can remove those restrictions. MicroVMs add a virtualized boundary, but still need credential, storage, orchestration and networking controls. Choose the boundary to match whether the code is trusted, untrusted or potentially adversarial.
+
+At the API boundary, declare allowed workspace roots and command capability. At the OS boundary, enforce identity, mounts, read/write access, CPU/memory/process limits, timeouts and network policy. Avoid placing secrets in files or environment variables visible to arbitrary child processes. Use isolated, ephemeral inputs and collect only intended artifacts. If the process can spawn descendants, cancellation must terminate or contain the whole execution group.
+
+## Verification and cleanup
+
+Test a read of a known workspace fixture, an attempted traversal, a symlink reference outside the root, oversized output and a task exceeding a synthetic deadline. A path normalization helper can catch mistakes but should not substitute for the operating system's enforced access rules. Handle Windows and POSIX path semantics explicitly, especially case sensitivity, reparse points and device paths.
+
+A successful execution ends with known exit status, bounded stdout/stderr and declared artifacts. A timed-out execution records an explicit incomplete result and performs cleanup. Shared artifacts should not be deleted during cleanup simply because a temporary work directory references them. Track artifact ownership and immutable IDs separately from disposable workspace paths.
+
 ## Summary
 
 Explain sandbox and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
+
 
 

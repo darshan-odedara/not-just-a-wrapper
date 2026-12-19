@@ -35,8 +35,29 @@ A 1,000-token document split into 200-token windows with 50-token overlap has st
 
 Overlap increases index size, can produce duplicate results and consumes context. Deduplicate retrieved spans and prefer coherent source boundaries. Evaluate with labeled questions requiring scattered evidence, exact identifiers and long explanations. Record recall at a fixed retrieval budget.
 
+## Runnable Python fixture
+
+Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+```python
+def chunks(tokens, size, overlap):
+    if not 0 <= overlap < size:
+        raise ValueError("Overlap must be less than size")
+    result = []
+    for start in range(0, len(tokens), size - overlap):
+        result.append((start, tokens[start:start + size]))
+        if start + size >= len(tokens):
+            break
+    return result
+
+pieces = chunks(list(range(1000)), 200, 50)
+assert len(pieces) == 7
+assert sum(len(words) for _, words in pieces) == 1300
+```
+
 ## Summary
 
 Compare fixed, semantic and structural chunking. The lab below lets you test these tradeoffs with labeled fixtures and transparent intermediate results.
+
 
 

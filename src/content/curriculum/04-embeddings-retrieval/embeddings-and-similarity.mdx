@@ -35,8 +35,29 @@ For a=(1,0), b=(1,1) the dot product is 1, norms are 1 and sqrt(2), and cosine i
 
 Check for zero vectors, consistent embedding dimensions and model versions. A change of model creates a different vector space even at the same dimension; re-embed documents and switch indexes coherently. A 2D or 3D diagram represents toy geometry or a projection, not the full semantic landscape. Measure retrieval on actual labeled queries.
 
+## Runnable Python fixture
+
+Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+```python
+from math import sqrt
+
+def cosine(a, b):
+    if len(a) != len(b) or not a:
+        raise ValueError("Vector dimensions differ or are empty")
+    norm_a = sqrt(sum(x * x for x in a))
+    norm_b = sqrt(sum(x * x for x in b))
+    if norm_a == 0 or norm_b == 0:
+        raise ValueError("Cosine of zero vector is undefined")
+    return sum(x * y for x, y in zip(a, b)) / (norm_a * norm_b)
+
+assert abs(cosine([1, 0], [1, 1]) - 1/sqrt(2)) < 1e-9
+assert cosine([1, 0], [0, 1]) == 0
+```
+
 ## Summary
 
 Calculate cosine similarity and Euclidean distance. The lab below lets you test these tradeoffs with labeled fixtures and transparent intermediate results.
+
 
 

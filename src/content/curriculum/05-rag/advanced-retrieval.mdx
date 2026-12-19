@@ -35,8 +35,36 @@ Given service A owns endpoint E, endpoint E writes table T, and table T contains
 
 Entity resolution errors create wrong relationships, and summarization can lose edge details. Use graph provenance and freshness, test against a simple search baseline, and bound traversal depth. For SQL, use least-privilege read-only access and validated query shapes, plus time and row limits.
 
+## Runnable Python fixture
+
+Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+```python
+from collections import deque
+
+graph = {"service-a": ["endpoint-e"], "endpoint-e": ["table-t"],
+         "table-t": ["customer-data"], "customer-data": []}
+
+def walk(start, max_depth):
+    seen = {start}
+    queue = deque([(start, 0)])
+    while queue:
+        node, depth = queue.popleft()
+        if depth == max_depth:
+            continue
+        for child in graph[node]:
+            if child not in seen:
+                seen.add(child)
+                queue.append((child, depth + 1))
+    return seen
+
+assert "customer-data" not in walk("service-a", 2)
+assert "customer-data" in walk("service-a", 3)
+```
+
 ## Summary
 
 Choose retrieval structures appropriate to question shape. The lab below lets you test these tradeoffs with labeled fixtures and transparent intermediate results.
+
 
 

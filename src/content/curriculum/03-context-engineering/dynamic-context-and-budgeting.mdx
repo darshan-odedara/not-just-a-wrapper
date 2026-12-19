@@ -35,8 +35,42 @@ The input budget is 5,000 tokens. Policy, tools and the query consume 2,000. Thr
 
 A truncated record may contain incomplete instructions or unparseable tool data. Trim at structured boundaries, retain source IDs, and never silently truncate authorization constraints. Allow for formatting overhead and monitor actual usage.
 
+## Runnable Python fixture
+
+Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+```python
+from dataclasses import dataclass
+
+@dataclass(frozen=True)
+class Block:
+    source: str
+    tokens: int
+    required: bool
+    priority: int
+
+def allocate(blocks, budget):
+    chosen = [b for b in blocks if b.required]
+    used = sum(b.tokens for b in chosen)
+    if used > budget:
+        raise ValueError("Required context exceeds capacity")
+    optional = sorted((b for b in blocks if not b.required),
+                      key=lambda b: b.priority, reverse=True)
+    for block in optional:
+        if used + block.tokens <= budget:
+            chosen.append(block)
+            used += block.tokens
+    return chosen
+
+blocks = [Block("policy", 70, True, 0),
+          Block("doc-a", 100, False, 5),
+          Block("doc-b", 40, False, 2)]
+assert [b.source for b in allocate(blocks, 180)] == ["policy", "doc-a"]
+```
+
 ## Summary
 
 Calculate a hard input budget and reserve output tokens by applying the mechanism above to a versioned test fixture. The engineering exercise develops the implementation and verifies the behavior at the application boundary.
+
 
 

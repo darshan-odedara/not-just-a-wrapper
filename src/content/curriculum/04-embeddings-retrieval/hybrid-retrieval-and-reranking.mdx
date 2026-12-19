@@ -35,8 +35,27 @@ With k=60, passage P ranked 1 and 5 gets 1/61+1/65≈0.03178. Passage Q ranked 2
 
 Reranking cannot recover passages absent from the candidate set. Measure retrieval recall before reranking and final NDCG or task success. Deduplicate overlapping chunks, preserve citations and set a bounded candidate count to control latency.
 
+## Runnable Python fixture
+
+Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+```python
+from collections import defaultdict
+
+def reciprocal_rank_fusion(rankings, constant=60):
+    scores = defaultdict(float)
+    for ranking in rankings:
+        for rank, doc in enumerate(dict.fromkeys(ranking), start=1):
+            scores[doc] += 1 / (constant + rank)
+    return sorted(scores.items(), key=lambda item: (-item[1], item[0]))
+
+result = reciprocal_rank_fusion([["P", "Q"], ["R", "P"]])
+assert result[0][0] == "P"
+```
+
 ## Summary
 
 Combine heterogeneous ranking lists using RRF. The lab below lets you test these tradeoffs with labeled fixtures and transparent intermediate results.
+
 
 

@@ -51,9 +51,22 @@ assert [e["seq"] for e in replay_after(1)] == [2, 3]
 assert sha256(artifact).hexdigest() == events[1]["checksum"]
 ```
 
+## Event and artifact contracts
+
+A run event may have fields run_id, sequence, timestamp, event type and a bounded payload. An artifact record contains artifact ID, run and tenant ownership, media type, size, checksum, content location, creation time and retention class. The event refers to the artifact by ID rather than embedding large file bytes. Validate access on each artifact retrieval because the viewer's permissions may change.
+
+Use a uniqueness constraint on (run_id, sequence) to prevent ambiguous ordering. Create an event and the associated state change in one transaction where practical. When a blob store cannot participate in that transaction, write an immutable object, validate its checksum and create metadata only after it is complete. Add cleanup for orphaned blobs. If an event refers to an object that is unavailable, return an explicit artifact retrieval error instead of inventing content.
+
+## Reconnect and live stream
+
+When a browser connects, read the last acknowledged event cursor and retrieve events after that cursor. A live subscription can race with replay; avoid gaps by starting from a high-water mark or by using a durable position-aware stream. Client handling should idempotently apply updates by sequence and detect gaps. During reconnect, it is acceptable to receive overlapping events; it is unsafe to infer that an absent event proves work did not happen.
+
+For instance, if the client rendered event 12 before disconnect and the run appended events 13–16 in the meantime, reconnect starts after 12 and retrieves 13, 14, 15 and 16. If event 14 happens to arrive twice, the client deduplicates it. A separate request to cancel work should update run state through the control plane, not rely on closing the viewing connection.
+
 ## Summary
 
 Explain artifact and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
+
 
 
 

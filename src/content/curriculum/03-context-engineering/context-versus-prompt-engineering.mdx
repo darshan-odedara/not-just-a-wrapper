@@ -35,8 +35,39 @@ Suppose instructions need 700 tokens, the current question 100, tools 900 and ev
 
 A role label is a model-facing signal. It does not grant actual permissions. A good context pipeline marks provenance, maintains stable schemas and testable ordering, and validates any model-proposed action against the caller’s authority. Test retrieval quality and the final answer separately so you can identify whether the wrong facts reached the model.
 
+## Runnable Python fixture
+
+Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+```python
+from dataclasses import dataclass
+
+@dataclass(frozen=True)
+class Evidence:
+    source_id: str
+    tenant_id: str
+    text: str
+
+def assemble(tenant_id, question, evidence):
+    return {
+        "policy": "Answer from authorized evidence.",
+        "question": question,
+        "evidence": [
+            {"source": item.source_id, "text": item.text}
+            for item in evidence if item.tenant_id == tenant_id
+        ],
+    }
+
+payload = assemble("A", "What changed?", [
+    Evidence("doc-1", "A", "Terms changed."),
+    Evidence("doc-2", "B", "Private data."),
+])
+assert [item["source"] for item in payload["evidence"]] == ["doc-1"]
+```
+
 ## Summary
 
 Identify context components and their provenance by applying the mechanism above to a versioned test fixture. The engineering exercise develops the implementation and verifies the behavior at the application boundary.
+
 
 

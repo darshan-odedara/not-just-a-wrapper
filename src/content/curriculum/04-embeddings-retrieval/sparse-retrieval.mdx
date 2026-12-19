@@ -35,8 +35,36 @@ With N=100, df=5, IDF is log(1+95.5/5.5)≈2.91. A term appearing twice in an av
 
 Token analysis affects case, punctuation, stemming and identifiers. A field containing exact request IDs may require a keyword index rather than a standard text analyzer. Measure selected relevance metrics and avoid using raw scores from different indexes as directly comparable probabilities.
 
+## Runnable Python fixture
+
+Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+```python
+from collections import Counter
+from math import log
+
+def bm25(query, documents, k1=1.2, b=0.75):
+    counts = [Counter(doc.split()) for doc in documents]
+    average_length = sum(sum(c.values()) for c in counts) / len(counts)
+    scores = []
+    for document in counts:
+        length = sum(document.values())
+        score = 0.0
+        for term in set(query.split()):
+            f = document[term]
+            df = sum(term in c for c in counts)
+            idf = log(1 + (len(counts) - df + .5) / (df + .5))
+            score += idf * f * (k1 + 1) / (f + k1 * (1-b+b*length/average_length))
+        scores.append(score)
+    return scores
+
+scores = bm25("E_42", ["E_42 failure", "network failure", "E_11"])
+assert max(range(len(scores)), key=scores.__getitem__) == 0
+```
+
 ## Summary
 
 Explain inverted indexes, TF-IDF and BM25. The lab below lets you test these tradeoffs with labeled fixtures and transparent intermediate results.
+
 
 

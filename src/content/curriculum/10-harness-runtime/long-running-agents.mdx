@@ -31,8 +31,21 @@ An agent has implemented two feature slices and a third test fails. Save commit 
 
 Use small independently verifiable increments, persist completed state and avoid resetting progress because model context resets. Keep retries and budgets run-scoped. Recovery routines should check external effects and workspace state rather than replaying every command.
 
+## Designing a durable handoff
+
+A handoff should contain stable keys rather than a long prose claim about progress. Use a structured record containing task revision, completed acceptance criteria, current artifacts with checksums or source references, next actions, unresolved failures, policy constraints and outstanding approvals. The next session reads the authoritative source and verifies a small set of critical facts before continuing.
+
+A practical coding example is a feature with four slices: schema, repository, API and UI. After schema/repository completion, save the actual versioned diff and migration tests. If the API implementation is interrupted, the next worker can determine the intended next slice from the ledger, inspect the current repository, run the recorded targeted tests and reconcile the checklist. If a checklist entry contradicts the observed state, update it to match reality.
+
+## Context refresh versus checkpoint recovery
+
+A context refresh retains the same run and replaces input messages. A worker crash loses process state and requires persistent checkpoints. Treat these independently: a worker can refresh context while keeping a live lease, whereas a restarted worker may need to reacquire ownership before writing. Stable artifact IDs and event cursors keep progress available in either case. A model summary is a view over the state, never the only source of truth.
+
+Set run-level budget expiry and per-step deadlines. Avoid an unlimited restart loop. Track cumulative attempts and costs across sessions. If a tool call outcome is uncertain after crash, reconcile against the external service before any new effect. Persist failed test evidence and use fresh environment inspection because dependencies and working tree state can change between sessions.
+
 ## Summary
 
 Explain checkpoint and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
+
 
 

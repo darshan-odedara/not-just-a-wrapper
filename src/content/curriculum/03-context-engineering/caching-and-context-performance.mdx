@@ -35,8 +35,26 @@ A request repeats 1,000 stable input tokens plus 200 new ones. An exact-prefix c
 
 Record cache-hit rates, stale-answer rate, input latency and cost. Embedding similarity alone cannot distinguish “allowed” from “not allowed” reliably enough for authorization decisions. Never cache permissions across scope by query text alone. Respect provider cache retention and privacy contracts.
 
+## Runnable Python fixture
+
+Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+```python
+import hashlib
+import json
+
+def cache_key(tenant, model_version, policy_version, query):
+    data = [tenant, model_version, policy_version, query]
+    canonical = json.dumps(data, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(canonical.encode()).hexdigest()
+
+assert cache_key("A", "m1", "p1", "price") != cache_key("B", "m1", "p1", "price")
+assert cache_key("A", "m1", "p1", "price") != cache_key("A", "m1", "p2", "price")
+```
+
 ## Summary
 
 Compare exact-prefix, response and semantic caching by applying the mechanism above to a versioned test fixture. The engineering exercise develops the implementation and verifies the behavior at the application boundary.
+
 
 

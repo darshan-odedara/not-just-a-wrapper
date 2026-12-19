@@ -35,8 +35,27 @@ Imagine a 20,000-token transcript containing run_id R-7, branch feature/a, a fai
 
 Treat summaries as data with provenance and versioning. Do not compact away an unresolved decision or replace the environment's true state. Use retrieval for old artifact details, keep checksums and periodically compare summary fields with stored facts. Never reconstruct a missing remote-effect result by guesswork.
 
+## Runnable Python fixture
+
+Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+```python
+def verify_handoff(snapshot, handoff, required_fields):
+    return [field for field in required_fields
+            if field not in handoff or handoff[field] != snapshot[field]]
+
+snapshot = {"run_id": "R-7", "branch": "feature/a",
+            "tests": "failed", "approval": "pending"}
+handoff = {"run_id": "R-7", "branch": "feature/a",
+           "tests": "failed", "approval": "pending"}
+assert verify_handoff(snapshot, handoff, snapshot.keys()) == []
+handoff["approval"] = "granted"
+assert verify_handoff(snapshot, handoff, snapshot.keys()) == ["approval"]
+```
+
 ## Summary
 
 Distinguish lossy summaries from authoritative state by applying the mechanism above to a versioned test fixture. The engineering exercise develops the implementation and verifies the behavior at the application boundary.
+
 
 

@@ -46,9 +46,22 @@ assert not authorize(identity, {"tenant":"B", "operation":"read"})
 assert not authorize(identity, {"tenant":"A", "operation":"write"})
 ```
 
+## Policy inputs and decision structure
+
+Represent an action using a trusted caller ID, tenant, task scope, tool name, operation, canonical resource identifier, validated arguments, effect classification and run ID. The policy engine returns allow, deny or approval-required along with the applicable rule and reason. The tool's schema is useful for parsing and validation but provides no access control by itself.
+
+For example, a repository reader has scope to read files under project A. A patch tool checks that its target resolves within the same permitted project, that the caller holds write permission, that the expected content still matches and that the action satisfies any approval rule. A shell tool that can reach the same resource must enforce an equivalent boundary. Otherwise an agent could bypass restrictions by selecting the alternate interface.
+
+## Dynamic policy and approval
+
+Permissions may be revoked between scheduling and execution. Evaluate current policy at the point of action and again after a paused approval resumes. Approval records should bind exact arguments or an action digest, actor, expiry, policy version and run identity. A stale or changed payload requires a new authorization decision. Denials must be returned to the model as bounded, actionable errors without exposing the secrets used to decide them.
+
+Test the policy engine without a model by injecting proposals covering unknown capabilities, cross-tenant resources, expired grants, stale approvals, unsupported destinations and path escapes. Assert both the decision and the fake executor's invocation count. A rejection message is weak evidence if an unauthorized side effect already occurred.
+
 ## Summary
 
 Explain policy decision and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
+
 
 
 

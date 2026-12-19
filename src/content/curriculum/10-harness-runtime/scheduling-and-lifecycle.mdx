@@ -56,9 +56,22 @@ assert not lease.may_commit("A", first)
 assert lease.may_commit("B", second)
 ```
 
+## Queue selection and resource budgets
+
+A scheduler picks eligible work using availability time, priority, tenant fairness, resource requirements and cancellation state. Distinguish admitted queue size from worker active concurrency. A run waiting for approval should usually release its compute slot while preserving durable state. Maintain model-call budget, time budget, tool count and resource bounds across retries rather than resetting them on every attempt.
+
+An example control-plane claim can atomically select a queued step, set its worker ID, lease expiry and increment fencing token. The worker periodically renews its lease only if the ownership token still matches. Completion writes must also compare that token. A database transaction protects the claim and persisted state; an external tool may separately require an idempotency key.
+
+## Failure injection and fairness
+
+Inject a worker stop after leasing, after recording intent, after remote execution and after persisting the result before acknowledgement. On reassigning expired work, the new worker reconstructs from current state, checks committed effects and avoids unnecessary repetition. If the previous worker returns before observing cancellation, its stale token prevents a local commit. A remote service without fencing must enforce operation identity or reconciliation.
+
+A single tenant sending thousands of long-running requests can monopolize a shared queue. Per-tenant admission limits and weighted scheduling improve fairness. Monitor queue age by tenant, active leases, retry counts, cancellation latency and percentage of tasks meeting the deadline. Model and GPU capacity vary with sequence length, so use measured resource demand rather than only task counts.
+
 ## Summary
 
 Explain lease and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
+
 
 
 

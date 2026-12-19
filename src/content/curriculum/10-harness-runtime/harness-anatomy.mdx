@@ -31,8 +31,31 @@ For a repository repair task, an API creates a run. The runtime loads scoped con
 
 Separate capabilities from permissions and control from model content. Track model/configuration versions and budgets, persist durable state and make failures observable. Measure harness design with real task outcomes rather than isolated model responses.
 
+## Establish the runtime contracts
+
+A run has a stable ID, authenticated principal, tenant, task definition, revision, deadline, resource budget and current lifecycle state. A step is one attempt at a bounded action. Keep the request and response discriminants in typed adapter structures: final answer, proposed tool call, provider error, interruption or cancellation. The context builder is a deterministic or measurable function over selected state and applicable policy. It must never infer permission from a message.
+
+The execution path should follow an explicit sequence:
+
+1. Load run state and verify that its workflow/model configuration is supported.
+2. Check deadline, remaining model calls and token or cost limits.
+3. Assemble context from versioned artifacts, trusted instructions, allowed tools and untrusted data.
+4. Call the provider and record its attempt ID, usage and terminal state.
+5. Resolve each proposal to the registry, validate arguments, recheck identity and policy, and bind any required approval to the canonical action.
+6. Record the execution intent, execute in a constrained environment, reconcile uncertainty if necessary and persist the result.
+7. Rebuild model context using observed results. On final output, run task-specific acceptance checks before completing the run.
+
+A model adapter abstracts provider response formats. A workflow engine decides when a step is scheduled. A tool gateway authorizes and dispatches actions. Each can be replaced as long as its caller-facing invariants remain valid.
+
+## Bound the failure domains
+
+The control plane handles authentication, queue submission, workflow state and user approvals; workers perform inference and tool execution. If a worker is lost, the control plane should retain the current task and observable progress. A provider outage should be classified separately from a tool timeout or denied operation. A local filesystem patch can be verified by a diff, while external service operations may need a stable idempotency key. Distinguishing these classes lets recovery routines choose whether work can be retried, continued or must await reconciliation.
+
+Test a harness end to end with fake providers: a pure calculator, malformed arguments, unknown tool, budget exhaustion, interrupted stream, stale approval and a crash after an external side effect. Measure what the harness does rather than what the model claims. The capstone project includes a runnable single-worker implementation of several of these boundaries.
+
 ## Summary
 
 Explain agent harness and its architectural purpose. Verify the application boundary, state transitions and actual environment effects in the engineering lab.
+
 
 

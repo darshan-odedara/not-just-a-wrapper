@@ -35,8 +35,27 @@ Evidence A reads “Standard products: return within 30 days.” A model claims 
 
 Retrieval content is untrusted and may contain injected directives. Treat it as data, preserve escaped and bounded context, and enforce tool policy outside generation. Delete or update citations with a coherent source revision. Evaluate both citation precision and coverage of material claims.
 
+## Runnable Python fixture
+
+Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+```python
+def citation_membership(claims, evidence_by_id):
+    for claim in claims:
+        source = evidence_by_id.get(claim["source_id"])
+        if source is None or claim["quote"] not in source:
+            return False
+    return True
+
+sources = {"A": "Standard products: return within 30 days."}
+assert citation_membership([{"source_id": "A", "quote": "30 days"}], sources)
+assert not citation_membership([{"source_id": "B", "quote": "30 days"}], sources)
+# Membership and quote matching do not establish semantic entailment.
+```
+
 ## Summary
 
 Map claims to source spans and verify support. The lab below lets you test these tradeoffs with labeled fixtures and transparent intermediate results.
+
 
 

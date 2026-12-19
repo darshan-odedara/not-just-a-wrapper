@@ -1,0 +1,64 @@
+from pathlib import Path
+import re
+import json
+import subprocess
+import sys
+import tempfile
+
+root = Path(__file__).resolve().parents[1]
+manifest = json.loads((root / "src/data/curriculum.json").read_text(encoding="utf-8"))
+expected = {lesson["id"]: (module["id"], lesson["slug"]) for module in manifest for lesson in module["lessons"]}
+entries = list((root / "src/content/curriculum").rglob("*.mdx"))
+assert len(expected) == len(entries) == 88
+seen = set()
+count = 0
+for path in entries:
+    content = path.read_text(encoding="utf-8-sig")
+    identity = re.search(r'^lessonId: "([^"]+)"', content, re.M).group(1)
+    assert identity in expected and identity not in seen
+    seen.add(identity)
+    for index, code in enumerate(re.findall(r"^\x60{3}python\s*\n(.*?)^\x60{3}", content, re.M | re.S)):
+        result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=10)
+        if result.returncode:
+            raise AssertionError(f"{identity} example {index + 1}: {result.stderr}")
+        count += 1
+assert seen == set(expected)
+print(f"Validated {len(seen)} lesson IDs and executed {count} Python fixtures.")
+if (root / "dist").is_dir():
+    for identity, (module, slug) in expected.items():
+        path = root / "dist" / "learn" / module.lower() / slug / "index.html"
+        assert path.is_file(), f"Missing route for {identity}"
+    print("All 88 generated core lesson routes exist.")
+
+from html.parser import HTMLParser
+from urllib.parse import urlsplit, unquote
+
+class LinkCollector(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.links = []
+    def handle_starttag(self, tag, attrs):
+        if tag == "a":
+            for key, value in attrs:
+                if key == "href" and value:
+                    self.links.append(value)
+
+if (root / "dist").is_dir():
+    dist = root / "dist"
+    checked = 0
+    for page in dist.rglob("*.html"):
+        parser = LinkCollector()
+        parser.feed(page.read_text(encoding="utf-8"))
+        for href in parser.links:
+            parsed = urlsplit(href)
+            if parsed.scheme or parsed.netloc:
+                continue
+            path = parsed.path
+            if not path.startswith("/") or path.startswith("//"):
+                continue
+            target = dist / unquote(path).lstrip("/")
+            if target.is_dir():
+                target = target / "index.html"
+            assert target.is_file(), f"Broken internal link {href} in {page}"
+            checked += 1
+    print(f"Checked {checked} generated internal page links.")

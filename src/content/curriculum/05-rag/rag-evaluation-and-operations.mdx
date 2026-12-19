@@ -35,8 +35,28 @@ Five retrieved records contain relevant items at ranks 2 and 4; the corpus has t
 
 Separate retrieval failures from generator ignoring evidence, stale-source failures and unsupported claims. Log document version, query transformation, ranking, selected evidence IDs, generator revision and latency. Monitor drift and test deletion/freshness; small golden datasets have large uncertainty.
 
+## Runnable Python fixture
+
+Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+```python
+def ranking_metrics(ranked, relevant, k):
+    first = list(dict.fromkeys(ranked))[:k]
+    hits = len(set(first) & relevant)
+    reciprocal = next((1/rank for rank, item in enumerate(first, 1)
+                       if item in relevant), 0)
+    return hits/k, hits/len(relevant), reciprocal
+
+precision, recall, rr = ranking_metrics(["X", "A", "Y", "B", "Z"],
+                                        {"A", "B", "C"}, 5)
+assert precision == .4
+assert abs(recall - 2/3) < 1e-9
+assert rr == .5
+```
+
 ## Summary
 
 Calculate precision, recall, MRR and nDCG. The lab below lets you test these tradeoffs with labeled fixtures and transparent intermediate results.
+
 
 

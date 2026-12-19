@@ -35,8 +35,32 @@ A catalog of 100 skills with 40-token descriptions costs 4,000 tokens; including
 
 A skill may contain faulty or malicious instructions. Trust packages as configuration only after reviewing their provenance. Pin releases, restrict accessible paths, avoid unrestricted script execution, and test fallback when a requested capability is unavailable.
 
+## Runnable Python fixture
+
+Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+```python
+registry = {
+    ("extract", 1): {"description": "Extract fields", "detail": "Parse inputs."},
+    ("search", 2): {"description": "Find documents", "detail": "Use scoped index."},
+}
+
+def catalog():
+    return [{"id": key[0], "version": key[1], "description": entry["description"]}
+            for key, entry in registry.items()]
+
+def activate(skill_id, version, allowed):
+    if skill_id not in allowed:
+        raise PermissionError(skill_id)
+    return registry[(skill_id, version)]["detail"]
+
+assert catalog()[0]["description"] == "Extract fields"
+assert activate("search", 2, {"search"}) == "Use scoped index."
+```
+
 ## Summary
 
 Explain lazy disclosure of tools and procedures by applying the mechanism above to a versioned test fixture. The engineering exercise develops the implementation and verifies the behavior at the application boundary.
+
 
 
