@@ -1,0 +1,62 @@
+---
+lessonId: "M02.X01"
+domainId: "M02"
+slug: "provider-contracts-and-cancellation"
+title: "Provider contracts and cancellation"
+level: "Intermediate"
+estimatedMinutes: 25
+prerequisites: ["D5.02"]
+objectives: ["Distinguish stable request, conversation and idempotency identifiers.","Design explicit cancellation, retry and timeout policies."]
+glossary: [{"term":"Idempotency key","definition":"An identifier used by a service to recognize repeated operation intents."},{"term":"Cancellation","definition":"A request to stop local or remote ongoing work."}]
+visualizationIds: ["stream"]
+quiz: [{"question":"What does a request ID usually identify?","options":["A specific attempt for tracing","An authorized write","A unique user password"],"answer":0,"explanation":"Correlation IDs help diagnose a request attempt."},{"question":"Can closing a transport guarantee cancellation everywhere?","options":["Yes","No","Only on HTTP"],"answer":1,"explanation":"The remote provider may continue work depending on its API contract."},{"question":"What should happen after an ambiguous external side effect?","options":["Reconcile before retrying","Retry blindly","Ignore possible effects"],"answer":0,"explanation":"Local failure cannot prove a remote operation failed."}]
+lab: {"task":"Build a provider adapter with fixture contract tests.","acceptance":["Exercise timeout before first token, midstream interruption and cancellation.","Keep partial output separate from terminal outcomes."],"solution":"Model each attempt with request ID, stable operation key, deadline and event state. Cancel the task and invoke server-side cancellation where supported. Treat interrupted or ambiguous work as an explicit recoverable status."}
+references: [{"title":"Python asyncio tasks","url":"https://docs.python.org/3/library/asyncio-task.html","author":"Python","type":"Primary source","version":"3.15 documentation","verifiedAt":"2026-12-19","status":"verified"},{"title":"Streaming responses","url":"https://developers.openai.com/api/docs/guides/streaming-responses","author":"OpenAI","type":"Primary source","version":"Responses API, rolling","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Identity and lifetime
+
+A request ID correlates a particular transport attempt. A conversation or response ID identifies provider-managed state when supported. An idempotency key identifies a logical operation so repeated delivery can be deduplicated by a service that implements the corresponding contract. These identifiers serve different purposes, and their lifetime depends on the provider.
+
+A deadline is a wall-clock budget for the whole attempt. A per-operation timeout limits one await, often the next event. A cancellation can originate from the user, system budget, or parent task. Propagate that intent down to child requests and tools.
+
+## State machine
+
+An adapter can transition from pending to streaming, then to completed, failed, interrupted or cancelled. Completed requires a recognized successful terminal event. A network interruption after a model tool proposal is especially significant if the tool has already run. Track its outcome independently.
+
+```python
+import asyncio
+
+async def fake_provider():
+    await asyncio.sleep(2)
+    return "answer"
+
+async def run():
+    try:
+        async with asyncio.timeout(0.05):
+            return await fake_provider()
+    except TimeoutError:
+        return "timed out"
+
+assert asyncio.run(run()) == "timed out"
+```
+
+The timeout cancels the local await. This fixture does not contact a real provider. Remote work may continue if the service has no cancellation endpoint or if cancellation races with completion.
+
+## Retry decisions
+
+Classify errors. Invalid input and policy denials require changed input or authorization. Transient failures may permit a bounded retry with exponential backoff and jitter. Respect rate-limit hints. Retrying when no side effect happened is simpler than retrying after an ambiguous write.
+
+For an operation that generates an output, two attempts may diverge. Persist partial fragments with their attempt identifiers. If resumption is offered by the provider, honor its event IDs and retrieval semantics. Otherwise create a fresh attempt and avoid concatenating fragments from unrelated generations.
+
+## Testing the contract
+
+Use fake time and mock event streams. Inject failures before any bytes arrive, between text deltas, during tool argument assembly, and after a terminal event. Assert the final state and ensure cancellation prevents further locally initiated work. Record usage and request IDs even on failures when available.
+
+## Summary
+
+Reliable adapters make attempt identity, deadline, cancellation and partial state explicit. Retrying and resuming are provider contracts with consequences for correctness.
+

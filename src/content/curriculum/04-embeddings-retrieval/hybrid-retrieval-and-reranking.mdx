@@ -1,0 +1,42 @@
+---
+lessonId: "D3.06"
+domainId: "M04"
+slug: "hybrid-retrieval-and-reranking"
+title: "Hybrid retrieval and reranking"
+level: "Intermediate"
+estimatedMinutes: 25
+prerequisites: ["D3.04","D3.05"]
+objectives: ["Combine heterogeneous ranking lists using RRF.","Explain candidate retrieval and cross-encoder reranking."]
+glossary: [{"term":"RRF","definition":"Reciprocal rank fusion, a method of combining ranked result lists."},{"term":"Provenance","definition":"Recorded origin and identity of information."}]
+visualizationIds: ["fusion"]
+quiz: [{"question":"What does RRF combine?","options":["Ranks from multiple lists","Model weights","Only token counts"],"answer":0,"explanation":"Rank order makes incompatible score scales less problematic."},{"question":"Can reranking recover an absent candidate?","options":["Always","No","Only with larger temperature"],"answer":1,"explanation":"Reranking scores the supplied candidates."},{"question":"What distinguishes a cross-encoder?","options":["Joint scoring of query and document","Independent cache keys only","No text access"],"answer":0,"explanation":"Joint attention can model richer relevance interactions."}]
+lab: {"task":"Compare sparse, dense and hybrid ranks on labeled queries.","acceptance":["Calculate RRF with one-based ranks.","Measure candidate recall and final rank quality."],"solution":"Create two rank lists per query, deduplicate IDs, accumulate reciprocal terms in a dictionary, sort and rerank the top candidates. Compare all three modes against labels."}
+references: [{"title":"Reciprocal rank fusion","url":"https://www.elastic.co/docs/reference/elasticsearch/rest-apis/reciprocal-rank-fusion","author":"Elastic","type":"Primary source","version":"Online reference","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+Sparse retrieval handles exact terms; dense retrieval captures related meaning when wording differs. Hybrid retrieval combines evidence from both. Reranking then applies a stronger scoring model to a small candidate set.
+
+**RRF.** Reciprocal rank fusion, a method of combining ranked result lists.
+
+## Mechanism
+
+Collect top-k candidates from lexical and dense indexes under the same access constraints. Merge by stable document or passage IDs. RRF assigns each result sum(1/(k+rank)) across lists using ranks starting at one. Missing results contribute zero. A cross-encoder receives a query-document pair and estimates relevance jointly; it is expensive enough to use over fewer candidates.
+
+## Worked engineering example
+
+With k=60, passage P ranked 1 and 5 gets 1/61+1/65≈0.03178. Passage Q ranked 2 on only one list gets 1/62≈0.01613. P wins by combined support. Raw BM25 and cosine magnitudes are not directly comparable, while RRF uses their order.
+
+## Failure modes and production relevance
+
+Reranking cannot recover passages absent from the candidate set. Measure retrieval recall before reranking and final NDCG or task success. Deduplicate overlapping chunks, preserve citations and set a bounded candidate count to control latency.
+
+## Summary
+
+Combine heterogeneous ranking lists using RRF. The lab below lets you test these tradeoffs with labeled fixtures and transparent intermediate results.
+
+

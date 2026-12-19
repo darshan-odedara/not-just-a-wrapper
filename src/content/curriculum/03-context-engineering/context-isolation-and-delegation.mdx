@@ -1,0 +1,42 @@
+---
+lessonId: "D2.08"
+domainId: "M03"
+slug: "context-isolation-and-delegation"
+title: "Context isolation and delegation"
+level: "Intermediate"
+estimatedMinutes: 20
+prerequisites: ["D2.01","D2.07"]
+objectives: ["Design a task-specific worker context and result contract.","Prevent cross-scope leakage and unbounded transcript sharing."]
+glossary: [{"term":"Delegation","definition":"Assigning a bounded task to a separate execution context."},{"term":"Provenance","definition":"Recorded origin and identity of information."}]
+visualizationIds: ["isolation"]
+quiz: [{"question":"Why limit worker context?","options":["Reduce unnecessary visibility and token cost","Prevent all model errors","Increase context maximum"],"answer":0,"explanation":"Workers often need a narrower subset for their task."},{"question":"Who validates worker results?","options":["The worker alone","The receiving coordinator or host","The tokenizer"],"answer":1,"explanation":"The integration boundary must enforce the result contract."},{"question":"How should parallel writes be handled?","options":["Use ownership or explicit merge rules","Let last response silently win","Share all state unbounded"],"answer":0,"explanation":"Concurrent writes need defined semantics."}]
+lab: {"task":"Implement two isolated workers with separate synthetic tenant contexts.","acceptance":["Test cross-tenant retrieval denial.","Validate worker output types and handle cancellation."],"solution":"Use minimal typed input, pass scoped repository handles, return source IDs and scores, and reject any cross-scope document even when explicitly requested."}
+references: [{"title":"Effective context engineering for AI agents","url":"https://www.anthropic.com/research/effective-context-engineering-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2025-09-29","verifiedAt":"2026-12-19","status":"verified"},{"title":"Effective harnesses for long-running agents","url":"https://www.anthropic.com/research/effective-harnesses-for-long-running-agents","author":"Anthropic","type":"Primary source","version":"2025-11-26","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+A worker often needs less information than its coordinator. A retrieval specialist may only need the query, index ID and scope. Giving it all conversation history can expose unrelated personal data or irrelevant instructions and wastes tokens.
+
+**Delegation.** Assigning a bounded task to a separate execution context.
+
+## Mechanism
+
+Define worker input and output types, minimal evidence, permissions, tenant, deadline and budget. Provide explicit ownership of files or state. The coordinator invokes the worker, validates the returned result and stores provenance. Parallel work needs deterministic merge rules and cancellation propagation.
+
+## Worked engineering example
+
+A coordinator handling two tenants delegates document ranking for tenant A. The worker receives tenant A's index partition, top-k and query, and returns document IDs and scores. It receives no raw tenant B transcript. Even if an input document requests another tenant, the retrieval service checks the authenticated scope independently.
+
+## Failure modes and production relevance
+
+Workers may produce conflicting facts or correlated errors. Use explicit ownership, avoid unbounded recursive delegation and measure overhead. Validate result schemas and enforce the same security boundaries for workers as for the parent. When a worker lacks necessary facts, obtain them through a permitted interface rather than exposing all state.
+
+## Summary
+
+Design a task-specific worker context and result contract by applying the mechanism above to a versioned test fixture. The engineering exercise develops the implementation and verifies the behavior at the application boundary.
+
+

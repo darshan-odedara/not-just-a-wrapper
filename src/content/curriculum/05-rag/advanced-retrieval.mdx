@@ -1,0 +1,42 @@
+---
+lessonId: "D3.09"
+domainId: "M05"
+slug: "advanced-retrieval"
+title: "Advanced retrieval"
+level: "Intermediate"
+estimatedMinutes: 25
+prerequisites: ["D3.07","D3.08"]
+objectives: ["Choose retrieval structures appropriate to question shape.","Compare graph, relational and vector approaches."]
+glossary: [{"term":"GraphRAG","definition":"Retrieval-augmented methods that use extracted graph relationships or graph-derived summaries."},{"term":"Provenance","definition":"Recorded origin and identity of information."}]
+visualizationIds: ["graph"]
+quiz: [{"question":"Which task benefits from graph traversal?","options":["Multi-hop typed relationships","All arithmetic by default","Any text completion"],"answer":0,"explanation":"Graphs represent connected entities explicitly."},{"question":"What should accompany each edge?","options":["A secret API key","Provenance and freshness","An unverified guess"],"answer":1,"explanation":"Graph relationships need verifiable sources."},{"question":"For exact aggregates over structured rows, which is appropriate?","options":["Authorized SQL query","Unbounded model guessing","Random vector"],"answer":0,"explanation":"Relational query engines implement exact aggregation."}]
+lab: {"task":"Compare graph traversal versus vector search for relationship questions.","acceptance":["Provide source IDs for every traversed edge.","Report retrieval success and latency for both approaches."],"solution":"Build a small typed graph and adjacency traversal, compare results against simple vector ranking on labeled relationship and local-fact tasks."}
+references: [{"title":"From Local to Global: Graph RAG","url":"https://arxiv.org/abs/2404.16130","author":"Edge et al.","type":"Primary source","version":"v2 · 2025","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+Vector indexes excel at local similarity. Some questions instead require linking entities, aggregating facts across records or exact computation. Graph traversal, SQL and multimodal indexes can offer better structures for those tasks.
+
+**GraphRAG.** Retrieval-augmented methods that use extracted graph relationships or graph-derived summaries.
+
+## Mechanism
+
+Extract entities and relationships with provenance into a graph. For relationship questions, traverse typed edges and retrieve supporting records. For corpus-level summaries, graph approaches can aggregate communities or summaries. For exact numeric aggregates use an authorized relational query with bounded schemas. Multimodal retrieval may match images, captions or other representations. Agentic retrieval iterates when initial evidence is insufficient.
+
+## Worked engineering example
+
+Given service A owns endpoint E, endpoint E writes table T, and table T contains customer attributes, a relationship query “which service affects customer data?” is naturally expressed as a path A→E→T. A nearest-text search may retrieve separate records without explicitly joining them. The graph result should link every edge to supporting documents.
+
+## Failure modes and production relevance
+
+Entity resolution errors create wrong relationships, and summarization can lose edge details. Use graph provenance and freshness, test against a simple search baseline, and bound traversal depth. For SQL, use least-privilege read-only access and validated query shapes, plus time and row limits.
+
+## Summary
+
+Choose retrieval structures appropriate to question shape. The lab below lets you test these tradeoffs with labeled fixtures and transparent intermediate results.
+
+

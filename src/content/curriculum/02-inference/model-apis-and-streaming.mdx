@@ -1,0 +1,62 @@
+---
+lessonId: "D1.07"
+domainId: "M02"
+slug: "model-apis-and-streaming"
+title: "Model APIs and streaming"
+level: "Intermediate"
+estimatedMinutes: 25
+prerequisites: ["D1.05"]
+objectives: ["Trace typed message and response events.","Handle incremental UTF-8, terminal events, errors and aborts."]
+glossary: [{"term":"SSE","definition":"Server-sent events, a UTF-8 text event-stream format."},{"term":"Delta","definition":"An incremental fragment of output."}]
+visualizationIds: ["stream"]
+quiz: [{"question":"Is a streamed text fragment valid JSON automatically?","options":["No","Yes","Only for long prompts"],"answer":0,"explanation":"A fragment can split a JSON value or UTF-8 sequence."},{"question":"What indicates a reliable final response?","options":["The first delta","A terminal event and final validation","Any open socket"],"answer":1,"explanation":"A consumer must handle terminal success/error semantics."},{"question":"What should a client do on cancellation?","options":["Abort transport and request provider cancellation if supported","Always keep rendering","Retry forever"],"answer":0,"explanation":"Transport abort and provider execution lifetime can differ."}]
+lab: {"task":"Implement an adapter consuming mock SSE events with fragmented JSON.","acceptance":["Test split boundaries, incomplete streams, error events and cancellation.","Validate final output before use."],"solution":"Use an incremental UTF-8 decoder, buffer until complete SSE records, decode provider event payloads and maintain an explicit running/completed/failed/cancelled state. Never commit output from an incomplete stream."}
+references: [{"title":"Streaming API responses","url":"https://developers.openai.com/api/docs/guides/streaming-responses","author":"OpenAI","type":"Primary source","version":"Responses API, rolling","verifiedAt":"2026-12-19","status":"verified"},{"title":"Server-sent events","url":"https://html.spec.whatwg.org/multipage/server-sent-events.html","author":"WHATWG","type":"Primary source","version":"Living Standard, 2026-12-18","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Model request boundaries
+
+An API adapter converts application messages into a provider's request shape. Each message has a role or type and content. A model identifier selects configuration and capabilities. A response may contain text, tool proposals, structured results, usage and stop information. Preserve provider request IDs for support and tracing.
+
+A request can end through normal stop, maximum output budget, refusal, invalid schema, network failure or cancellation. Map these states explicitly rather than interpreting every response as successful.
+
+## Streaming transport
+
+Server-sent events transport UTF-8 lines over HTTP using the text/event-stream format. Fields such as event, data and id describe an event. A blank line dispatches the accumulated event. Multiple data lines are joined by newlines. Byte chunks delivered by a TCP connection or browser fetch reader have arbitrary boundaries; they do not necessarily align with text characters, SSE records or JSON.
+
+The application may receive text deltas, function-argument deltas, terminal status and error events. Do not parse growing function arguments as completed JSON until the provider signals completion.
+
+## Worked example
+
+A synthetic event sequence sends text fragments "Hel" and "lo", then a terminal success event. The browser may display "Hel" immediately and update to "Hello". If the connection drops after the first delta, the final state is interrupted. Persisting "Hel" as a completed answer would corrupt the conversation history.
+
+```python
+def consume(events):
+    output = []
+    for event in events:
+        if event["type"] == "delta":
+            output.append(event["text"])
+        elif event["type"] == "completed":
+            return "".join(output)
+        elif event["type"] == "error":
+            raise RuntimeError(event["message"])
+    raise RuntimeError("Stream ended without terminal event")
+
+assert consume([{"type":"delta", "text":"Hel"},
+                {"type":"delta", "text":"lo"},
+                {"type":"completed"}]) == "Hello"
+```
+
+The example consumes parsed fixture events. A real adapter must also parse SSE framing and provider-specific event shapes.
+
+## Recovery and cancellation
+
+Distinguish a timeout awaiting the first event from a timeout between events. If the transport fails, record the partial response, preserve trace IDs and surface recovery options. Some APIs support retrieving or cancelling server-side work using stable response IDs; an ordinary client disconnect does not universally halt execution. Retrying a generation can produce different output, and repeating model-driven tool effects needs idempotency.
+
+## Summary
+
+Streaming improves perceived responsiveness through incremental output. A typed adapter owns parsing, status transitions and cancellation and provides validated final results to the application.
+

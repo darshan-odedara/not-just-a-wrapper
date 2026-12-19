@@ -1,0 +1,42 @@
+---
+lessonId: "D3.03"
+domainId: "M04"
+slug: "chunking"
+title: "Chunking"
+level: "Intermediate"
+estimatedMinutes: 25
+prerequisites: ["D3.02"]
+objectives: ["Compare fixed, semantic and structural chunking.","Calculate duplicate token costs and evaluate retrieval recall."]
+glossary: [{"term":"Chunk","definition":"A bounded piece of source material indexed as a retrieval unit."},{"term":"Provenance","definition":"Recorded origin and identity of information."}]
+visualizationIds: ["chunk"]
+quiz: [{"question":"What does overlap increase?","options":["Duplicate stored tokens","Model parameter count","Context capacity"],"answer":0,"explanation":"Repeated text appears in multiple chunks."},{"question":"Why choose parent-child chunking?","options":["It removes all indexes","Small indexed passages can return larger coherent context","It guarantees perfect recall"],"answer":1,"explanation":"Small search units and larger display units serve different needs."},{"question":"What should determine chunking configuration?","options":["Measured retrieval and context outcomes","A universal size","Random choice"],"answer":0,"explanation":"Best size depends on corpus and queries."}]
+lab: {"task":"Compare three chunking strategies on a fixed corpus.","acceptance":["Hold model and retrieval budget constant.","Record recall and total stored tokens, including overlap."],"solution":"Implement fixed token windows with stride=size-overlap, a paragraph-based splitter and a parent-child variant. Preserve offsets and evaluate whether retrieved chunks contain required source spans."}
+references: [{"title":"Loading Data","url":"https://developers.llamaindex.ai/python/framework/module_guides/loading/","author":"LlamaIndex","type":"Primary source","version":"Online docs","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+Embedding a large document as one vector can blur unrelated topics. Extremely fine fragments lose explanatory context. Chunking balances retrieval specificity against enough surrounding content to answer a question.
+
+**Chunk.** A bounded piece of source material indexed as a retrieval unit.
+
+## Mechanism
+
+Fixed chunking divides text into uniform token windows. Recursive chunking splits at natural separators when possible. Semantic chunking uses a content similarity threshold or boundary model. Parent-child chunking indexes small passages but returns the surrounding section. Code-aware chunking respects symbol and syntax boundaries. Store source offsets and document versions.
+
+## Worked engineering example
+
+A 1,000-token document split into 200-token windows with 50-token overlap has stride 150. Starts at 0,150,300,450,600,750,900 produce seven chunks, with the final one shorter. Their total length is 1,300 tokens, 300 repeated tokens. A policy clause at positions 180–220 appears split in the first chunk but complete in the next.
+
+## Failure modes and production relevance
+
+Overlap increases index size, can produce duplicate results and consumes context. Deduplicate retrieved spans and prefer coherent source boundaries. Evaluate with labeled questions requiring scattered evidence, exact identifiers and long explanations. Record recall at a fixed retrieval budget.
+
+## Summary
+
+Compare fixed, semantic and structural chunking. The lab below lets you test these tradeoffs with labeled fixtures and transparent intermediate results.
+
+

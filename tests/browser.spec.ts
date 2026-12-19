@@ -14,7 +14,7 @@ test('published pages and core navigation', async ({page}) => {
   await page.getByRole('button',{name:'Search'}).click();
   await page.getByRole('searchbox').or(page.getByRole('textbox',{name:'Search lessons'})).fill('causal mask');
   await expect(page.getByRole('link',{name:/Transformer and attention/}).first()).toBeVisible();
-  await expect(errors).toEqual([]);
+  expect(errors).toEqual([]);
 });
 test('progress and notes persist after reload',async({page})=>{
   await page.goto('/learn/m01/tokenization/');
@@ -24,6 +24,7 @@ test('progress and notes persist after reload',async({page})=>{
   await page.getByRole('button',{name:'Mark lesson complete'}).click();
   await expect(page.getByRole('button',{name:'Completed · undo'})).toBeVisible();
   await page.reload();
+  await expect(page.getByRole('textbox',{name:'Your notes'})).toBeEnabled();
   await expect(page.getByRole('textbox',{name:'Your notes'})).toHaveValue('Token IDs depend on tokenizer.');
   await expect(page.getByRole('button',{name:'Bookmarked'})).toBeVisible();
   await expect(page.getByRole('button',{name:'Completed · undo'})).toBeVisible();
@@ -42,3 +43,5 @@ test('mobile curriculum and theme',async({page})=>{
   await page.getByRole('button',{name:/Use (light|dark) theme/}).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme',current==='dark'?'light':'dark');
 });
+
+

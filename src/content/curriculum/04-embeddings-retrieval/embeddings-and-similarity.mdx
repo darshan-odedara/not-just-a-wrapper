@@ -1,0 +1,42 @@
+---
+lessonId: "D1.03"
+domainId: "M04"
+slug: "embeddings-and-similarity"
+title: "Embeddings and similarity"
+level: "Intermediate"
+estimatedMinutes: 25
+prerequisites: ["D1.01"]
+objectives: ["Calculate cosine similarity and Euclidean distance.","Explain how embedding model versions affect retrieval."]
+glossary: [{"term":"Embedding","definition":"A numerical vector learned to represent input features."},{"term":"Provenance","definition":"Recorded origin and identity of information."}]
+visualizationIds: ["vector"]
+quiz: [{"question":"What does cosine compare?","options":["Angle between nonzero vectors","Absolute text length","Vector dimension only"],"answer":0,"explanation":"Cosine normalizes by both norms."},{"question":"What when a vector is zero?","options":["Cosine is always one","Cosine is undefined","All distances become zero"],"answer":1,"explanation":"Its norm is zero, making division undefined."},{"question":"Can vectors from different models be mixed because dimensions match?","options":["No, spaces are not necessarily compatible","Yes","Only when strings match"],"answer":0,"explanation":"The learned coordinate bases can differ."}]
+lab: {"task":"Implement cosine similarity, handle zero vectors and rank five documents.","acceptance":["Reject or explicitly handle zero vectors and mismatched dimensions.","Confirm normalized cosine and Euclidean rankings agree."],"solution":"Write a dot product and L2 norm function, validate dimensions and nonzero norms, score vectors and sort by descending cosine. Verify with hand-computed vectors."}
+references: [{"title":"pgvector","url":"https://github.com/pgvector/pgvector","author":"pgvector project","type":"Primary source","version":"Repository, rolling","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+An embedding model maps inputs to fixed-dimensional vectors. Learning objectives encourage vectors for semantically or task-related inputs to be close under a chosen similarity metric. Coordinates are learned features; individual dimensions usually have no obvious independent human meaning.
+
+**Embedding.** A numerical vector learned to represent input features.
+
+## Mechanism
+
+For two nonzero vectors a and b, compute their dot product and L2 norms. Cosine similarity is the dot product divided by the product of norms. It measures angular relationship and ranges from -1 to 1. Euclidean distance is the square root of squared coordinate differences. With unit normalized vectors, squared Euclidean distance equals 2 - 2 cosine similarity, so their rankings agree. Unnormalized dot products also depend on magnitude.
+
+## Worked engineering example
+
+For a=(1,0), b=(1,1) the dot product is 1, norms are 1 and sqrt(2), and cosine is 0.7071. Euclidean distance is 1. Compare c=(3,0): cosine(a,c)=1 but raw Euclidean distance=2, so metric choice changes the result.
+
+## Failure modes and production relevance
+
+Check for zero vectors, consistent embedding dimensions and model versions. A change of model creates a different vector space even at the same dimension; re-embed documents and switch indexes coherently. A 2D or 3D diagram represents toy geometry or a projection, not the full semantic landscape. Measure retrieval on actual labeled queries.
+
+## Summary
+
+Calculate cosine similarity and Euclidean distance. The lab below lets you test these tradeoffs with labeled fixtures and transparent intermediate results.
+
+

@@ -1,0 +1,53 @@
+---
+lessonId: "D7.05"
+domainId: "M02"
+slug: "inference-serving"
+title: "Inference serving"
+level: "Intermediate"
+estimatedMinutes: 25
+prerequisites: ["D1.06"]
+objectives: ["Explain batching and KV cache allocation in a serving system.","Measure throughput and latency with controlled workloads."]
+glossary: [{"term":"Throughput","definition":"Completed work or generated tokens per unit time."},{"term":"Continuous batching","definition":"Scheduling new sequences into an ongoing token-generation batch."}]
+visualizationIds: ["batch"]
+quiz: [{"question":"Why is continuous batching beneficial?","options":["It can fill slots released by completed requests","It eliminates token costs","It trains the model faster"],"answer":0,"explanation":"Scheduling at decoding iterations can improve device utilization."},{"question":"What else consumes GPU memory besides weights?","options":["Only network packets","KV cache, activations and allocator overhead","Nothing"],"answer":1,"explanation":"The runtime must budget all tensors and allocations."},{"question":"Which measurement detects queueing delays?","options":["End-to-end latency and TTFT","Vocabulary size","Parameter count alone"],"answer":0,"explanation":"Queue and prefill delays influence perceived responsiveness."}]
+lab: {"task":"Benchmark local small model or documented mock workload.","acceptance":["Report workload, input/output lengths, concurrency and p50/p95 latency.","Label synthetic and measured values clearly."],"solution":"Run a fixed workload at multiple concurrency settings, record timestamps for request arrival, first token and finish. Calculate throughput and percentiles, track memory and saturation. Do not compare unlike prompt-length distributions."}
+references: [{"title":"PagedAttention","url":"https://arxiv.org/abs/2309.06180","author":"Kwon et al.","type":"Primary source","version":"2023","verifiedAt":"2026-12-19","status":"verified"},{"title":"vLLM user documentation","url":"https://docs.vllm.ai/en/latest/","author":"vLLM project","type":"Primary source","version":"latest (rolling)","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## From a model to a serving system
+
+A serving engine loads weights onto compute devices, accepts requests, allocates resources, executes prefill and decode, and returns events. The control surface includes request admission, health checks, routing, per-user quotas and cancellation. GPU memory capacity limits model weights plus active request state.
+
+For a fixed model and hardware, prefill can be compute-intensive while token-by-token generation is often limited by memory bandwidth or other bottlenecks. The exact profile varies by batch size, architecture and kernel.
+
+## Scheduling requests
+
+Static batching groups requests for processing together. If completion lengths differ, a short request's slot may be wasted until the long request finishes. In continuous batching, the scheduler reconsiders active sequences after decode iterations and admits new work when capacity allows.
+
+PagedAttention manages KV cache using fixed-size logical blocks that map to physical blocks. It reduces fragmentation and supports allocation as sequences grow. Sharing cache blocks can also reduce duplicate storage for common prefixes, subject to policy and implementation.
+
+## Worked workload
+
+Suppose a mock decoder can produce one token for each of four active sequences per 20 ms iteration. Its idealized aggregate throughput is 200 tokens per second. A single active sequence uses only 50 tokens per second. A new request waiting 100 ms in the queue adds that amount to time to first token. A real engine has different iteration durations as batch and sequence length change.
+
+```python
+def ideal_tokens_per_second(active, iteration_ms):
+    return active * 1000 / iteration_ms
+assert ideal_tokens_per_second(4, 20) == 200
+```
+
+Quantization can reduce weight memory or improve throughput when compatible kernels exist. Tensor or pipeline parallelism can distribute a model across devices, with communication overhead and failure domains.
+
+## Operational constraints
+
+Benchmark using a realistic distribution of prompt lengths, completion lengths, and arrival rates. Measure request latency, time to first token, tokens per second, rejection rate and memory high-water marks. Apply admission control based on active sequence demand and queue age, then enforce per-tenant budgets.
+
+Hosted serving delegates much of this operation to a provider. Self-hosting offers control over deployment, isolation and versioning while requiring capacity and maintenance expertise.
+
+## Summary
+
+Serving performance is an interaction among model size, cache footprint, compute, scheduling and traffic. Measure both latency and throughput under representative load.
+

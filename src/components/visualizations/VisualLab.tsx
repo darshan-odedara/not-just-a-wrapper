@@ -1,4 +1,7 @@
 import { useEffect, useState } from 'react';
+import { InferenceLab } from './InferenceLab';
+import ContextLab from './ContextLab';
+import RetrievalLab from './RetrievalLab';
 
 function softmax(scores: number[]) {
   const peak=Math.max(...scores), values=scores.map(x=>Math.exp(x-peak)), total=values.reduce((a,b)=>a+b,0);
@@ -13,7 +16,8 @@ function tokens(text:string, steps:number) {
 function Range({label,value,min,max,step=1,onChange}:{label:string;value:number;min:number;max:number;step?:number;onChange:(n:number)=>void}) {return <label className="block my-3">{label} <span className="mono">{value}</span><input aria-label={label} type="range" min={min} max={max} step={step} value={value} onChange={e=>onChange(Number(e.target.value))}/></label>}
 function Bars({values,labels}:{values:number[];labels:string[]}){return <div className="space-y-3 mt-4">{values.map((v,i)=><div key={i} className="grid grid-cols-[80px_1fr_58px] items-center gap-2 text-sm"><span className="mono">{labels[i]}</span><div className="progress-track !h-5"><span style={{width:Math.max(0,Math.min(100,v*100))+'%'}}/></div><span className="mono">{v.toFixed(3)}</span></div>)}</div>}
 const stages:Record<string,string[]>={lifecycle:['Training corpus','Tokenization','Pretraining','Post-training','Evaluation','Inference'],reasoning:['Task input','Budget set','Model call','Observable output','Validation'],selection:['Define tasks','Choose candidates','Measure quality','Measure latency','Compare cost','Select model'],pipeline:['Request','Validate','Execute','Persist','Respond']};
-export default function VisualLab({kind}:{kind:string}) {
+export default function VisualLab({kind}:{kind:string}) { const [ready,setReady]=useState(false); useEffect(()=>setReady(true),[]); return <fieldset disabled={!ready} className='min-w-0'>{['kv','stream','schema','batch'].includes(kind) ? <InferenceLab kind={kind}/> : ['context','compact','skills','isolation','cache','eval'].includes(kind) ? <ContextLab kind={kind}/> : ['vector','ingest','chunk','rank','ann','fusion','rag','query','ground','graph','metrics'].includes(kind) ? <RetrievalLab kind={kind}/> : <FoundationLab kind={kind}/>}</fieldset>; }
+function FoundationLab({kind}:{kind:string}) {
   const [text,setText]=useState('the theater ababa');const [step,setStep]=useState(0);const [play,setPlay]=useState(false);const [speed,setSpeed]=useState(1);const [temp,setTemp]=useState(1);const [p,setP]=useState(1);const [seed,setSeed]=useState(17);const [sample,setSample]=useState('');const [mask,setMask]=useState(true);const [q,setQ]=useState(2);const [angle,setAngle]=useState(45);const [budget,setBudget]=useState(6);const [fail,setFail]=useState(false);
   const pipeline=stages[kind]??stages.pipeline;
   const max=kind==='tokenizer'?6:pipeline.length-1;
@@ -32,3 +36,7 @@ export default function VisualLab({kind}:{kind:string}) {
     {(!['attention','sampling','vector'].includes(kind))&&<div className="flex items-center flex-wrap gap-2 mt-4"><button className="button" onClick={()=>setPlay(!play)} disabled={step===max}>{play?'Pause':'Play'}</button><button className="button" disabled={step===max} onClick={()=>setStep(s=>Math.min(max,s+1))}>Step</button><button className="button" onClick={()=>{setPlay(false);setStep(0);}}>Reset</button><label>Speed <select className="border rounded p-1 ml-1" value={speed} onChange={e=>setSpeed(Number(e.target.value))}><option value={.5}>0.5×</option><option value={1}>1×</option><option value={2}>2×</option></select></label></div>}
   </section>;
 }
+
+
+
+

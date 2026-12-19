@@ -1,0 +1,42 @@
+---
+lessonId: "D3.07"
+domainId: "M05"
+slug: "query-transformation"
+title: "Query transformation"
+level: "Intermediate"
+estimatedMinutes: 25
+prerequisites: ["D3.01"]
+objectives: ["Distinguish query rewriting, expansion, decomposition and HyDE.","Evaluate transformation against a fixed intent and baseline."]
+glossary: [{"term":"HyDE","definition":"Hypothetical document embeddings used as a retrieval representation."},{"term":"Provenance","definition":"Recorded origin and identity of information."}]
+visualizationIds: ["query"]
+quiz: [{"question":"What is HyDE's generated document used for?","options":["A retrieval representation","Authoritative evidence","Permanent policy updates"],"answer":0,"explanation":"Hypothetical text guides retrieval but needs real sources."},{"question":"What can decomposition improve?","options":["All inference prices","Coverage of separate question parts","Licensing"],"answer":1,"explanation":"Each subquery can retrieve evidence for one part."},{"question":"What must rewriting preserve?","options":["Original user intent","Only document length","The first suggested answer"],"answer":0,"explanation":"Rewriting should avoid introducing a different question."}]
+lab: {"task":"Implement multi-query retrieval and compare with a baseline.","acceptance":["Keep original query and generated subqueries in traces.","Evaluate recall and irrelevant results on fixed labels."],"solution":"Implement original-query retrieval, deterministic expansions and rank fusion over unique source records. Compare recall@k, query cost and final accuracy."}
+references: [{"title":"Precise Zero-Shot Dense Retrieval without Relevance Labels","url":"https://arxiv.org/abs/2212.10496","author":"Gao et al.","type":"Primary source","version":"2022","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+User questions may use abbreviations, indirect references or multiple concepts. Transformations can make search queries align with the corpus or break complex tasks into smaller retrieval operations.
+
+**HyDE.** Hypothetical document embeddings used as a retrieval representation.
+
+## Mechanism
+
+Rewrite the question to clarify context without changing the user's intent. Expand with synonyms and related terms; decompose multi-part asks into subqueries; route each to a suitable index. HyDE generates a hypothetical answer-like document, embeds it and retrieves real documents by similarity. Treat hypothetical text as a search aid only. Merge and deduplicate real results.
+
+## Worked engineering example
+
+The question “How does cancellation work and how much does it cost?” can yield subqueries about cancellation lifecycle and usage charges. A single query may rank only billing or only lifecycle documents. Retrieve both and combine their evidence; verify that the generated final answer covers both questions.
+
+## Failure modes and production relevance
+
+Query transformation can introduce false premises or make a vague query overly specific. Keep the original query, version the transformation strategy, constrain expansion breadth and evaluate recall and exact intent coverage. If results contradict the transformed terms, fall back to the original or request clarification.
+
+## Summary
+
+Distinguish query rewriting, expansion, decomposition and HyDE. The lab below lets you test these tradeoffs with labeled fixtures and transparent intermediate results.
+
+

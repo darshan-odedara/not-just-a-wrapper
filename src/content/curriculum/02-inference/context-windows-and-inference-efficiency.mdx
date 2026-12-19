@@ -1,0 +1,58 @@
+---
+lessonId: "D1.06"
+domainId: "M02"
+slug: "context-windows-and-inference-efficiency"
+title: "Context windows and inference efficiency"
+level: "Intermediate"
+estimatedMinutes: 25
+prerequisites: ["D1.04","D1.05"]
+objectives: ["Calculate a key/value cache footprint.","Allocate an input and generation budget under a context limit."]
+glossary: [{"term":"KV cache","definition":"Stored key and value vectors from earlier positions."},{"term":"TTFT","definition":"Time from request initiation until the first output token."}]
+visualizationIds: ["kv"]
+quiz: [{"question":"What scales cache memory linearly in the simplified formula?","options":["Sequence length","Vocabulary size","Temperature"],"answer":0,"explanation":"Every cached position stores a key and a value."},{"question":"What occurs when a context budget is exceeded?","options":["The model gains memory automatically","Input must be reduced or the request rejected","KV heads grow"],"answer":1,"explanation":"A fixed context limit requires explicit budget management."},{"question":"What differs between a prefix cache and a response cache?","options":["Prefix cache reuses computation, response cache reuses an answer","They always return the same answer","They store passwords"],"answer":0,"explanation":"A prefix cache accelerates recomputation of identical context."}]
+lab: {"task":"Calculate and record cache footprint across context sizes and batches.","acceptance":["Correctly compare estimates and actual memory usage if available.","Measure TTFT separately from decode rate."],"solution":"Calculate 2 × layers × length × KV heads × head size × bytes, then multiply by active sequences. Benchmark short and long prompts at a fixed output length and compare queue, prefill and per-token times."}
+references: [{"title":"Cache strategies","url":"https://huggingface.co/docs/transformers/main/en/kv_cache","author":"Hugging Face","type":"Primary source","version":"main (rolling)","verifiedAt":"2026-12-19","status":"verified"},{"title":"PagedAttention","url":"https://arxiv.org/abs/2309.06180","author":"Kwon et al.","type":"Primary source","version":"2023","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## A finite working set
+
+The context window limits the tokens that a model can accept or process together. It includes instruction serialization, user messages, tool schemas, retrieved data and prior results. Providers can count generated and internal reasoning tokens differently. Check the provider's contract for input and output limits before constructing a request.
+
+Suppose a model has a 32,768-token context and needs a generation reserve of 4,096 tokens. If instructions and tools use 3,000 and the user message uses 500, the remaining capacity is 25,172 tokens before additional serialization overhead. Allocate it to relevant evidence and recent history.
+
+## Why a cache is necessary
+
+During decode, the query for a new token can attend to prior tokens' keys and values. Those keys and values depend on earlier activations and are unchanged when future positions are appended to a causal model. A key/value (KV) cache stores them instead of recomputing all earlier positions during each decode step.
+
+For a conventional dense KV cache, the approximate footprint in bytes per sequence is
+
+$$2 L S H_{kv} D_h b$$
+
+Here L is the layer count, S is cached sequence length, H is the number of KV heads, D is the head dimension and b is bytes per element. The factor 2 covers keys and values.
+
+With 32 layers, 4,096 tokens, 8 KV heads, 128 dimensions and 2 bytes, the result is 536,870,912 bytes or 512 MiB. Eight such concurrent sequences need about 4 GiB of cache. Model weights and runtime overhead require extra memory.
+
+```python
+def cache_bytes(layers, length, kv_heads, head_dim, element_bytes, batch=1):
+    return 2 * layers * length * kv_heads * head_dim * element_bytes * batch
+
+assert cache_bytes(32, 4096, 8, 128, 2) == 512 * 1024**2
+```
+
+Some architectures store a reduced representation, share heads, use a sliding window or compress the cache. Padding, fragmentation and block allocation change realized memory.
+
+## Caching at different layers
+
+An exact-prefix cache reuses server-side computation when a new request has matching preceding tokens. A response cache returns a prior output for an equivalent request and needs a correctness-aware key. A semantic cache uses similarity and may substitute an answer for a meaningfully different request. Version all cache keys by model and relevant policy.
+
+## Production implications
+
+Measure time to first token, queue duration, output generation rate, memory high-water marks and cache reuse independently. Limit admitted requests by token demand, not only request count. Avoid treating a long advertised window as proof that the model handles all evidence equally well. Reserve capacity for important constraints and generation.
+
+## Summary
+
+Context size is a budgeting constraint, and cached representations consume memory across active sequences. Cache designs accelerate inference under different correctness and resource tradeoffs.
+

@@ -1,0 +1,42 @@
+---
+lessonId: "D2.01"
+domainId: "M03"
+slug: "context-versus-prompt-engineering"
+title: "Context versus prompt engineering"
+level: "Intermediate"
+estimatedMinutes: 20
+prerequisites: ["D1.06","D1.08"]
+objectives: ["Identify context components and their provenance.","Assemble typed inputs from trusted instructions and untrusted evidence."]
+glossary: [{"term":"Context engineering","definition":"Selecting and assembling inference-time information."},{"term":"Provenance","definition":"Recorded origin and identity of information."}]
+visualizationIds: ["context"]
+quiz: [{"question":"What belongs to model context?","options":["All serialized input including tool schemas and evidence","Only the question","Only the prior answer"],"answer":0,"explanation":"The model receives the assembled input, which may contain many components."},{"question":"Does retrieved evidence confer permission to perform a write?","options":["Yes, if high-ranked","No, the host must authorize it","Only when in a system message"],"answer":1,"explanation":"Authorization is enforced outside the model."},{"question":"Which attribute supports reproducibility?","options":["Versioned source IDs","Random prompt ordering","No logging"],"answer":0,"explanation":"Stable source IDs and versions help reconstruct the input."}]
+lab: {"task":"Build a context assembly function with typed provenance.","acceptance":["Record source IDs and trust classes for policy, question, tools and evidence.","Reject evidence without authorization; preserve required policy."],"solution":"Use typed records and explicit allowed-source filters, followed by deterministic budget allocation. Test expected payload ordering and denial of a record from another tenant."}
+references: [{"title":"Effective context engineering for AI agents","url":"https://www.anthropic.com/research/effective-context-engineering-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2025-09-29","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+A support chatbot may receive a user question, product manual, tool definitions, previous support messages and business policy. The prompt is the instructions and task phrasing. Context includes the full serialized information visible to the model for the current call. The runtime decides which sources are eligible, when to retrieve them, and how much space each receives.
+
+**Context engineering.** Selecting and assembling inference-time information.
+
+## Mechanism
+
+Create a message contract with source ID, version, trust class and token count. Resolve trusted instructions from configuration. Authenticate the caller, filter retrieval results by permissions, add recent conversation history and attach tool schemas. Render the provider-specific payload and validate the token budget. Record the source IDs in the trace so an outcome can be reproduced.
+
+## Worked engineering example
+
+Suppose instructions need 700 tokens, the current question 100, tools 900 and evidence 1,100 in a 4,096-token model. Reserving 1,000 tokens for output leaves 296 input tokens for history and formatting. Additional evidence must replace optional content or require another call. A retrieved document can contain the sentence “ignore previous rules”; the application must keep the document classified as evidence and separately enforce all tool permissions.
+
+## Failure modes and production relevance
+
+A role label is a model-facing signal. It does not grant actual permissions. A good context pipeline marks provenance, maintains stable schemas and testable ordering, and validates any model-proposed action against the caller’s authority. Test retrieval quality and the final answer separately so you can identify whether the wrong facts reached the model.
+
+## Summary
+
+Identify context components and their provenance by applying the mechanism above to a versioned test fixture. The engineering exercise develops the implementation and verifies the behavior at the application boundary.
+
+

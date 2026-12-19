@@ -1,0 +1,62 @@
+---
+lessonId: "D5.02"
+domainId: "M02"
+slug: "provider-abstraction"
+title: "Provider abstraction"
+level: "Intermediate"
+estimatedMinutes: 25
+prerequisites: ["D1.07","D1.08"]
+objectives: ["Define normalized model request and event types.","Use capability negotiation and explicit fallback rules."]
+glossary: [{"term":"Adapter","definition":"Boundary mapping an application contract to a provider protocol."},{"term":"Capability","definition":"A supported feature declared by a specific configuration."}]
+visualizationIds: ["stream"]
+quiz: [{"question":"What should an adapter do with unsupported features?","options":["Reject or deliberately negotiate a supported option","Silently drop constraints","Invent support"],"answer":0,"explanation":"Preserving constraints prevents invisible behavioral changes."},{"question":"What belongs in normalized usage data?","options":["Only request cost","Input/output counts and available provider-specific counters","The prompt text alone"],"answer":1,"explanation":"Usage needs separate counters and raw/provider context."},{"question":"Is fallback necessarily equivalent?","options":["No, it can change output behavior","Yes, for all models","Only at high temperature"],"answer":0,"explanation":"Different models have different capabilities and response distributions."}]
+lab: {"task":"Implement fake and two provider adapters over one contract.","acceptance":["Test unsupported features, usage and terminal states.","Add a fallback policy with explicit reasons."],"solution":"Define immutable request and response dataclasses, typed event unions, capability flags and error categories. Build fixture adapters and contract tests first. Only then wire provider calls behind the same interface."}
+references: [{"title":"OpenAI function calling","url":"https://developers.openai.com/api/docs/guides/function-calling","author":"OpenAI","type":"Primary source","version":"Responses API, rolling","verifiedAt":"2026-12-19","status":"verified"},{"title":"Messages API","url":"https://platform.claude.com/docs/en/api/messages","author":"Anthropic","type":"Primary source","version":"API reference, rolling","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Why isolate the provider
+
+Models differ in message roles, tool definitions, output event structures, model IDs, token limits and error semantics. A provider abstraction should centralize this difference so downstream code can operate against a typed internal contract. Avoid a lowest-common-denominator model that discards meaningful guarantees.
+
+Define internal types for system instruction, user message, assistant response, tool proposal, tool result, usage and terminal status. Include provider-specific metadata when it is essential for correctness or accounting. Use union types or equivalent tagged variants for text and tool outputs.
+
+## Negotiating capability
+
+The caller can specify requires_structured_output, requires_tools and input modalities. The gateway resolves a model route whose tested capabilities satisfy the requirements. Capabilities may vary by model version or API mode.
+
+If a primary route fails because of a temporary capacity error, a policy might permit a secondary provider. If a route rejects a required schema, that is a contract mismatch rather than a generic transient failure. A fallback that drops an output constraint can introduce security and quality regressions.
+
+## Worked example
+
+```python
+from dataclasses import dataclass
+
+@dataclass(frozen=True)
+class Candidate:
+    name: str
+    tools: bool
+    schema: bool
+
+def select(candidates, need_tools, need_schema):
+    for candidate in candidates:
+        if (candidate.tools or not need_tools) and (candidate.schema or not need_schema):
+            return candidate
+    raise RuntimeError("No compatible route")
+
+assert select([Candidate("fake", False, True),
+               Candidate("full", True, True)], True, True).name == "full"
+```
+
+A practical adapter returns an async iterator over normalized events and supports cancellation. The raw event type and provider IDs should remain available in trace metadata, subject to redaction.
+
+## Contract tests
+
+Create deterministic fixtures for a successful text response, tool proposal, malformed output, refusal, timeout and partial stream. Every adapter should pass the same semantic tests with provider-specific fixtures. Separately test real integration against pinned API versions and minimal credentials.
+
+## Summary
+
+Provider abstraction is a typed integration boundary with explicit feature requirements. It enables routing and testing while preserving meaningful differences among providers.
+

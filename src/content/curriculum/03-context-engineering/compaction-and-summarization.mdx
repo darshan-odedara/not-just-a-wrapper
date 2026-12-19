@@ -1,0 +1,42 @@
+---
+lessonId: "D2.05"
+domainId: "M03"
+slug: "compaction-and-summarization"
+title: "Compaction and summarization"
+level: "Intermediate"
+estimatedMinutes: 20
+prerequisites: ["D2.03"]
+objectives: ["Distinguish lossy summaries from authoritative state.","Preserve critical facts and exact identifiers across compaction."]
+glossary: [{"term":"Compaction","definition":"Reducing a growing context into a smaller representation plus retained state."},{"term":"Provenance","definition":"Recorded origin and identity of information."}]
+visualizationIds: ["compact"]
+quiz: [{"question":"Is summarization lossless by default?","options":["No","Yes","Only for text"],"answer":0,"explanation":"Summaries can omit or distort information."},{"question":"Where should authoritative run state live?","options":["In a generated sentence only","Durable records and artifacts","In the tokenizer"],"answer":1,"explanation":"Durable state is independently recoverable."},{"question":"Which detail is most important to preserve verbatim?","options":["An exact unresolved approval ID","A repeated greeting","A long duplicate log"],"answer":0,"explanation":"Recovery needs exact identifiers and current boundary states."}]
+lab: {"task":"Compact a long synthetic trace and verify ten critical facts remain unchanged.","acceptance":["Retain identifiers and pending tasks precisely.","Measure compression ratio and mark unresolved facts."],"solution":"Create a JSON handoff structure and deterministic fact matcher. Regenerate summaries with a fixed schema and verify required IDs, state values and constraints against the original trace."}
+references: [{"title":"Effective context engineering for AI agents","url":"https://www.anthropic.com/research/effective-context-engineering-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2025-09-29","verifiedAt":"2026-12-19","status":"verified"},{"title":"MemGPT: Towards LLMs as Operating Systems","url":"https://arxiv.org/abs/2310.08560","author":"Packer et al.","type":"Primary source","version":"v2 · 2024","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+Long conversations accumulate redundant tool output, decisions and attempts. A compact representation makes room for future work, but summarization can drop information, alter wording and introduce inaccurate claims. The durable state and source artifacts should remain available independently.
+
+**Compaction.** Reducing a growing context into a smaller representation plus retained state.
+
+## Mechanism
+
+Keep a structured task ledger with objectives, completed items, pending work, constraints, exact artifact IDs and evidence references. Preserve recent unresolved exchanges. Summarize conversational material only when a context threshold is reached. Check critical fields against the authoritative records before constructing the next request.
+
+## Worked engineering example
+
+Imagine a 20,000-token transcript containing run_id R-7, branch feature/a, a failed test, a pending approval and ten repeated logs. Reduce logs to a reference and a concise fault description. Retain the exact branch and approval state, then verify them against Git and the approval table. A short summary saying “tests mostly pass” would be insufficient to resume the deployment safely.
+
+## Failure modes and production relevance
+
+Treat summaries as data with provenance and versioning. Do not compact away an unresolved decision or replace the environment's true state. Use retrieval for old artifact details, keep checksums and periodically compare summary fields with stored facts. Never reconstruct a missing remote-effect result by guesswork.
+
+## Summary
+
+Distinguish lossy summaries from authoritative state by applying the mechanism above to a versioned test fixture. The engineering exercise develops the implementation and verifies the behavior at the application boundary.
+
+

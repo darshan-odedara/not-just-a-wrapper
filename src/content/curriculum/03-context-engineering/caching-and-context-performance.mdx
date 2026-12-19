@@ -1,0 +1,42 @@
+---
+lessonId: "D2.09"
+domainId: "M03"
+slug: "caching-and-context-performance"
+title: "Caching and context performance"
+level: "Intermediate"
+estimatedMinutes: 20
+prerequisites: ["D1.06","D2.03"]
+objectives: ["Compare exact-prefix, response and semantic caching.","Design versioned cache keys with scope and freshness."]
+glossary: [{"term":"Cache key","definition":"A value identifying reusable computation or data under declared equivalence."},{"term":"Provenance","definition":"Recorded origin and identity of information."}]
+visualizationIds: ["cache"]
+quiz: [{"question":"What can a prefix cache reuse?","options":["Intermediate computation for matching prefixes","Every earlier final answer","External actions"],"answer":0,"explanation":"Prefix computation and response reuse are different."},{"question":"How should a cache handle changed policy?","options":["Ignore it","Include policy version or invalidate","Increase expiry"],"answer":1,"explanation":"A policy change may invalidate the cached result."},{"question":"What is the risk of semantic caching?","options":["Similar queries can require different answers","It always corrupts embeddings","It cannot reduce work"],"answer":0,"explanation":"Approximate matching can produce incorrect substitutions."}]
+lab: {"task":"Benchmark repeated prompts and implement versioned tenant-safe response keys.","acceptance":["Prove same-scope requests hit and cross-tenant requests miss.","Test policy-version change and expired entries."],"solution":"Hash a canonical serialization of tenant, model revision, prompt revision, policy revision, evidence versions and request content. Store expiry and test each key field independently."}
+references: [{"title":"Effective context engineering for AI agents","url":"https://www.anthropic.com/research/effective-context-engineering-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2025-09-29","verifiedAt":"2026-12-19","status":"verified"},{"title":"Prompt caching","url":"https://developers.openai.com/api/docs/guides/prompt-caching","author":"OpenAI","type":"Primary source","version":"Responses API, rolling","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+Caches exploit repeated work. Prefix caches reuse intermediate computation for shared token prefixes. Response caches reuse completed results. Semantic caches search for a similar previous request, assuming a nearby result is applicable. These designs have different correctness requirements.
+
+**Cache key.** A value identifying reusable computation or data under declared equivalence.
+
+## Mechanism
+
+Keep stable instructions and reusable context early when the provider's prefix contract permits. Place variable content later. For response caching, construct a key from normalized input, tenant, model revision, configuration, relevant source and policy versions. Set expiry and invalidate when authoritative data changes. Semantic hits need stricter equivalence checks and safety gates.
+
+## Worked engineering example
+
+A request repeats 1,000 stable input tokens plus 200 new ones. An exact-prefix cache may reuse the stable computation under the provider's documented matching rules. A response cache cannot reuse the previous answer if the new 200 tokens change the question. If a tenant-specific price list changed, an otherwise identical response key must be invalidated via data version or TTL.
+
+## Failure modes and production relevance
+
+Record cache-hit rates, stale-answer rate, input latency and cost. Embedding similarity alone cannot distinguish “allowed” from “not allowed” reliably enough for authorization decisions. Never cache permissions across scope by query text alone. Respect provider cache retention and privacy contracts.
+
+## Summary
+
+Compare exact-prefix, response and semantic caching by applying the mechanism above to a versioned test fixture. The engineering exercise develops the implementation and verifies the behavior at the application boundary.
+
+

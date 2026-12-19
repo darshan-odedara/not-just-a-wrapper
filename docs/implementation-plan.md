@@ -29,14 +29,22 @@ Each MDX lesson owns its permanent ID, domain, title, slug, level, minutes, expl
 ## Delivery checklist and session ledger
 
 - [x] Read master specification and confirm 88 stable lesson IDs.
-- [ ] Establish static routes, schema and coverage validation.
-- [ ] Implement design tokens, navigation, lesson shell, theme and responsive layout.
-- [ ] Implement IndexedDB, progress, notes, bookmarks, quizzes, review, import/export.
-- [ ] Implement full-text search and capstone/project routes.
-- [ ] Complete M01 vertical slice with verified sources, math and interactive labs.
+- [x] Establish static routes, schema and coverage validation for authored lessons.
+- [x] Implement design tokens, navigation, lesson shell, theme and responsive layout.
+- [x] Implement IndexedDB, progress, notes, bookmarks, quizzes, review, import/export.
+- [x] Implement full-text search and capstone/project routes.
+- [x] Author M01 vertical slice with verified sources, math and interactive labs.
 - [ ] Author and verify M02–M15 individually, extending interaction families as required.
 - [ ] Verify source revisions, prerequisites, labs and coverage against specification.
 - [ ] Run typecheck, build, unit tests and browser tests including accessibility.
 - [ ] Record remaining gaps explicitly and commit in incremental units.
 
 The 88 core lessons remain the denominator for completion. Additional prerequisite material should be introduced as optional content where needed. No lesson is considered mastered by merely visiting its page.
+
+
+## Current coverage
+
+31 authored draft lessons across M01–M05. 57 planned lessons in M06–M15. Each authored draft has its own MDX content, prerequisite IDs, assessment, lab and reference records. All drafts remain pending final review for textbook depth, source version pinning, and lesson-specific visual fidelity. The generated manifest records actual draft status and preserves every master seed.
+
+Current limitations include missing M06–M15 authored content, limited spatial 3D figures, a simplified revision scheduler and limited capstone interactivity. Continue by authoring the tool calling and protocol module and its reusable visualizations. Browser tests initially caught a hydration race in below-the-fold React controls; controls now wait for hydration and storage readiness, and lesson islands hydrate on load.
+

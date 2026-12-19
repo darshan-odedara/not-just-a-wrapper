@@ -1,0 +1,42 @@
+---
+lessonId: "D3.02"
+domainId: "M04"
+slug: "parsing-and-ingestion"
+title: "Parsing and ingestion"
+level: "Intermediate"
+estimatedMinutes: 25
+prerequisites: ["D1.03","D2.01"]
+objectives: ["Represent document identity, versions, source spans and permissions.","Design incremental indexing and deletion semantics."]
+glossary: [{"term":"Ingestion","definition":"Transforming source documents into searchable records with provenance."},{"term":"Provenance","definition":"Recorded origin and identity of information."}]
+visualizationIds: ["ingest"]
+quiz: [{"question":"Where should source identity be retained?","options":["Every indexed record","Only the original filename","Only the embedding dimensions"],"answer":0,"explanation":"Each result needs traceable provenance."},{"question":"Why keep versions?","options":["To increase punctuation","To distinguish updates and stale results","To avoid all parsing"],"answer":1,"explanation":"Versions let derived records be invalidated."},{"question":"When should OCR be used?","options":["When needed for inaccessible visual text","Always even for plain text","Never"],"answer":0,"explanation":"OCR can be costly and introduce errors when text already exists."}]
+lab: {"task":"Parse a Markdown and PDF fixture and test update and delete.","acceptance":["Preserve headings, pages and stable IDs.","Prove old or unauthorized records cannot be returned."],"solution":"Create source and chunk tables keyed by document ID and version. Store normalized text and original offsets, stage v2 and transactionally activate it. Test deletion and ACL changes."}
+references: [{"title":"Loading Data","url":"https://developers.llamaindex.ai/python/framework/module_guides/loading/","author":"LlamaIndex","type":"Primary source","version":"Online docs","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+Search quality begins before ranking. A PDF may combine text, tables and images, while Markdown and source code contain meaningful headings and structure. Ingestion converts source material into records preserving enough context to cite the original.
+
+**Ingestion.** Transforming source documents into searchable records with provenance.
+
+## Mechanism
+
+Assign each source a stable document ID and version checksum. Detect media and parse with a suitable extractor; use OCR only when required. Preserve table headers, code blocks, headings, page or line spans and access metadata. Normalize text carefully. Split records, embed or index them and publish a versioned dataset. On updates replace obsolete chunks; on deletion remove or invalidate every derived record.
+
+## Worked engineering example
+
+Suppose policy.pdf version 7 contains page 4 with paragraph P-09. An index record might carry doc_id=policy, version=7, page=4, span=P-09, tenant=A and classification=internal. When v8 modifies the paragraph, create new derived records and atomically switch the active version; delete or tombstone v7 before results are served to users.
+
+## Failure modes and production relevance
+
+A broken parser can invert columns or discard footnotes. Test round trips against visually inspected fixtures and preserve original artifacts. Enforce deletion for embeddings and caches, not only original files. Apply access policy at retrieval time as well as ingestion so access updates take effect.
+
+## Summary
+
+Represent document identity, versions, source spans and permissions. The lab below lets you test these tradeoffs with labeled fixtures and transparent intermediate results.
+
+

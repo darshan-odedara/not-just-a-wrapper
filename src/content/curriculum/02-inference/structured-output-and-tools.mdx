@@ -1,0 +1,67 @@
+---
+lessonId: "D1.08"
+domainId: "M02"
+slug: "structured-output-and-tools"
+title: "Structured output and tools"
+level: "Intermediate"
+estimatedMinutes: 25
+prerequisites: ["D1.07"]
+objectives: ["Distinguish syntactic schema validity from semantic correctness.","Implement an allowlisted and validated tool dispatch boundary."]
+glossary: [{"term":"JSON Schema","definition":"A declarative vocabulary for JSON shape and constraints."},{"term":"Tool call","definition":"A model-proposed invocation with arguments."}]
+visualizationIds: ["schema"]
+quiz: [{"question":"Does schema-valid output prove a price is accurate?","options":["No","Yes","Only for integers"],"answer":0,"explanation":"The shape is valid, but business facts need independent validation."},{"question":"Who authorizes a tool call?","options":["The model","The host application and its policy","The JSON parser"],"answer":1,"explanation":"Tool authority belongs to the trusted host."},{"question":"How should an unknown tool name be handled?","options":["Reject it with a typed error","Execute it as shell text","Invent a result"],"answer":0,"explanation":"An explicit registry limits which capabilities can be invoked."}]
+lab: {"task":"Build typed calculator and read-only lookup tools.","acceptance":["Reject unknown tools, invalid types and unauthorized resource access.","Test results and error contracts."],"solution":"Define a registry mapping names to validators and handlers, use strict Pydantic models, authorize per resource, dispatch with timeouts, and wrap responses with call IDs. Include a malformed and unauthorized case."}
+references: [{"title":"Structured model outputs","url":"https://developers.openai.com/api/docs/guides/structured-outputs","author":"OpenAI","type":"Primary source","version":"Responses API, rolling","verifiedAt":"2026-12-19","status":"verified"},{"title":"Function calling","url":"https://developers.openai.com/api/docs/guides/function-calling","author":"OpenAI","type":"Primary source","version":"Responses API, rolling","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Two kinds of output
+
+A structured response is model-generated data constrained to a declared shape. An example is a record containing an invoice number and a nonnegative amount. A tool call is a proposal to invoke external functionality with a name and arguments. The host may call a registered function and put its result into a subsequent request.
+
+JSON Schema defines property types, required fields, arrays and supported constraints. Constrained generation can enforce supported schema constructs in completed non-refusal outputs. Providers differ in which keywords and modes they support. Handle refusal and truncation alongside successful outputs.
+
+## The tool invocation lifecycle
+
+1. The host exposes a minimal set of allowed tool descriptions and schemas.
+2. The model emits a proposal with a call ID, name and arguments.
+3. The host parses and validates the arguments.
+4. The host authorizes the exact caller, action and resource. For sensitive writes it may need approval.
+5. The executor invokes the tool with bounds and stores a typed result.
+6. The application returns a result associated with the corresponding call ID to the model.
+
+A schema might accept any string as a customer identifier, while an access control check permits only customers belonging to the active tenant.
+
+## Executable example
+
+```python
+def dispatch(name, args):
+    if name != "add":
+        raise ValueError("Unknown tool")
+    if set(args) != {"a", "b"}:
+        raise ValueError("Invalid fields")
+    if any(type(args[key]) is not int for key in ("a", "b")):
+        raise ValueError("Expected integers")
+    return {"sum": args["a"] + args["b"]}
+
+assert dispatch("add", {"a": 3, "b": 5}) == {"sum": 8}
+try:
+    dispatch("shell", {"code":"anything"})
+except ValueError:
+    pass
+else:
+    raise AssertionError("Unknown tool accepted")
+```
+
+This toy registry has a pure calculator only. A production registry must also handle identity, size limits, concurrent calls, timeout and external state.
+
+## Failure modes
+
+An output with the correct shape can contain fabricated facts or incorrect calculations. Use rules, authoritative lookups and task-based checks after validation. An attacker can place false instructions in retrieved content or tool results; the tool host still enforces the caller's privileges. Side-effecting tools need explicit policies and reconciliation for ambiguous failures.
+
+## Summary
+
+Structured output makes integration reliable at the schema layer. Tool calls propose actions, and the host validates, authorizes, executes and records them.
+

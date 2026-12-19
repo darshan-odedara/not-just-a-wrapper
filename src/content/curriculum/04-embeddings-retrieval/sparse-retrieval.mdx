@@ -1,0 +1,42 @@
+---
+lessonId: "D3.04"
+domainId: "M04"
+slug: "sparse-retrieval"
+title: "Sparse retrieval"
+level: "Intermediate"
+estimatedMinutes: 25
+prerequisites: ["D3.03"]
+objectives: ["Explain inverted indexes, TF-IDF and BM25.","Calculate ranking using term frequency, rarity and length."]
+glossary: [{"term":"Inverted index","definition":"A mapping from indexed terms to matching document postings."},{"term":"Provenance","definition":"Recorded origin and identity of information."}]
+visualizationIds: ["rank"]
+quiz: [{"question":"What does an inverted index map?","options":["Terms to postings","Documents to images","Users to passwords"],"answer":0,"explanation":"Postings connect terms with matching documents."},{"question":"What does saturation prevent?","options":["Rare terms appearing","Repeated terms increasing score without bound","Length calculation"],"answer":1,"explanation":"BM25 limits the influence of term repetition."},{"question":"Why tune analyzers for identifiers?","options":["Tokenization can split or alter exact terms","It changes model weights","It prevents any ranking"],"answer":0,"explanation":"Exact matching depends on indexing and query analysis."}]
+lab: {"task":"Implement or use BM25 and test exact identifiers.","acceptance":["Show postings and score decomposition.","Test rare terms, repeated terms and long documents."],"solution":"Build a term frequency map and document frequency map. Apply the IDF and BM25 multipliers using corpus average length, then sort scores. Include an exact code identifier fixture."}
+references: [{"title":"Similarity settings","url":"https://www.elastic.co/docs/reference/elasticsearch/index-settings/similarity","author":"Elastic","type":"Primary source","version":"Online reference","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+Lexical retrieval finds documents containing query terms. It is especially effective for exact API names, error codes and IDs. Instead of examining every document, an inverted index maps a term to a list of document IDs and frequencies.
+
+**Inverted index.** A mapping from indexed terms to matching document postings.
+
+## Mechanism
+
+TF-IDF combines term occurrence in a document with rarity across the corpus. BM25 improves ranking by saturating repeated term frequency and adjusting for document length. One common IDF variant is log(1+(N-df+0.5)/(df+0.5)). The term multiplier is f(k1+1)/(f+k1(1-b+b*dl/avgdl)). Sum across query terms. Parameters k1 and b govern saturation and length normalization.
+
+## Worked engineering example
+
+With N=100, df=5, IDF is log(1+95.5/5.5)≈2.91. A term appearing twice in an average-length document with k1=1.2 and b=0.75 gets multiplier 2*2.2/(2+1.2)=1.375, for about 4.00. Repeating the term 100 times increases the multiplier only toward 2.2.
+
+## Failure modes and production relevance
+
+Token analysis affects case, punctuation, stemming and identifiers. A field containing exact request IDs may require a keyword index rather than a standard text analyzer. Measure selected relevance metrics and avoid using raw scores from different indexes as directly comparable probabilities.
+
+## Summary
+
+Explain inverted indexes, TF-IDF and BM25. The lab below lets you test these tradeoffs with labeled fixtures and transparent intermediate results.
+
+

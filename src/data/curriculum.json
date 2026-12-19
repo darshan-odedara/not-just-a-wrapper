@@ -7,7 +7,7 @@
         "id": "D1.01",
         "title": "Model landscape and lifecycle",
         "slug": "model-landscape-and-lifecycle",
-        "status": "planned",
+        "status": "draft",
         "seed": "Distinguish base, instruction-tuned, reasoning, embedding and multimodal models; pretraining predicts tokens, post-training shapes behavior, inference uses learned weights. Compare hosted versus open-weight models and licenses.",
         "visual": "Interactive lifecycle pipeline with selectable model types.",
         "lab": "Choose models for extraction, coding and retrieval; justify using a small evaluation set."
@@ -16,7 +16,7 @@
         "id": "D1.02",
         "title": "Tokenization",
         "slug": "tokenization",
-        "status": "planned",
+        "status": "draft",
         "seed": "Subword tokenizers map text to IDs; BPE merges frequent pairs; Unicode, code and multilingual text tokenize differently. Context and billing count tokens, not words.",
         "visual": "Step through BPE merges and compare token counts.",
         "lab": "Compare actual tokenizer outputs for English, Gujarati and code; record tokenizer version."
@@ -25,7 +25,7 @@
         "id": "D1.04",
         "title": "Transformer and attention",
         "slug": "transformer-and-attention",
-        "status": "planned",
+        "status": "draft",
         "seed": "Q=XWq, K=XWk, V=XWv; attention=softmax(QK^T/sqrt(dk))V. Causal mask blocks future positions; residuals, normalization, MLP and positional encoding support stacked layers.",
         "visual": "Token attention heatmap, step matrix multiplication, toggle mask.",
         "lab": "Compute attention for three tokens with NumPy and verify row sums."
@@ -34,7 +34,7 @@
         "id": "D1.05",
         "title": "Autoregressive inference",
         "slug": "autoregressive-inference",
-        "status": "planned",
+        "status": "draft",
         "seed": "Prefill processes prompt; decode predicts one token at a time; logits become probabilities; EOS stops generation. Sampling temperature scales logits; top-p truncates cumulative mass; greedy is not guaranteed deterministic across infrastructure.",
         "visual": "Probability histogram with temperature/top-p controls and seeded sampling.",
         "lab": "Compare output distributions and structured extraction success over repeated trials."
@@ -43,7 +43,7 @@
         "id": "D1.09",
         "title": "Reasoning and multimodality",
         "slug": "reasoning-and-multimodality",
-        "status": "planned",
+        "status": "draft",
         "seed": "Reasoning budgets trade latency/cost for task performance; private reasoning is not an API contract. Image/audio/document inputs have distinct tokenization and quality constraints.",
         "visual": "Compare observable traces and budgets; image patch toy view.",
         "lab": "Evaluate two model configurations on ten tasks, report cost and accuracy."
@@ -52,7 +52,7 @@
         "id": "D1.10",
         "title": "Model adaptation and selection",
         "slug": "model-adaptation-and-selection",
-        "status": "planned",
+        "status": "draft",
         "seed": "Explain SFT, LoRA, distillation, quantization and RL conceptually; use retrieval for changing facts, fine-tuning for learned behavior when evidence supports it. Model cards and licenses matter.",
         "visual": "Decision tree and quality/latency/cost Pareto plot.",
         "lab": "Create model-selection scorecard; justify not fine-tuning a simple RAG app."
@@ -67,7 +67,7 @@
         "id": "D1.06",
         "title": "Context windows and inference efficiency",
         "slug": "context-windows-and-inference-efficiency",
-        "status": "planned",
+        "status": "draft",
         "seed": "Input, output and provider-specific reasoning tokens compete for budget. KV cache stores past keys/values; approximate cache bytes=2*layers*sequence*KV_heads*head_dim*bytes_per_element per sequence. Prompt caching differs from semantic caching.",
         "visual": "Animate prefill/decode and memory growth; change sequence length and batch.",
         "lab": "Calculate cache footprint and measure time to first token versus generation rate."
@@ -76,7 +76,7 @@
         "id": "D1.07",
         "title": "Model APIs and streaming",
         "slug": "model-apis-and-streaming",
-        "status": "planned",
+        "status": "draft",
         "seed": "Message roles, model selection, stop reasons, errors, cancellation, SSE and streaming deltas. Do not treat partial JSON as validated output.",
         "visual": "Live mock event timeline with disconnect and reconnect.",
         "lab": "Implement provider adapter and incremental stream parser with cancellation tests."
@@ -85,7 +85,7 @@
         "id": "D1.08",
         "title": "Structured output and tools",
         "slug": "structured-output-and-tools",
-        "status": "planned",
+        "status": "draft",
         "seed": "JSON Schema constrains shape, not truth; tool calls are proposals, host validates and executes. Distinguish tool result from assistant output; reject unknown tools and invalid arguments.",
         "visual": "Interactive request/response sequence and editable schema validator.",
         "lab": "Build typed calculator and read-only lookup tools with Pydantic validation."
@@ -94,7 +94,7 @@
         "id": "D5.02",
         "title": "Provider abstraction",
         "slug": "provider-abstraction",
-        "status": "planned",
+        "status": "draft",
         "seed": "Normalize messages, tool calls, usage and errors without hiding provider-specific capabilities; feature negotiation and fallback policies.",
         "visual": "Provider adapter sequence with capability mismatches.",
         "lab": "Implement two adapters plus deterministic fake provider."
@@ -103,7 +103,7 @@
         "id": "D7.05",
         "title": "Inference serving",
         "slug": "inference-serving",
-        "status": "planned",
+        "status": "draft",
         "seed": "Hosted versus self-hosted; batching, continuous batching, KV cache, quantization, vLLM, GPU memory and throughput tradeoffs.",
         "visual": "Batch scheduler and GPU memory toy simulator.",
         "lab": "Benchmark local small model or documented mock workload; label results."
@@ -112,7 +112,7 @@
         "id": "M02.X01",
         "title": "Provider contracts and cancellation",
         "slug": "provider-contracts-and-cancellation",
-        "status": "planned",
+        "status": "draft",
         "seed": "Distinguish request IDs, conversation IDs and idempotency keys; handle partial streams, timeouts, cancellation and provider-specific capabilities.",
         "visual": "Replay interrupted streams and compare retry policies.",
         "lab": "Implement a provider adapter with contract tests and cancellation."
@@ -127,7 +127,7 @@
         "id": "D2.01",
         "title": "Context versus prompt engineering",
         "slug": "context-versus-prompt-engineering",
-        "status": "planned",
+        "status": "draft",
         "seed": "Context is all information supplied at inference: instructions, user input, tools, retrieved evidence, history and state. Separate trusted instructions from untrusted data.",
         "visual": "Layered context inspector with token counts.",
         "lab": "Build a context assembly function with typed provenance."
@@ -136,7 +136,7 @@
         "id": "D2.02",
         "title": "Instruction design",
         "slug": "instruction-design",
-        "status": "planned",
+        "status": "draft",
         "seed": "Specify objective, constraints, examples, output contract and failure behavior; precedence varies by provider. Delimiters aid parsing but are not security boundaries.",
         "visual": "Edit prompt and compare deterministic fixture outputs.",
         "lab": "Write extraction prompt and test ambiguous and adversarial inputs."
@@ -145,7 +145,7 @@
         "id": "D2.03",
         "title": "Dynamic context and budgeting",
         "slug": "dynamic-context-and-budgeting",
-        "status": "planned",
+        "status": "draft",
         "seed": "Reserve output budget, allocate evidence by relevance and recency; account for tool schemas and message overhead. Avoid blindly truncating critical constraints.",
         "visual": "Drag context blocks into a finite token window.",
         "lab": "Implement budget allocator preserving required instructions and citations."
@@ -154,7 +154,7 @@
         "id": "D2.05",
         "title": "Compaction and summarization",
         "slug": "compaction-and-summarization",
-        "status": "planned",
+        "status": "draft",
         "seed": "Summaries are lossy; retain decisions, unresolved tasks, references and exact identifiers; use structured summaries and verify critical facts.",
         "visual": "Before/after context compression with information-loss markers.",
         "lab": "Compact a long trace and test preservation of ten required facts."
@@ -163,7 +163,7 @@
         "id": "D2.07",
         "title": "Progressive disclosure and skills",
         "slug": "progressive-disclosure-and-skills",
-        "status": "planned",
+        "status": "draft",
         "seed": "Expose concise tool metadata first; load detailed instructions and resources only when needed. Skill packages are versioned capabilities, not magical model abilities.",
         "visual": "Expandable tool catalog and context cost comparison.",
         "lab": "Build skill registry with lazy loading and version pinning."
@@ -172,7 +172,7 @@
         "id": "D2.08",
         "title": "Context isolation and delegation",
         "slug": "context-isolation-and-delegation",
-        "status": "planned",
+        "status": "draft",
         "seed": "Subagents receive minimal task-specific context and return typed results; isolate sensitive data and avoid unbounded transcript sharing.",
         "visual": "Parent/child context graph with visibility toggles.",
         "lab": "Implement two isolated workers and test cross-scope leakage."
@@ -181,7 +181,7 @@
         "id": "D2.09",
         "title": "Caching and context performance",
         "slug": "caching-and-context-performance",
-        "status": "planned",
+        "status": "draft",
         "seed": "Exact-prefix caching, response caching and semantic caching have different correctness risks; key by tenant, model, policy and relevant state; invalidate on change.",
         "visual": "Cache hit/miss timeline with TTL and cost.",
         "lab": "Benchmark repeated prompts and test tenant-safe cache keys."
@@ -190,7 +190,7 @@
         "id": "D2.10",
         "title": "Context evaluation",
         "slug": "context-evaluation",
-        "status": "planned",
+        "status": "draft",
         "seed": "Measure task success, evidence recall, token efficiency, stale memory and instruction adherence; run ablations on context components.",
         "visual": "Compare experiment runs and token/quality curves.",
         "lab": "Evaluate full context versus selective retrieval and compaction on fixed tasks."
@@ -205,7 +205,7 @@
         "id": "D1.03",
         "title": "Embeddings and similarity",
         "slug": "embeddings-and-similarity",
-        "status": "planned",
+        "status": "draft",
         "seed": "Vectors represent learned features; cosine = dot(a,b)/(norm(a)*norm(b)); dot product and Euclidean distance differ with normalization. Embedding models are not interchangeable.",
         "visual": "Rotatable 3D toy vectors with cosine slider and 2D projection.",
         "lab": "Implement cosine, handle zero vectors, rank five documents."
@@ -214,7 +214,7 @@
         "id": "D3.02",
         "title": "Parsing and ingestion",
         "slug": "parsing-and-ingestion",
-        "status": "planned",
+        "status": "draft",
         "seed": "Extract text, tables, headings, code and OCR only when needed; track document IDs, versions, permissions and offsets; incremental indexing and deletion.",
         "visual": "Document-to-record animation with provenance.",
         "lab": "Parse Markdown and PDF fixtures; test updates and deletion."
@@ -223,7 +223,7 @@
         "id": "D3.03",
         "title": "Chunking",
         "slug": "chunking",
-        "status": "planned",
+        "status": "draft",
         "seed": "Fixed, recursive, semantic, parent-child and code-aware chunks trade recall against context precision; overlap duplicates tokens.",
         "visual": "Adjust chunk size/overlap and inspect boundaries.",
         "lab": "Compare retrieval recall for three chunk strategies."
@@ -232,7 +232,7 @@
         "id": "D3.04",
         "title": "Sparse retrieval",
         "slug": "sparse-retrieval",
-        "status": "planned",
+        "status": "draft",
         "seed": "Inverted indexes, TF-IDF and BM25; BM25 balances term frequency saturation, inverse document frequency and length normalization.",
         "visual": "Interactive posting lists and term score breakdown.",
         "lab": "Implement or use BM25 and test exact identifiers."
@@ -241,7 +241,7 @@
         "id": "D3.05",
         "title": "Dense retrieval and ANN",
         "slug": "dense-retrieval-and-ann",
-        "status": "planned",
+        "status": "draft",
         "seed": "Exact nearest neighbors versus approximate HNSW; graph navigation trades recall for latency; embeddings need consistent model/version.",
         "visual": "3D toy HNSW layers and search path; compare exact neighbors.",
         "lab": "Index vectors with pgvector or Qdrant; measure recall and latency."
@@ -250,7 +250,7 @@
         "id": "D3.06",
         "title": "Hybrid retrieval and reranking",
         "slug": "hybrid-retrieval-and-reranking",
-        "status": "planned",
+        "status": "draft",
         "seed": "Combine lexical and semantic results; RRF score=sum(1/(k+rank)); cross-encoder reranking scores query-document pairs.",
         "visual": "Rank fusion animation and adjustable weights.",
         "lab": "Compare sparse, dense and hybrid retrieval on labeled queries."
@@ -265,7 +265,7 @@
         "id": "D3.01",
         "title": "Retrieval architecture",
         "slug": "retrieval-architecture",
-        "status": "planned",
+        "status": "draft",
         "seed": "Ingestion, indexing, query, retrieval, reranking, generation and citation verification; distinguish source truth from generated claims.",
         "visual": "End-to-end pipeline with inspectable intermediate records.",
         "lab": "Build a small citation-grounded FAQ over public docs."
@@ -274,7 +274,7 @@
         "id": "D3.07",
         "title": "Query transformation",
         "slug": "query-transformation",
-        "status": "planned",
+        "status": "draft",
         "seed": "Rewrite, decompose, expand and route queries; HyDE uses hypothetical text for retrieval, not evidence; avoid changing intent.",
         "visual": "Query branching and evidence merge graph.",
         "lab": "Implement multi-query retrieval and evaluate against baseline."
@@ -283,7 +283,7 @@
         "id": "D3.08",
         "title": "Grounded generation",
         "slug": "grounded-generation",
-        "status": "planned",
+        "status": "draft",
         "seed": "Citations map claims to source spans; abstain when evidence insufficient; retrieved content can contain injection; enforce ACL before retrieval.",
         "visual": "Evidence-to-claim linking and unsupported claim highlights.",
         "lab": "Build cited answer generator with abstention and ACL tests."
@@ -292,7 +292,7 @@
         "id": "D3.09",
         "title": "Advanced retrieval",
         "slug": "advanced-retrieval",
-        "status": "planned",
+        "status": "draft",
         "seed": "GraphRAG, entity graphs, SQL retrieval, multimodal retrieval, agentic and corrective RAG; choose based on query needs rather than novelty.",
         "visual": "Interactive entity graph and SQL/vector routing simulator.",
         "lab": "Compare graph traversal versus vector search for relationship questions."
@@ -301,7 +301,7 @@
         "id": "D3.10",
         "title": "RAG evaluation and operations",
         "slug": "rag-evaluation-and-operations",
-        "status": "planned",
+        "status": "draft",
         "seed": "Recall@k, precision@k, MRR, nDCG, groundedness, freshness and latency; separate retrieval failures from generation failures.",
         "visual": "Ranking metrics calculator and failure dashboard.",
         "lab": "Build golden dataset and regression suite; report confidence limitations."

@@ -1,0 +1,42 @@
+---
+lessonId: "D2.03"
+domainId: "M03"
+slug: "dynamic-context-and-budgeting"
+title: "Dynamic context and budgeting"
+level: "Intermediate"
+estimatedMinutes: 20
+prerequisites: ["D2.01","D1.06"]
+objectives: ["Calculate a hard input budget and reserve output tokens.","Implement deterministic inclusion rules with provenance."]
+glossary: [{"term":"Budget allocator","definition":"Code selecting context blocks within token capacity."},{"term":"Provenance","definition":"Recorded origin and identity of information."}]
+visualizationIds: ["context"]
+quiz: [{"question":"What must be allocated first?","options":["Required policy and task context","Random snippets","Longest history"],"answer":0,"explanation":"Required constraints are preconditions to a viable request."},{"question":"Why reserve output space?","options":["It always accelerates pretraining","Generation may consume the same context capacity","It replaces all caching"],"answer":1,"explanation":"A model can run out of context before completing generation."},{"question":"What should happen if required blocks alone exceed budget?","options":["Fail explicitly or route to a suitable model","Drop policy silently","Increase tokens without checking"],"answer":0,"explanation":"The allocator must preserve required constraints."}]
+lab: {"task":"Implement a budget allocator preserving required instructions and citations.","acceptance":["Reject impossible required budgets.","Assert every selected block retains provenance and total tokens stay under the limit."],"solution":"Use a required-block pass, then sort optional blocks by a declared priority or utility ratio. Add complete blocks only, test exact-fit and too-large cases, and compare with an exhaustive toy optimizer."}
+references: [{"title":"Effective context engineering for AI agents","url":"https://www.anthropic.com/research/effective-context-engineering-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2025-09-29","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+An agent gathering information can quickly collect far more context than a single request accepts. An allocator chooses blocks based on task importance, relevance, recency and cost. Required system instructions and the current task must survive every allocation.
+
+**Budget allocator.** Code selecting context blocks within token capacity.
+
+## Mechanism
+
+Compute available input space using the provider's actual accounting, reserved generation and serialization overhead. Mark required blocks, fail explicitly if they exceed capacity, then rank optional blocks and add those that fit. Preserve identifiers and ordering. A more sophisticated allocator can optimize utility under a token budget using knapsack-style methods, but estimated utility must be validated.
+
+## Worked engineering example
+
+The input budget is 5,000 tokens. Policy, tools and the query consume 2,000. Three evidence blocks cost 1,400, 1,800 and 700 tokens, with utilities 8, 9 and 5. A greedy importance ordering selects the 1,800 and 700 blocks; choosing the 1,400 and 700 blocks costs less and yields combined utility 13 versus 14. An exact optimizer can consider all subsets for a toy fixture. A production heuristic must be measured rather than assumed optimal.
+
+## Failure modes and production relevance
+
+A truncated record may contain incomplete instructions or unparseable tool data. Trim at structured boundaries, retain source IDs, and never silently truncate authorization constraints. Allow for formatting overhead and monitor actual usage.
+
+## Summary
+
+Calculate a hard input budget and reserve output tokens by applying the mechanism above to a versioned test fixture. The engineering exercise develops the implementation and verifies the behavior at the application boundary.
+
+

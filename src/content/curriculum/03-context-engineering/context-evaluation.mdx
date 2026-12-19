@@ -1,0 +1,42 @@
+---
+lessonId: "D2.10"
+domainId: "M03"
+slug: "context-evaluation"
+title: "Context evaluation"
+level: "Intermediate"
+estimatedMinutes: 20
+prerequisites: ["D2.03","D2.05","D2.09"]
+objectives: ["Create controlled context ablations and evaluation metrics.","Separate retrieval, instruction and generation failures."]
+glossary: [{"term":"Ablation","definition":"Experiment that removes or changes one component to estimate its contribution."},{"term":"Provenance","definition":"Recorded origin and identity of information."}]
+visualizationIds: ["eval"]
+quiz: [{"question":"What does an ablation change?","options":["One context component to study its effect","All configuration at once","The test labels"],"answer":0,"explanation":"Controlled changes make attribution more credible."},{"question":"Why measure evidence recall separately?","options":["It replaces answer grading","It distinguishes retrieval from generation failures","It measures CPU usage"],"answer":1,"explanation":"A missing fact differs from a fact ignored by generation."},{"question":"What should a regression report include?","options":["Paired results and high-severity regressions","Only average token count","Only best example"],"answer":0,"explanation":"Aggregate gains can conceal critical task failures."}]
+lab: {"task":"Evaluate full context, selective retrieval and compaction on fixed tasks.","acceptance":["Hold model and task fixture versions constant.","Report token usage, task success, evidence recall and failure categories."],"solution":"Run identical tasks with three context assemblers, persist source IDs, grade deterministic outcomes and compare paired results with uncertainty."}
+references: [{"title":"Effective context engineering for AI agents","url":"https://www.anthropic.com/research/effective-context-engineering-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2025-09-29","verifiedAt":"2026-12-19","status":"verified"},{"title":"Lost in the Middle","url":"https://arxiv.org/abs/2307.03172","author":"Liu et al.","type":"Primary source","version":"v3 · 2023","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+Context engineering should be measured with a test set rather than judged by attractive responses. A change to context length, evidence ordering or compaction may help one task and hurt another. Design tests that expose conflicting facts, stale records and ambiguous input.
+
+**Ablation.** Experiment that removes or changes one component to estimate its contribution.
+
+## Mechanism
+
+Create labeled tasks, required evidence and expected behavior. Compare a baseline with one controlled context change, keeping the model, output settings and fixtures fixed. Record evidence recall, final task success, token usage, citation support and instruction adherence. Repeat trials where outputs vary and include failure categories.
+
+## Worked engineering example
+
+Consider 40 tasks with a full-context baseline solving 30 and selective retrieval solving 33. The latter uses 40% fewer input tokens. Compare paired task outcomes: if eight improve and five regress, the aggregate difference is three but the regressions may include important high-severity cases. Report those cases and use a holdout before rollout.
+
+## Failure modes and production relevance
+
+Evidence recall is insufficient if the generator ignores retrieved data. Conversely, a correct answer without evidence may be an accidental guess. Monitor stale-memory errors and forbidden actions separately. Lost-in-the-middle experiments illustrate why position and context distribution should be tested for your specific model.
+
+## Summary
+
+Create controlled context ablations and evaluation metrics by applying the mechanism above to a versioned test fixture. The engineering exercise develops the implementation and verifies the behavior at the application boundary.
+
+

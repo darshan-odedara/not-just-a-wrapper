@@ -1,0 +1,42 @@
+---
+lessonId: "D3.01"
+domainId: "M05"
+slug: "retrieval-architecture"
+title: "Retrieval architecture"
+level: "Intermediate"
+estimatedMinutes: 25
+prerequisites: ["D3.06","D2.03"]
+objectives: ["Trace ingestion to evidence-grounded generation.","Design retrieval and generation contracts preserving provenance."]
+glossary: [{"term":"RAG","definition":"Retrieval-augmented generation, producing output conditioned on external retrieved evidence."},{"term":"Provenance","definition":"Recorded origin and identity of information."}]
+visualizationIds: ["rag"]
+quiz: [{"question":"What does RAG provide?","options":["External evidence at inference","Permanent automatic updates to weights","A universal proof of truth"],"answer":0,"explanation":"Retrieval augments the current context."},{"question":"When must access control happen?","options":["Only after final output","Before evidence is exposed","Never for vectors"],"answer":1,"explanation":"Unauthorized content cannot enter model context."},{"question":"How should unsupported claims be handled?","options":["Abstain or retrieve more evidence","Invent a citation","Always quote the query"],"answer":0,"explanation":"A grounded answer needs evidence."}]
+lab: {"task":"Build a small citation-grounded FAQ over public documents.","acceptance":["Return only authorized source references.","Abstain when required evidence is absent."],"solution":"Create a document index with source version and spans, rank passages, produce a deterministic template answer or model response, and validate citation membership plus claim support."}
+references: [{"title":"Retrieval-Augmented Generation","url":"https://arxiv.org/abs/2005.11401","author":"Lewis et al.","type":"Primary source","version":"v4 · 2021","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+A foundation model's learned parameters are difficult to update for daily knowledge changes. RAG brings relevant and authorized source text into an inference request. It makes facts easier to refresh and adds evidence references that a consumer can inspect.
+
+**RAG.** Retrieval-augmented generation, producing output conditioned on external retrieved evidence.
+
+## Mechanism
+
+Ingest and index versioned source records. Authenticate the questioner. Transform the query if useful, retrieve within allowed scope, rerank, deduplicate and assemble fitting evidence. Ask the generator to use the evidence and include source IDs. Validate claims and citation spans; abstain or retrieve again when support is insufficient.
+
+## Worked engineering example
+
+A customer asks whether an order can be returned after 20 days. The system retrieves v7 of the returns policy saying 30 days for standard products and a separate exception for final-sale products. It must consider both and ask for product type if unknown. Citing the standard policy alone omits a relevant constraint.
+
+## Failure modes and production relevance
+
+A retrieval miss and an unsupported answer require different fixes. Keep source provenance, retrieved rank lists, generator config and outcome labels. Access control precedes context assembly. Evaluate freshness, citation correctness, answer accuracy and latency.
+
+## Summary
+
+Trace ingestion to evidence-grounded generation. The lab below lets you test these tradeoffs with labeled fixtures and transparent intermediate results.
+
+

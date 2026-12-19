@@ -1,0 +1,42 @@
+---
+lessonId: "D2.07"
+domainId: "M03"
+slug: "progressive-disclosure-and-skills"
+title: "Progressive disclosure and skills"
+level: "Intermediate"
+estimatedMinutes: 20
+prerequisites: ["D2.03","D1.08"]
+objectives: ["Explain lazy disclosure of tools and procedures.","Build a versioned metadata registry with bounded loading."]
+glossary: [{"term":"Skill","definition":"A versioned package of instructions, resources and optional capabilities."},{"term":"Provenance","definition":"Recorded origin and identity of information."}]
+visualizationIds: ["skills"]
+quiz: [{"question":"Why expose concise metadata first?","options":["Reduce context consumption and irrelevant instructions","Hide all capabilities indefinitely","Train the model"],"answer":0,"explanation":"It supports discovery without loading every large detail."},{"question":"Does installing a skill grant authority?","options":["Yes","No, runtime policy determines authority","Only if named skill"],"answer":1,"explanation":"Skill instructions cannot replace host permissions."},{"question":"What supports reproducibility?","options":["Pinned skill version","Always load whatever is latest","Delete the registry"],"answer":0,"explanation":"Versioning makes loaded resources identifiable."}]
+lab: {"task":"Build a versioned skill registry supporting lazy resource loading.","acceptance":["Show catalog and activated token costs.","Reject unsupported version and unauthorized resource."],"solution":"Store metadata and detail separately, resolve immutable IDs and versions, check policy before loading. Test two available skills, one missing version and one unauthorized skill."}
+references: [{"title":"Effective context engineering for AI agents","url":"https://www.anthropic.com/research/effective-context-engineering-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2025-09-29","verifiedAt":"2026-12-19","status":"verified"},{"title":"Equipping agents with Agent Skills","url":"https://www.anthropic.com/research/equipping-agents-for-the-real-world-with-agent-skills","author":"Anthropic","type":"Primary source","version":"2025-10-16","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+An agent with hundreds of capabilities faces a context and routing problem. Loading every procedure on each call consumes tokens and introduces irrelevant behavior. Progressive disclosure exposes a minimal catalog and resolves details when the task requires them.
+
+**Skill.** A versioned package of instructions, resources and optional capabilities.
+
+## Mechanism
+
+A registry stores each package's stable ID, version, short description, required capabilities and detailed resource locations. The runtime selects candidates based on the task and permissions, loads relevant resources and validates versions. Scripts or tools need independent policy checks before execution. Remove or refresh loaded detail when it becomes irrelevant.
+
+## Worked engineering example
+
+A catalog of 100 skills with 40-token descriptions costs 4,000 tokens; including 1,500 detail tokens per skill would cost 150,000. If a task needs three detailed procedures, the catalog plus detail cost is 8,500 tokens. A narrower discovery step can reduce catalog costs further but may miss relevant items. Measure discovery recall as well as token use.
+
+## Failure modes and production relevance
+
+A skill may contain faulty or malicious instructions. Trust packages as configuration only after reviewing their provenance. Pin releases, restrict accessible paths, avoid unrestricted script execution, and test fallback when a requested capability is unavailable.
+
+## Summary
+
+Explain lazy disclosure of tools and procedures by applying the mechanism above to a versioned test fixture. The engineering exercise develops the implementation and verifies the behavior at the application boundary.
+
+

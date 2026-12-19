@@ -1,0 +1,42 @@
+---
+lessonId: "D3.10"
+domainId: "M05"
+slug: "rag-evaluation-and-operations"
+title: "RAG evaluation and operations"
+level: "Intermediate"
+estimatedMinutes: 25
+prerequisites: ["D3.08","D2.10"]
+objectives: ["Calculate precision, recall, MRR and nDCG.","Diagnose retrieval, freshness and generation regressions separately."]
+glossary: [{"term":"MRR","definition":"Mean reciprocal rank of the first relevant retrieved item over queries."},{"term":"Provenance","definition":"Recorded origin and identity of information."}]
+visualizationIds: ["metrics"]
+quiz: [{"question":"What denominator is used for recall@k?","options":["Total labeled relevant items","k only","Number of model parameters"],"answer":0,"explanation":"Recall measures coverage of relevant items."},{"question":"If first relevant result is rank four, reciprocal rank is?","options":["4","0.25","1"],"answer":1,"explanation":"Reciprocal rank is one divided by rank."},{"question":"What distinguishes retrieval failures from generation failures?","options":["Inspect evidence presence before grading claims","Use only answer length","Only count tokens"],"answer":0,"explanation":"Evidence and answer evaluation isolate stages."}]
+lab: {"task":"Build a labeled golden dataset and regression suite.","acceptance":["Report retrieval metrics, claim support and latency.","Include missing evidence, stale documents and query variants."],"solution":"Store expected relevant IDs and canonical answers, score ranked results with precision/recall/MRR and graded nDCG, evaluate generation with deterministic checks where possible, compare releases on identical fixtures."}
+references: [{"title":"Ragas documentation","url":"https://docs.ragas.io/en/stable/","author":"Ragas project","type":"Primary source","version":"Stable docs","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+A RAG system has multiple stages. Measuring final answer quality alone hides which subsystem failed. Retrieval evaluation asks whether relevant sources were available high enough in the rank list; generation evaluation asks whether answer claims are supported, correct and complete.
+
+**MRR.** Mean reciprocal rank of the first relevant retrieved item over queries.
+
+## Mechanism
+
+Precision@k is relevant items among the first k divided by k. Recall@k is retrieved relevant items divided by total labeled relevant items. Reciprocal rank is 1/rank of the first relevant item or zero; MRR averages it over queries. DCG weights graded relevance by rank discount log2(rank+1); normalized DCG divides by an ideal ranked order. State what counts as relevant and how missing labels are handled.
+
+## Worked engineering example
+
+Five retrieved records contain relevant items at ranks 2 and 4; the corpus has three relevant records. Precision@5=2/5=0.4, recall@5=2/3≈0.667 and reciprocal rank=1/2. The missed document may be the only one answering the key question. For graded relevance, nDCG additionally rewards placing the most helpful source earlier.
+
+## Failure modes and production relevance
+
+Separate retrieval failures from generator ignoring evidence, stale-source failures and unsupported claims. Log document version, query transformation, ranking, selected evidence IDs, generator revision and latency. Monitor drift and test deletion/freshness; small golden datasets have large uncertainty.
+
+## Summary
+
+Calculate precision, recall, MRR and nDCG. The lab below lets you test these tradeoffs with labeled fixtures and transparent intermediate results.
+
+

@@ -1,0 +1,42 @@
+---
+lessonId: "D3.05"
+domainId: "M04"
+slug: "dense-retrieval-and-ann"
+title: "Dense retrieval and ANN"
+level: "Intermediate"
+estimatedMinutes: 25
+prerequisites: ["D1.03","D3.03"]
+objectives: ["Compare exact vector search with approximate nearest neighbor indexes.","Explain HNSW traversal and quantify recall/latency tradeoffs."]
+glossary: [{"term":"ANN","definition":"Approximate nearest neighbor search that trades precision for computational cost."},{"term":"Provenance","definition":"Recorded origin and identity of information."}]
+visualizationIds: ["ann"]
+quiz: [{"question":"What is the ANN recall baseline?","options":["Exact top-k neighbor set","The random set","Only the fastest request"],"answer":0,"explanation":"Overlap with exact neighbors measures approximation accuracy."},{"question":"How does HNSW use upper layers?","options":["Store all text as words","Coarse graph navigation","Remove all distances"],"answer":1,"explanation":"Upper layers help move toward promising regions."},{"question":"What generally trades off against search breadth?","options":["Latency or work","Token uniqueness","License type"],"answer":0,"explanation":"More candidate exploration often costs more computation."}]
+lab: {"task":"Index vectors with pgvector or Qdrant, measure recall and latency.","acceptance":["Use an exact baseline over the same vector set.","Compare at least two search breadth settings."],"solution":"Generate or load a deterministic corpus, query exact neighbors and ANN with different search options. Record top-k overlap, time, memory and filtering behavior."}
+references: [{"title":"HNSW","url":"https://arxiv.org/abs/1603.09320","author":"Malkov and Yashunin","type":"Primary source","version":"v4 · 2018","verifiedAt":"2026-12-19","status":"verified"}]
+lastReviewed: "2026-12-19"
+contentVersion: 1
+status: "draft"
+---
+
+## Intuition and definitions
+
+Exact dense retrieval computes the chosen distance from a query embedding to every indexed vector. It is simple and a useful correctness baseline, but work grows with corpus size and embedding dimension. Approximate indexes reduce candidates using structure.
+
+**ANN.** Approximate nearest neighbor search that trades precision for computational cost.
+
+## Mechanism
+
+Hierarchical Navigable Small World (HNSW) indexes vectors as nodes in multiple graph layers. Sparse upper layers offer longer-range movement and lower layers provide denser neighbor relationships. A query starts near an entry point and navigates toward closer candidates, expanding a larger candidate list at the base layer. Construction and query breadth affect accuracy, latency, index size and build time.
+
+## Worked engineering example
+
+If the exact top-5 set is A,B,C,D,E but ANN returns A,C,F,D,G, overlap is three and ANN recall@5 is 0.6. Larger search breadth often increases overlap and work; benchmark rather than assume a particular index parameter is sufficient.
+
+## Failure modes and production relevance
+
+Filtering after approximation can reduce eligible results; use index or query mechanisms with appropriate ACL semantics, use exact restricted search for small candidate sets and test filtering. Version embeddings and distance functions. Compare ANN against exact using the same corpus and labels.
+
+## Summary
+
+Compare exact vector search with approximate nearest neighbor indexes. The lab below lets you test these tradeoffs with labeled fixtures and transparent intermediate results.
+
+
