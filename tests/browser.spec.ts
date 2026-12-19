@@ -106,4 +106,14 @@ test('quiz, lab and crash recovery simulation', async ({ page }) => {
     page.getByRole('checkbox', { name: 'I have met the acceptance criteria' }),
   ).toBeChecked();
   await expect(page.getByText('Mastery: Achieved')).toBeVisible();
+  await page.getByRole('button', { name: 'Retry quiz' }).click();
+  await expect(page.locator('input[type=radio]:checked')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Mark lesson complete' }).click();
+  await expect(page.getByRole('button', { name: /Completed/ })).toBeVisible();
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: /Next review/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Continue learning/ })).not.toHaveAttribute(
+    'href',
+    '/learn/m08/durable-orchestration/',
+  );
 });

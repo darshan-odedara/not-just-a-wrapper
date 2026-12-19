@@ -11,6 +11,7 @@ export async function getStaticPaths() {
     props: { entry },
   }));
 }
+import { orderOptions } from '../../../lib/quiz';
 const { entry } = Astro.props;
 const lesson = entry.data;
 const { Content, headings } = await render(entry);
@@ -103,7 +104,7 @@ const next = allSeeds.slice(index + 1).find((s) => byId.has(s.id));
         client:load
         id={lesson.lessonId}
         version={lesson.contentVersion}
-        quiz={lesson.quiz}
+        quiz={lesson.quiz.map(orderOptions)}
         lab={lesson.lab}
       />
       <section class="mt-10">
@@ -161,4 +162,3 @@ const next = allSeeds.slice(index + 1).find((s) => byId.has(s.id));
     button.setAttribute('aria-expanded', String(open));
   });
 </script>
-

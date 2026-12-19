@@ -38,7 +38,8 @@ test('review schedule advances and failed recall returns to one day', () => {
   let record = emptyRecord('D1.02');
   record = schedule(record, true);
   assert.equal(record.reviewIndex, 0);
-  record = schedule(record, true);
+  assert.deepEqual(schedule(record, true), record);
+  record = schedule({ ...record, nextReviewAt: new Date(0).toISOString() }, true);
   assert.equal(record.reviewIndex, 1);
   record = schedule(record, false);
   assert.equal(record.reviewIndex, 0);

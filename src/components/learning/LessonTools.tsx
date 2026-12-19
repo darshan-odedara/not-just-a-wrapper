@@ -23,6 +23,7 @@ export default function LessonTools({
 }) {
   const [record, setRecord] = useState<LearningRecord>(emptyRecord(id, version));
   const [ready, setReady] = useState(false);
+  const [offline, setOffline] = useState(false);
   const [notes, setNotes] = useState('');
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [score, setScore] = useState<number | null>(null);
@@ -43,9 +44,15 @@ export default function LessonTools({
         setNotes(value.notes);
         setReady(true);
       })
-      .catch(() => setError('Local storage could not be opened.'));
+      .catch(() => {
+        setOffline(true);
+        setError(
+          'Local storage is unavailable. Quiz feedback still works, but progress cannot be saved.',
+        );
+      });
   }, [id, version]);
   async function save(change: (current: LearningRecord) => LearningRecord) {
+    setError('');
     setSaving(true);
     try {
       setRecord(await updateRecord(id, change, version));
@@ -56,12 +63,17 @@ export default function LessonTools({
     }
   }
   async function submit() {
+    setSaving(true);
     const result = Math.round(
       (100 * quiz.filter((question, i) => answers[i] === question.answer).length) / quiz.length,
     );
     try {
-      const intervals = await getIntervals();
       setScore(result);
+      if (offline) {
+        setSaving(false);
+        return;
+      }
+      const intervals = await getIntervals();
       await save((current) =>
         schedule(
           {
@@ -74,6 +86,7 @@ export default function LessonTools({
         ),
       );
     } catch {
+      setSaving(false);
       setError('Review settings could not be read.');
     }
   }
@@ -82,7 +95,7 @@ export default function LessonTools({
       {error && <p role="alert">{error}</p>}
       <section className="figure" aria-labelledby="practice">
         <div className="eyebrow">Retrieval practice</div>
-        <h2 id="practice" className="section-title mt-2">
+        <h2 id="practice" tabIndex={-1} className="section-title mt-2">
           Check your understanding
         </h2>
         {quiz.map((q, i) => (
@@ -94,6 +107,7 @@ export default function LessonTools({
               <label key={j} className="flex gap-2 items-start my-2">
                 <input
                   type="radio"
+                  disabled={(!ready && !offline) || saving}
                   name={id + i}
                   checked={answers[i] === j}
                   onChange={() => {
@@ -115,7 +129,10 @@ export default function LessonTools({
         <button
           className="button primary mt-4"
           disabled={
-            !ready || saving || Object.keys(answers).length !== quiz.length || score !== null
+            (!ready && !offline) ||
+            saving ||
+            Object.keys(answers).length !== quiz.length ||
+            score !== null
           }
           onClick={submit}
         >
@@ -124,6 +141,17 @@ export default function LessonTools({
         {score !== null && (
           <p role="status" className="mt-3 font-semibold">
             Score: {score}%
+            <button
+              className="button ml-3"
+              disabled={saving}
+              onClick={() => {
+                setAnswers({});
+                setScore(null);
+                document.getElementById('practice')?.focus();
+              }}
+            >
+              Retry quiz
+            </button>
           </p>
         )}
       </section>

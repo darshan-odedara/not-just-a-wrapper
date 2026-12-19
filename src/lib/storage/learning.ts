@@ -69,6 +69,7 @@ export async function updateRecord(
     const tx = db.transaction('learning', 'readwrite');
     const current = (await tx.store.get(id)) ?? emptyRecord(id, version);
     const next = recordSchema.parse(change(current));
+    if (next.lessonId !== id) throw new Error('Cannot change lesson identity');
     await tx.store.put(next);
     await tx.done;
     window.dispatchEvent(new Event('learning-change'));
@@ -131,6 +132,9 @@ export async function setIntervals(intervals: number[]) {
   }
 }
 export function schedule(record: LearningRecord, recalled: boolean, intervals = defaultIntervals) {
+  // Repeating a quiz before it is due is practice, not another spaced recall.
+  if (recalled && record.nextReviewAt && Date.parse(record.nextReviewAt) > Date.now())
+    return record;
   const reviewIndex = recalled ? Math.min(record.nextReviewAt ? record.reviewIndex + 1 : 0, 4) : 0;
   const nextReviewAt = new Date(Date.now() + intervals[reviewIndex] * 86400000).toISOString();
   return { ...record, reviewIndex, nextReviewAt };
