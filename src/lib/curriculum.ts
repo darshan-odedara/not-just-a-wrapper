@@ -1,4 +1,6 @@
 import { getCollection } from 'astro:content';
+import { experiments } from '../components/visualizations/experiments';
+import { traces } from '../components/visualizations/traces';
 import manifest from '../data/curriculum.json';
 
 export const modules = manifest;
@@ -33,6 +35,9 @@ export async function curriculum() {
       throw new Error('Manifest mismatch: ' + entry.data.lessonId);
     if (entry.data.quiz.some((item) => item.answer >= item.options.length))
       throw new Error('Invalid quiz answer: ' + entry.data.lessonId);
+    const id = entry.data.lessonId;
+    if (entry.data.visualizationIds.includes('case') !== Boolean(experiments[id] || traces[id]))
+      throw new Error('Missing case or incorrect lesson mapping: ' + id);
     visit(entry.data.lessonId);
   });
   return { entries, byId };

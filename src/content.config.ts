@@ -17,7 +17,7 @@ const curriculum = defineCollection({
     glossary: z
       .array(z.object({ term: z.string().trim().min(1), definition: z.string().trim().min(1) }))
       .min(1),
-    visualizationIds: z.array(z.enum(visualizationIds)).min(1),
+    visualizationIds: z.array(z.enum([...visualizationIds, 'case', 'source'])).min(1),
     quiz: z
       .array(
         z.object({

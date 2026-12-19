@@ -1,5 +1,10 @@
 ---
 import { visualizationIds } from '../lib/visualizations';
+import { curriculum, lessonUrl } from '../lib/curriculum';
+const { entries } = await curriculum();
+const cases = entries
+  .filter((e) => e.data.visualizationIds.includes('case'))
+  .sort((a, b) => a.data.domainId.localeCompare(b.data.domainId));
 import Base from '../layouts/Base.astro';
 import VisualLab from '../components/visualizations/VisualLab';
 ---
@@ -11,6 +16,16 @@ import VisualLab from '../components/visualizations/VisualLab';
     <p class="muted">
       Change inputs, inspect numerical results and test assumptions in deterministic simulations.
     </p>
+    <details class="card mt-5">
+      <summary class="cursor-pointer font-semibold">
+        Explore {cases.length} lesson-specific simulations
+      </summary>
+      {cases.map(({ data }) => (
+        <a class="lesson-row" href={lessonUrl(data.domainId, data.slug) + '#simulation'}>
+          {data.domainId} · {data.title}
+        </a>
+      ))}
+    </details>
     {visualizationIds.map((kind) => (
       <VisualLab client:visible kind={kind} />
     ))}

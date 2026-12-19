@@ -10,12 +10,14 @@ export default function HeaderTools() {
     setOpen(false);
     (returnFocus.current ?? trigger.current)?.focus();
   }
+  const [ready, setReady] = useState(false);
   const [theme, setTheme] = useState('light');
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [index, setIndex] = useState<SearchEntry[]>([]);
   const [error, setError] = useState('');
   useEffect(() => {
+    setReady(true);
     setTheme(document.documentElement.dataset.theme ?? 'light');
     const onKey = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
@@ -68,6 +70,7 @@ export default function HeaderTools() {
   return (
     <div className="flex items-center gap-2 ml-auto">
       <button
+        disabled={!ready}
         className="button"
         ref={trigger}
         aria-expanded={open}
@@ -80,6 +83,7 @@ export default function HeaderTools() {
         <kbd className="muted text-xs hidden md:inline">Ctrl K</kbd>
       </button>
       <button
+        disabled={!ready}
         className="icon-button"
         aria-label={theme === 'dark' ? 'Use light theme' : 'Use dark theme'}
         onClick={toggleTheme}

@@ -3,6 +3,8 @@ import Base from '../../../layouts/Base.astro';
 import { render } from 'astro:content';
 import { curriculum, lessonUrl, modules, allSeeds } from '../../../lib/curriculum';
 import LessonTools from '../../../components/learning/LessonTools';
+import SourceLab from '../../../components/visualizations/SourceLab';
+import CaseLab from '../../../components/visualizations/CaseLab';
 import VisualLab from '../../../components/visualizations/VisualLab';
 export async function getStaticPaths() {
   const { entries } = await curriculum();
@@ -97,9 +99,17 @@ const next = allSeeds.slice(index + 1).find((s) => byId.has(s.id));
           Download runnable Python fixture ↓
         </a>
       )}
-      {lesson.visualizationIds.map((kind) => (
-        <VisualLab client:load kind={kind} lessonId={lesson.lessonId} />
-      ))}
+      <div id="simulation">
+        {lesson.visualizationIds.map((kind) =>
+          kind === 'source' ? (
+            <SourceLab client:load sources={lesson.references} />
+          ) : kind === 'case' ? (
+            <CaseLab client:load id={lesson.lessonId} />
+          ) : (
+            <VisualLab client:load kind={kind} lessonId={lesson.lessonId} />
+          ),
+        )}
+      </div>
       <LessonTools
         client:load
         id={lesson.lessonId}
@@ -149,6 +159,7 @@ const next = allSeeds.slice(index + 1).find((s) => byId.has(s.id));
         .map((h) => (
           <a href={'#' + h.slug}>{h.text}</a>
         ))}
+      <a href="#simulation">Interactive lab</a>
       <a href="#practice">Retrieval practice</a>
       <a href="#references">References</a>
     </aside>
