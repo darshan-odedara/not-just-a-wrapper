@@ -61,24 +61,26 @@ const next = allSeeds.slice(index + 1).find((s) => byId.has(s.id));
     </aside>
     <main id="main" class="lesson-main">
       <div class="eyebrow">
-        {domain.id} / {lesson.lessonId}
+        {domain.id} <span class="opacity-40 mx-1">/</span> {lesson.lessonId}
       </div>
       <h1 class="page-title">{lesson.title}</h1>
-      <div class="flex flex-wrap gap-2 mb-6">
-        <span class="pill">{lesson.level}</span>
-        <span class="pill">{lesson.estimatedMinutes} min</span>
-        <span class="pill">v{lesson.contentVersion}</span>
+      <div class="flex flex-wrap items-center gap-2 mb-8">
+        <span class="pill pill-accent">{lesson.level}</span>
+        <span class="pill mono">{lesson.estimatedMinutes} min</span>
+        <span class="pill mono">v{lesson.contentVersion}</span>
         {lesson.status === 'draft' && <span class="pill">Draft</span>}
       </div>
-      <section class="card mb-8">
-        <h2 class="font-bold">What you'll learn</h2>
-        <ul class="list-disc pl-5 mt-2">
+      <section class="lesson-objectives mb-9">
+        <h2 class="text-sm font-semibold uppercase tracking-[0.06em] mono text-[var(--accent)]">
+          What you'll learn
+        </h2>
+        <ul class="list-disc pl-5 mt-3 space-y-1 text-[15px]">
           {lesson.objectives.map((objective) => (
             <li>{objective}</li>
           ))}
         </ul>
-        <p class="muted text-sm mt-4">
-          Prerequisites:{' '}
+        <p class="muted text-xs mt-4 pt-3 border-t border-[var(--line)] leading-relaxed">
+          <span class="font-semibold text-[var(--ink-soft)]">Prerequisites:</span>{' '}
           {lesson.prerequisites.length
             ? lesson.prerequisites.map((id) => {
                 const p = byId.get(id)!;
@@ -95,8 +97,8 @@ const next = allSeeds.slice(index + 1).find((s) => byId.has(s.id));
         <Content />
       </div>
       {entry.body?.includes(String.fromCharCode(96).repeat(3) + 'python') && (
-        <a class="button mt-4" href={'/labs/' + lesson.slug + '.py'} download>
-          Download runnable Python fixture ↓
+        <a class="download-bar mt-6" href={'/labs/' + lesson.slug + '.py'} download>
+          <span>Download runnable Python fixture ↓</span>
         </a>
       )}
       <div id="simulation">
@@ -172,4 +174,25 @@ const next = allSeeds.slice(index + 1).find((s) => byId.has(s.id));
     const open = sidebar?.toggleAttribute('data-open');
     button.setAttribute('aria-expanded', String(open));
   });
+
+  const outlineLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>('.outline a[href^="#"]'));
+  const targets = outlineLinks
+    .map((link) => document.getElementById(link.hash.slice(1)))
+    .filter((el): el is HTMLElement => el !== null);
+  if (targets.length && 'IntersectionObserver' in window) {
+    const setActive = (id: string) => {
+      for (const link of outlineLinks) {
+        link.dataset.active = link.hash === '#' + id ? 'true' : 'false';
+      }
+    };
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries.find((entry) => entry.isIntersecting);
+        if (visible?.target.id) setActive(visible.target.id);
+      },
+      { rootMargin: '-88px 0px -65% 0px', threshold: 0 },
+    );
+    targets.forEach((target) => observer.observe(target));
+    setActive(targets[0].id);
+  }
 </script>

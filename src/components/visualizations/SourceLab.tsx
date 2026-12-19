@@ -76,11 +76,16 @@ export default function SourceLab({ sources }: { sources: Source[] }) {
           const repo = source.title.split(' / ')[0];
           const [symbol, fact, probe] = evidence[repo];
           return (
-            <div key={i} className="min-w-0">
-              <label>
-                Repository {i + 1}
+            <div
+              key={i}
+              className="min-w-0 rounded-[12px] border border-[var(--line)] bg-[var(--bg-subtle)] p-4"
+            >
+              <label className="block">
+                <span className="text-xs mono uppercase tracking-[0.06em] muted">
+                  Repository {i + 1}
+                </span>
                 <select
-                  className="field"
+                  className="field mt-1.5"
                   value={selected}
                   onChange={(e) => (i ? setRight : setLeft)(Number(e.target.value))}
                 >
@@ -91,14 +96,16 @@ export default function SourceLab({ sources }: { sources: Source[] }) {
                   ))}
                 </select>
               </label>
-              <p className="mono my-3">
-                <a className="text-link" href={source.url}>
+              <p className="mono text-sm my-3">
+                <a className="text-link font-medium" href={source.url}>
                   {symbol}
                 </a>{' '}
-                · {source.version}
+                <span className="muted">· {source.version}</span>
               </p>
-              <p>{fact}</p>
-              <p className="mt-3 bg-[var(--tint)] p-3 rounded">{probe}</p>
+              <p className="text-sm leading-relaxed">{fact}</p>
+              <p className="mt-3 text-sm leading-relaxed bg-[var(--tint)] border border-[var(--line)] p-3 rounded-[10px]">
+                {probe}
+              </p>
             </div>
           );
         })}

@@ -82,93 +82,119 @@ export default function LearningDashboard({
   }
   if (mode === 'settings')
     return (
-      <div className="card space-y-4">
-        <h2 className="section-title">Learning data</h2>
-        <p>
-          Back up your progress, notes and bookmarks as JSON. Import merges records by lesson ID.
-        </p>
-        <button className="button primary" onClick={download}>
-          Export backup
-        </button>
-        <label className="block">
-          Import backup
-          <input
-            className="field mt-2"
-            type="file"
-            accept=".json,application/json"
-            onChange={async (e) => {
-              try {
-                const file = e.target.files?.[0];
-                if (file) {
-                  await importBackup(await file.text());
-                  const imported = await getIntervals();
-                  setIntervalText(imported.join(', '));
-                  setLocalIntervals(imported);
-                  setMessage('Backup imported.');
+      <div className="space-y-4">
+        <div className="card space-y-5">
+          <div>
+            <div className="eyebrow">Backup & portability</div>
+            <h2 className="section-title mt-1.5">Learning data</h2>
+            <p className="muted text-sm mt-1">
+              Back up your progress, notes and bookmarks as JSON. Import merges records by lesson
+              ID.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <button className="button primary" onClick={download}>
+              Export backup
+            </button>
+            <button
+              className="button"
+              onClick={async () => {
+                if (confirm('Delete all local learning data?')) {
+                  try {
+                    await resetLearning();
+                    setIntervalText(defaultIntervals.join(', '));
+                    setLocalIntervals(defaultIntervals);
+                    setMessage('Learning data reset.');
+                  } catch {
+                    setMessage('Reset failed.');
+                  }
                 }
-              } catch {
-                setMessage('Invalid backup or storage error.');
-              }
-              e.target.value = '';
-            }}
-          />
-        </label>
-        <button
-          className="button"
-          onClick={async () => {
-            if (confirm('Delete all local learning data?')) {
+              }}
+            >
+              Reset learning data
+            </button>
+          </div>
+          <label className="block text-sm font-medium">
+            Import backup
+            <input
+              className="field mt-2"
+              type="file"
+              accept=".json,application/json"
+              onChange={async (e) => {
+                try {
+                  const file = e.target.files?.[0];
+                  if (file) {
+                    await importBackup(await file.text());
+                    const imported = await getIntervals();
+                    setIntervalText(imported.join(', '));
+                    setLocalIntervals(imported);
+                    setMessage('Backup imported.');
+                  }
+                } catch {
+                  setMessage('Invalid backup or storage error.');
+                }
+                e.target.value = '';
+              }}
+            />
+          </label>
+        </div>
+        <div className="card space-y-4">
+          <div>
+            <div className="eyebrow">Spaced repetition</div>
+            <h2 className="section-title mt-1.5">Review schedule</h2>
+          </div>
+          <label className="block text-sm font-medium">
+            Review intervals in days (five increasing values)
+            <input
+              className="field mt-2 mono"
+              value={intervalText}
+              onChange={(e) => setIntervalText(e.target.value)}
+            />
+          </label>
+          <button
+            className="button"
+            onClick={async () => {
               try {
-                await resetLearning();
-                setIntervalText(defaultIntervals.join(', '));
-                setLocalIntervals(defaultIntervals);
-                setMessage('Learning data reset.');
+                const values = intervalText.split(',').map((v) => Number(v.trim()));
+                await setIntervals(values);
+                setLocalIntervals(values);
+                setMessage('Review intervals saved.');
               } catch {
-                setMessage('Reset failed.');
+                setMessage('Enter five increasing whole days from 1 to 365.');
               }
-            }
-          }}
-        >
-          Reset learning data
-        </button>
-        <label className="block">
-          Review intervals in days (five increasing values)
-          <input
-            className="field mt-2"
-            value={intervalText}
-            onChange={(e) => setIntervalText(e.target.value)}
-          />
-        </label>
-        <button
-          className="button"
-          onClick={async () => {
-            try {
-              const values = intervalText.split(',').map((v) => Number(v.trim()));
-              await setIntervals(values);
-              setLocalIntervals(values);
-              setMessage('Review intervals saved.');
-            } catch {
-              setMessage('Enter five increasing whole days from 1 to 365.');
-            }
-          }}
-        >
-          Save review intervals
-        </button>
-        <p role="status">{message}</p>
+            }}
+          >
+            Save review intervals
+          </button>
+        </div>
+        {message && (
+          <p role="status" className="pill pill-accent">
+            <span className="status-dot" aria-hidden="true" />
+            {message}
+          </p>
+        )}
       </div>
     );
   if (mode === 'review')
     return (
       <div className="space-y-5">
-        <p role="status">{message}</p>
+        {message && (
+          <p role="status" className="pill pill-accent">
+            {message}
+          </p>
+        )}
         <section className="card">
-          <h2 className="section-title">Due for review ({due.length})</h2>
+          <div className="eyebrow">Active recall queue</div>
+          <h2 className="section-title mt-1.5 mb-4">Due for review ({due.length})</h2>
           {due.length ? (
             due.map((r) => {
               const item = items.find((i) => i.id === r.lessonId);
               return (
                 item && (
                   <div className="lesson-row" key={r.lessonId}>
-                    <a href={item.url}>{item.title}</a>
+                    <a className="font-medium" href={item.url}>
+                      {item.title}
+                    </a>
                     <div className="flex gap-2">
                       <button className="button" onClick={() => void review(r, false)}>
                         Again
@@ -182,56 +208,71 @@ export default function LearningDashboard({
               );
             })
           ) : (
-            <p className="mt-3">No lessons due today. Complete a quiz to schedule a review.</p>
+            <p className="muted text-sm">
+              No lessons due today. Complete a quiz to schedule a review.
+            </p>
           )}
         </section>
         <section className="card">
-          <h2 className="section-title">Bookmarks and notes</h2>
-          {data
-            .filter((r) => r.bookmarks || r.notes)
-            .map((r) => {
-              const item = items.find((i) => i.id === r.lessonId);
-              return (
-                item && (
-                  <div className="lesson-row" key={r.lessonId}>
-                    <div>
-                      <a className="font-semibold" href={item.url}>
-                        {item.title}
-                      </a>
-                      <p className="whitespace-pre-wrap">{r.notes}</p>
+          <div className="eyebrow">Study archive</div>
+          <h2 className="section-title mt-1.5 mb-4">Bookmarks and notes</h2>
+          {data.filter((r) => r.bookmarks || r.notes).length ? (
+            data
+              .filter((r) => r.bookmarks || r.notes)
+              .map((r) => {
+                const item = items.find((i) => i.id === r.lessonId);
+                return (
+                  item && (
+                    <div className="lesson-row" key={r.lessonId}>
+                      <div className="min-w-0">
+                        <a className="font-semibold" href={item.url}>
+                          {item.title}
+                        </a>
+                        {r.notes && <p className="whitespace-pre-wrap text-sm mt-1">{r.notes}</p>}
+                      </div>
                     </div>
-                  </div>
-                )
-              );
-            })}
+                  )
+                );
+              })
+          ) : (
+            <p className="muted text-sm">
+              Bookmarks and personal notes from lessons will appear here.
+            </p>
+          )}
         </section>
       </div>
     );
+  const pct = Math.round((100 * completed) / Math.max(1, items.length));
   return (
-    <div className="card">
-      <div className="eyebrow">Your learning path</div>
-      <div className="flex justify-between items-end mt-3">
-        <strong className="text-4xl tracking-tight">
+    <div className="card !p-5">
+      <div className="flex items-center justify-between gap-2">
+        <div className="eyebrow">Your learning path</div>
+        <span className="pill mono !py-0.5 !px-2 !text-[11px]">{pct}%</span>
+      </div>
+      <div className="flex justify-between items-baseline mt-3">
+        <strong className="text-3xl font-semibold tracking-tight tabular">
           {completed}
-          <span className="text-base muted"> / {items.length}</span>
+          <span className="text-sm font-normal muted"> / {items.length}</span>
         </strong>
-        <span className="muted text-sm">lessons complete</span>
+        <span className="muted text-xs">lessons complete</span>
       </div>
       <div className="progress-track mt-3">
         <span style={{ width: (100 * completed) / items.length + '%' }} />
       </div>
-      <div className="grid grid-cols-2 gap-3 my-5">
-        <div>
-          <strong className="text-xl">{mastered}</strong>
-          <p>Mastered</p>
+      <div className="grid grid-cols-2 gap-2.5 my-4">
+        <div className="rounded-[10px] border border-[var(--line)] bg-[var(--bg-subtle)] px-3.5 py-2.5">
+          <strong className="text-lg font-semibold tabular block leading-tight">{mastered}</strong>
+          <span className="muted text-xs">Mastered</span>
         </div>
-        <div>
-          <strong className="text-xl">{due.length}</strong>
-          <p>Due for review</p>
+        <div className="rounded-[10px] border border-[var(--line)] bg-[var(--bg-subtle)] px-3.5 py-2.5">
+          <strong className="text-lg font-semibold tabular block leading-tight">
+            {due.length}
+          </strong>
+          <span className="muted text-xs">Due for review</span>
         </div>
       </div>
       {upcoming !== undefined && (
-        <a className="text-link block mb-4" href="/review/">
+        <a className="text-link text-xs block mb-3 mono" href="/review/">
           Next review · {due.length ? 'Due now' : new Date(upcoming).toLocaleString()}
         </a>
       )}
@@ -240,7 +281,11 @@ export default function LearningDashboard({
           {recent ? 'Continue learning' : 'Start learning'} →
         </a>
       )}
-      <p role="status">{message}</p>
+      {message && (
+        <p role="status" className="text-xs muted mt-2">
+          {message}
+        </p>
+      )}
     </div>
   );
 }

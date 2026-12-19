@@ -13,20 +13,25 @@ const first = modules[0].lessons.find((l) => byId.has(l.id));
 ---
 
 <Base>
-  <main id="main" class="container">
+  <main id="main" class="container hero-wrap">
     <section class="hero">
       <div>
-        <div class="eyebrow">The applied AI engineering textbook</div>
+        <div class="inline-flex items-center gap-2 pill pill-accent mb-3 !whitespace-normal max-w-full">
+          <span class="status-dot" aria-hidden="true" />
+          <span class="mono text-[11px] uppercase tracking-[0.06em]">
+            Applied AI Engineering Textbook
+          </span>
+        </div>
         <h1 class="page-title">
           Understand the systems
           <br />
-          behind intelligent software.
+          <em class="italic font-normal text-[var(--accent)]">behind</em> intelligent software.
         </h1>
-        <p class="muted text-lg max-w-[600px] mb-6">
-          A practical, interactive path from model fundamentals to reliable agent harnesses, context
-          engineering, and production AI infrastructure.
+        <p class="muted text-[16.5px] leading-[1.68] max-w-[540px] mb-7">
+          Go past thin API prompts. An interactive, self-contained path from model internals and
+          context engineering to durable agent harnesses and production infrastructure.
         </p>
-        <div class="flex gap-3 flex-wrap">
+        <div class="flex gap-3 flex-wrap items-center">
           <a class="button primary" href={first ? lessonUrl('M01', first.slug) : '/roadmap/'}>
             Start learning →
           </a>
@@ -34,29 +39,48 @@ const first = modules[0].lessons.find((l) => byId.has(l.id));
             Explore curriculum
           </a>
         </div>
+        <div class="flex flex-wrap gap-x-5 gap-y-2 mt-7 text-xs muted mono">
+          <span>88 runnable Python labs</span>
+          <span>·</span>
+          <span>45 interactive scenarios</span>
+          <span>·</span>
+          <span>Local-first progress</span>
+        </div>
       </div>
-      <Dashboard client:load items={items} />
+      <div class="hero-panel">
+        <div class="hero-visual">
+          <img
+            src="/images/hero-systems.jpg"
+            alt="Minimal stacked frosted-glass architectural layers representing applied AI systems"
+            loading="eager"
+            decoding="async"
+          />
+        </div>
+        <Dashboard client:load items={items} />
+      </div>
     </section>
-    <div class="grid grid-cols-3 gap-4 py-5 border-y border-[var(--line)] text-center">
-      <div>
-        <strong class="text-2xl">15</strong>
-        <p class="muted text-sm">Modules</p>
+
+    <div class="stats-strip mt-4">
+      <div class="stat-cell">
+        <strong>15</strong>
+        <p>Structured modules</p>
       </div>
-      <div>
-        <strong class="text-2xl">88</strong>
-        <p class="muted text-sm">Core lessons</p>
+      <div class="stat-cell">
+        <strong>88</strong>
+        <p>Core lessons & labs</p>
       </div>
-      <div>
-        <strong class="text-2xl">6</strong>
-        <p class="muted text-sm">Capstone milestones</p>
+      <div class="stat-cell">
+        <strong>6</strong>
+        <p>Capstone milestones</p>
       </div>
     </div>
+
     <div class="section-head">
       <div>
-        <div class="eyebrow">Your curriculum</div>
-        <h2 class="section-title mt-1">Learn from first principles</h2>
+        <div class="eyebrow">Curriculum Architecture</div>
+        <h2 class="section-title mt-1.5">Learn from first principles to production</h2>
       </div>
-      <a class="text-link text-sm" href="/roadmap/">
+      <a class="text-link text-sm font-medium shrink-0" href="/roadmap/">
         View full roadmap →
       </a>
     </div>

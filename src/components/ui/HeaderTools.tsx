@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Search, Sun, Moon, X } from 'lucide-react';
+import { Search, Sun, Moon, X, ArrowUpRight } from 'lucide-react';
 
 type SearchEntry = { title: string; url: string; domain: string; body: string };
 export default function HeaderTools() {
@@ -26,7 +26,7 @@ export default function HeaderTools() {
           returnFocus.current =
             document.activeElement instanceof HTMLElement ? document.activeElement : null;
         setOpen(true);
-        input.current?.focus();
+        setTimeout(() => input.current?.focus(), 0);
       }
       if (open && event.key === 'Escape') closeSearch();
     };
@@ -68,10 +68,10 @@ export default function HeaderTools() {
     }
   }
   return (
-    <div className="flex items-center gap-2 ml-auto">
+    <div className="flex items-center gap-2 ml-auto shrink-0">
       <button
         disabled={!ready}
-        className="button"
+        className="button search-trigger"
         ref={trigger}
         aria-expanded={open}
         onClick={() => {
@@ -79,8 +79,9 @@ export default function HeaderTools() {
           setOpen(!open);
         }}
       >
-        <Search size={16} /> <span>Search</span>
-        <kbd className="muted text-xs hidden md:inline">Ctrl K</kbd>
+        <Search size={15} />
+        <span>Search</span>
+        <kbd className="kbd hidden md:inline">Ctrl K</kbd>
       </button>
       <button
         disabled={!ready}
@@ -88,39 +89,68 @@ export default function HeaderTools() {
         aria-label={theme === 'dark' ? 'Use light theme' : 'Use dark theme'}
         onClick={toggleTheme}
       >
-        {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+        {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
       </button>
       {open && (
-        <div className="search-results" role="search">
-          <div className="flex gap-2">
-            <input
-              className="field"
-              ref={input}
-              autoFocus
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search the textbook…"
-              aria-label="Search lessons"
-            />
-            <button className="icon-button" aria-label="Close search" onClick={closeSearch}>
-              <X size={17} />
-            </button>
+        <div
+          className="search-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) closeSearch();
+          }}
+        >
+          <div className="search-results" role="search" aria-label="Search textbook">
+            <div className="flex items-center gap-2 pb-3 border-b border-[var(--line)]">
+              <Search size={16} className="muted shrink-0 ml-1" />
+              <input
+                className="w-full bg-transparent outline-none text-[15px] py-1"
+                ref={input}
+                autoFocus
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search 88 lessons, concepts, or IDs (e.g. D1.01)…"
+                aria-label="Search lessons"
+              />
+              <button className="icon-button shrink-0" aria-label="Close search" onClick={closeSearch}>
+                <X size={15} />
+              </button>
+            </div>
+            <div className="pt-2">
+              {error && (
+                <p role="alert" className="text-sm py-4 text-center">
+                  {error}
+                </p>
+              )}
+              {!error && !index.length && (
+                <p role="status" className="muted text-sm py-6 text-center">
+                  Loading lessons…
+                </p>
+              )}
+              {index.length > 0 && terms.length === 0 && (
+                <p className="muted text-xs py-5 text-center">
+                  Type a keyword like <span className="mono">attention</span>,{' '}
+                  <span className="mono">idempotency</span>, or <span className="mono">D6.01</span>.
+                </p>
+              )}
+              {index.length > 0 &&
+                terms.length > 0 &&
+                (results.length ? (
+                  <>
+                    <div className="eyebrow px-3 py-2">{results.length} matching lessons</div>
+                    {results.map((item) => (
+                      <a key={item.url} href={item.url}>
+                        <div className="min-w-0">
+                          <div className="font-medium text-sm truncate">{item.title}</div>
+                          <div className="muted text-xs mono mt-0.5">{item.domain}</div>
+                        </div>
+                        <ArrowUpRight size={15} className="muted shrink-0" />
+                      </a>
+                    ))}
+                  </>
+                ) : (
+                  <p className="muted text-sm py-6 text-center">No matching published lessons.</p>
+                ))}
+            </div>
           </div>
-          {error && <p role="alert">{error}</p>}
-          {!error && !index.length && <p role="status">Loading lessons…</p>}
-          {index.length > 0 &&
-            terms.length > 0 &&
-            (results.length ? (
-              results.map((item) => (
-                <a key={item.url} href={item.url}>
-                  <strong>{item.title}</strong>
-                  <br />
-                  <span className="muted text-xs">{item.domain}</span>
-                </a>
-              ))
-            ) : (
-              <p className="muted">No matching published lessons.</p>
-            ))}
         </div>
       )}
     </div>

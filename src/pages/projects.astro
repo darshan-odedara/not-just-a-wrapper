@@ -20,60 +20,74 @@ const milestones = [
     'Publish trace, eval suite, threat model, load test, cost report, ADRs and deployment guide.',
   ],
 ];
+const arch = [
+  'Browser',
+  'API / auth',
+  'Control plane',
+  'Queue',
+  'Workers',
+  'Agent loop',
+  'Policy gateway',
+  'Model / tools',
+];
 ---
 
 <Base title="Projects">
-  <main id="main" class="container max-w-[950px]">
+  <main id="main" class="container max-w-[960px]">
     <div class="eyebrow">Cumulative capstone</div>
     <h1 class="page-title">Agent Runtime Engine</h1>
-    <p class="muted text-lg mb-6">
+    <p class="muted text-[16.5px] leading-[1.68] max-w-[680px] mb-8">
       Build a model-agnostic runtime from typed model adapters through durable execution, policy and
       production evaluation. Use synthetic tasks and fake model providers for repeatable tests.
     </p>
     <div class="card mb-5">
-      <h2 class="section-title">Reference architecture</h2>
-      <div class="flex flex-wrap gap-2 mt-4">
-        {[
-          'Browser',
-          'API / auth',
-          'Control plane',
-          'Queue',
-          'Workers',
-          'Agent loop',
-          'Policy gateway',
-          'Model / tools',
-        ].map((item, i) => (
-          <span class="pill">
-            {i > 0 ? '→ ' : ''}
-            {item}
-          </span>
+      <div class="eyebrow mb-1">System topology</div>
+      <h2 class="section-title mb-4">Reference architecture</h2>
+      <div class="arch-flow">
+        {arch.map((item, i) => (
+          <>
+            {i > 0 && (
+              <span class="muted mono text-xs" aria-hidden="true">
+                →
+              </span>
+            )}
+            <span class="arch-node">{item}</span>
+          </>
         ))}
       </div>
-      <p class="mt-4">
+      <p class="mt-5 text-sm leading-relaxed">
         Persist run, step, event, artifact and approval records in PostgreSQL. Stream events to
         clients with SSE. Keep external side effects behind an idempotency or reconciliation
         contract.
       </p>
     </div>
-    <section class="card mb-5">
+    <section
+      class="card mb-8"
+      style="border-color: color-mix(in srgb, var(--accent) 32%, var(--line)); background: linear-gradient(135deg, var(--surface), var(--tint));"
+    >
       <div class="eyebrow">Runnable reference fixture</div>
-      <h2 class="section-title mt-2">Durable agent loop</h2>
-      <p class="mt-2">
+      <h2 class="section-title mt-1.5">Durable agent loop</h2>
+      <p class="mt-2 max-w-[680px]">
         Run the self-contained Python example with a fake model and separate SQLite stores. Inspect
         approval binding, a crash after external ticket creation, idempotent recovery and event
         replay. This single-worker fixture isolates runtime invariants before you add distributed
         leases and deployment.
       </p>
-      <a class="button primary mt-4" href="/labs/agent-runtime.py" download>
+      <a class="button primary mt-5" href="/labs/agent-runtime.py" download>
         Download agent-runtime.py ↓
       </a>
     </section>
-    {milestones.map(([title, criteria], i) => (
-      <section class="card mb-3">
-        <span class="eyebrow">Milestone {i + 1}</span>
-        <h2 class="section-title mt-2">{title}</h2>
-        <p class="mt-2">{criteria}</p>
-      </section>
-    ))}
+    <div class="grid-cards !grid-cols-1 md:!grid-cols-2">
+      {milestones.map(([title, criteria], i) => (
+        <section class="card">
+          <div class="flex items-center justify-between gap-2">
+            <span class="eyebrow">Milestone 0{i + 1}</span>
+            <span class="pill mono !text-[11px]">M{i + 1}</span>
+          </div>
+          <h2 class="section-title mt-2 !text-[19px]">{title}</h2>
+          <p class="mt-2">{criteria}</p>
+        </section>
+      ))}
+    </div>
   </main>
 </Base>

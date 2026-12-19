@@ -313,10 +313,10 @@ function FoundationLab({ kind }: { kind: string }) {
           >
             Reset
           </button>
-          <label>
-            Speed{' '}
+          <label className="inline-flex items-center gap-1.5 text-sm">
+            <span>Speed</span>
             <select
-              className="border rounded p-1 ml-1"
+              className="field !w-auto !py-1 !px-2"
               value={speed}
               onChange={(e) => setSpeed(Number(e.target.value))}
             >

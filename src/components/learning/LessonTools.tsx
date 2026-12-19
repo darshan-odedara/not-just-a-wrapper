@@ -96,16 +96,16 @@ export default function LessonTools({
       {error && <p role="alert">{error}</p>}
       <section className="figure" aria-labelledby="practice">
         <div className="eyebrow">Retrieval practice</div>
-        <h2 id="practice" tabIndex={-1} className="section-title mt-2">
+        <h2 id="practice" tabIndex={-1} className="section-title mt-1.5">
           Check your understanding
         </h2>
         {quiz.map((q, i) => (
           <fieldset className="mt-6" key={i}>
-            <legend className="font-semibold">
+            <legend className="font-semibold text-[15px] mb-2">
               {i + 1}. {q.question}
             </legend>
             {q.options.map((option, j) => (
-              <label key={j} className="flex gap-2 items-start my-2">
+              <label key={j} className="quiz-option">
                 <input
                   type="radio"
                   disabled={(!ready && !offline) || saving}
@@ -116,11 +116,11 @@ export default function LessonTools({
                     setScore(null);
                   }}
                 />
-                <span>{option}</span>
+                <span className="text-[14.5px] leading-snug">{option}</span>
               </label>
             ))}
             {score !== null && (
-              <p className="bg-[var(--tint)] rounded p-3 text-sm">
+              <p className="bg-[var(--tint)] border border-[var(--line)] rounded-lg p-3.5 mt-2 text-sm leading-relaxed">
                 <strong>{answers[i] === q.answer ? 'Correct.' : 'Review this concept.'}</strong>{' '}
                 {q.explanation}
               </p>
@@ -128,7 +128,7 @@ export default function LessonTools({
           </fieldset>
         ))}
         <button
-          className="button primary mt-4"
+          className="button primary mt-5"
           disabled={
             (!ready && !offline) ||
             saving ||
@@ -137,13 +137,13 @@ export default function LessonTools({
           }
           onClick={submit}
         >
-          Check answers <ArrowRight size={16} />
+          Check answers <ArrowRight size={15} />
         </button>
         {score !== null && (
-          <p role="status" className="mt-3 font-semibold">
-            Score: {score}%
+          <p role="status" className="mt-4 flex flex-wrap items-center gap-3 font-semibold text-sm">
+            <span className="pill pill-accent mono !text-xs !py-1 !px-3">Score: {score}%</span>
             <button
-              className="button ml-3"
+              className="button"
               disabled={saving}
               onClick={() => {
                 setAnswers({});
@@ -158,18 +158,22 @@ export default function LessonTools({
       </section>
       <section className="figure">
         <div className="eyebrow">Engineering lab</div>
-        <h2 className="section-title mt-2">Put it into practice</h2>
-        <p className="my-3">{lab.task}</p>
-        <ul className="list-disc pl-5">
+        <h2 className="section-title mt-1.5">Put it into practice</h2>
+        <p className="my-3 text-[15px] leading-relaxed">{lab.task}</p>
+        <ul className="list-disc pl-5 space-y-1 text-sm text-[var(--ink-soft)]">
           {lab.acceptance.map((item) => (
             <li key={item}>{item}</li>
           ))}
         </ul>
-        <details className="mt-4">
-          <summary className="cursor-pointer font-semibold">Reveal solution approach</summary>
-          <p className="whitespace-pre-wrap mt-2">{lab.solution}</p>
+        <details className="mt-5 rounded-[10px] border border-[var(--line)] bg-[var(--bg-subtle)] px-4 py-3">
+          <summary className="cursor-pointer font-semibold text-sm">
+            Reveal solution approach
+          </summary>
+          <p className="whitespace-pre-wrap mt-3 pt-3 border-t border-[var(--line)] text-sm leading-relaxed text-[var(--ink-soft)]">
+            {lab.solution}
+          </p>
         </details>
-        <label className="flex gap-2 mt-4">
+        <label className="flex items-center gap-2.5 mt-4 cursor-pointer">
           <input
             type="checkbox"
             disabled={!ready || saving}
@@ -182,11 +186,12 @@ export default function LessonTools({
               }));
             }}
           />
-          I have met the acceptance criteria
+          <span>I have met the acceptance criteria</span>
         </label>
       </section>
       <section className="figure">
-        <h2 className="section-title">Personal learning log</h2>
+        <div className="eyebrow">Study workspace</div>
+        <h2 className="section-title mt-1.5">Personal learning log</h2>
         <label className="block mt-4" htmlFor={'notes-' + id}>
           Your notes
         </label>
