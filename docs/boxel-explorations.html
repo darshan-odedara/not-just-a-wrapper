@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Boxel — minimal to maximal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&family=Inter+Tight:wght@700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root { --fd: "Inter Tight", sans-serif; --f: Inter, sans-serif; --mono: "JetBrains Mono", monospace;
+    --paper: #f6f5f1; --surface: #fff; --sunk: #eeece6; --ink: #0b0b0c; --ink2: #2a2a2e; --muted: #64646a; --line: rgba(11,11,12,.1); --edge: #dcd9cf;
+    --n-top: #fff; --n-left: #dcd8cc; --n-right: #c3beb0; }
+  [data-mode=dark] { --paper: #0e0e10; --surface: #17171a; --sunk: #121214; --ink: #f4f4f0; --ink2: #d6d6d2; --muted: #9a9aa0; --line: rgba(255,255,255,.09); --edge: #2b2b30; --n-top: #3a3a40; --n-left: #26262b; --n-right: #1d1d21; }
+  .g-models    { --acc: #456dff; --acc-deep: #213c9e; --acc-tint: #ecf0ff; --acc-ink: #294bc6; --on-acc: #fff; --sig: #f7c325; --sig-deep: #b78900; --v-top: #abbdff; --v-left: #456dff; --v-right: #294bc6; --c-top: #fce49d; --c-left: #f7c325; --c-right: #d7a613; }
+  .g-knowledge { --acc: #ff8d23; --acc-deep: #ce6809; --acc-tint: #fff4e9; --acc-ink: #a55307; --on-acc: #291502; --sig: #375ce3; --sig-deep: #294bc6; --v-top: #ffcc9c; --v-left: #ff8d23; --v-right: #ce6809; --c-top: #abbdff; --c-left: #456dff; --c-right: #294bc6; }
+  .g-agents    { --acc: #9d62ff; --acc-deep: #5a2ea3; --acc-tint: #f5efff; --acc-ink: #7139cc; --on-acc: #fff; --sig: #f7c325; --sig-deep: #b78900; --v-top: #d3b8ff; --v-left: #9d62ff; --v-right: #7139cc; --c-top: #fce49d; --c-left: #f7c325; --c-right: #d7a613; }
+  .g-runtime   { --acc: #ff6bd5; --acc-deep: #bf51a0; --acc-tint: #fff0fb; --acc-ink: #994080; --on-acc: #33152b; --sig: #375ce3; --sig-deep: #294bc6; --v-top: #ffbdec; --v-left: #ff6bd5; --v-right: #bf51a0; --c-top: #abbdff; --c-left: #456dff; --c-right: #294bc6; }
+  .g-assure    { --acc: #ff5d5d; --acc-deep: #9c2e2e; --acc-tint: #ffefef; --acc-ink: #c43939; --on-acc: #fff; --sig: #f7c325; --sig-deep: #b78900; --v-top: #ffb6b6; --v-left: #ff5d5d; --v-right: #c43939; --c-top: #fce49d; --c-left: #f7c325; --c-right: #d7a613; }
+  .g-capstone  { --acc: #f7c325; --acc-deep: #b78900; --acc-tint: #fef9e9; --acc-ink: #926d00; --on-acc: #251b00; --sig: #874de5; --sig-deep: #7139cc; --v-top: #fce49d; --v-left: #f7c325; --v-right: #b78900; --c-top: #d3b8ff; --c-left: #9d62ff; --c-right: #7139cc; }
+  [data-mode=dark] .g-models, [data-mode=dark].g-models { --acc: #7491ff; --acc-tint: #142563; --acc-ink: #abbdff; --on-acc: #080f28; }
+  [data-mode=dark] .g-knowledge, [data-mode=dark].g-knowledge { --acc: #ffa95a; --acc-tint: #291502; --acc-ink: #ffcc9c; }
+  [data-mode=dark] .g-agents, [data-mode=dark].g-agents { --acc: #b689ff; --acc-tint: #381d66; --acc-ink: #d3b8ff; --on-acc: #170b29; }
+  [data-mode=dark] .g-runtime, [data-mode=dark].g-runtime { --acc: #ff90e0; --acc-tint: #33152b; --acc-ink: #ffbdec; }
+  [data-mode=dark] .g-assure, [data-mode=dark].g-assure { --acc: #ff8585; --acc-tint: #3d1414; --acc-ink: #ffb6b6; --on-acc: #270b0b; }
+  [data-mode=dark] .g-capstone, [data-mode=dark].g-capstone { --acc: #f9d25c; --acc-tint: #251b00; --acc-ink: #fce49d; }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 15.5px/1.6 var(--f); -webkit-font-smoothing: antialiased; transition: background .35s, color .35s; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 0 28px 110px; }
+  .d { font-family: var(--fd); font-weight: 800; letter-spacing: -0.045em; }
+  .eyebrow { font: 500 11.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  header { padding: 56px 0 10px; }
+  header h1 { font-size: 64px; line-height: .95; margin: 12px 0 14px; }
+  header p { color: var(--ink2); max-width: 720px; margin: 0; font-size: 17px; }
+  .sec { padding-top: 64px; }
+  .sec h2 { font-size: 30px; line-height: 1.1; margin: 0 0 6px; }
+  .sec > p { color: var(--muted); margin: 0 0 24px; max-width: 760px; }
+  .card { background: var(--surface); border: 1.5px solid var(--edge); border-radius: 18px; box-shadow: 0 4px 0 var(--edge); }
+
+  /* spectrum */
+  .axis { display: flex; justify-content: space-between; font: 600 12px var(--mono); color: var(--muted); margin: 0 4px 10px; }
+  .axis span:nth-child(2) { flex: 1; margin: 7px 14px 0; height: 2px; background: linear-gradient(90deg, var(--edge), var(--acc)); border-radius: 2px; }
+  .spec { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+  @media (max-width: 1000px) { .spec { grid-template-columns: repeat(3, 1fr); } }
+  .v { padding: 14px; display: flex; flex-direction: column; }
+  .v .stage { height: 190px; background: var(--acc-tint); border-radius: 12px; display: grid; place-items: center; margin-bottom: 12px; overflow: visible; }
+  .v .n { font: 600 11.5px var(--mono); color: var(--acc-ink); }
+  .v b { font-size: 17px; letter-spacing: -0.01em; }
+  .v span { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .v .tag { align-self: flex-start; margin-top: 10px; font: 600 11.5px var(--f); padding: 4px 9px; border-radius: 99px; background: var(--sunk); color: var(--ink2); }
+  .v.cur { border-color: var(--acc); box-shadow: 0 4px 0 var(--acc); }
+
+  /* size test */
+  .sizes { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+  @media (max-width: 1000px) { .sizes { grid-template-columns: repeat(3, 1fr); } }
+  .sizes .card { padding: 14px; display: flex; align-items: flex-end; justify-content: space-around; gap: 6px; min-height: 130px; }
+  .sizes .card div { display: flex; flex-direction: column; align-items: center; gap: 6px; font: 10.5px var(--mono); color: var(--muted); }
+
+  /* moods */
+  .moods { width: 100%; border-collapse: separate; border-spacing: 10px; margin-left: -10px; }
+  .moods th { font: 600 12px var(--mono); color: var(--muted); text-align: left; font-weight: 500; }
+  .moods td { background: var(--surface); border: 1.5px solid var(--edge); border-radius: 14px; height: 128px; text-align: center; vertical-align: middle; }
+  .moods td.lab { background: none; border: 0; text-align: left; width: 140px; font-weight: 600; font-size: 14px; }
+  .moods td.lab small { display: block; font: 11px var(--mono); color: var(--muted); font-weight: 400; }
+
+  /* costumes */
+  .cos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  @media (max-width: 900px) { .cos { grid-template-columns: 1fr 1fr; } }
+  .cos .card { padding: 0; overflow: hidden; }
+  .cos .stage { height: 250px; background: var(--acc-tint); display: grid; place-items: center; }
+  .cos .body { padding: 14px 18px 16px; }
+  .cos .body b { font-size: 17px; }
+  .cos .body span { display: block; font-size: 13.5px; color: var(--muted); }
+  .cos .body .eyebrow { color: var(--acc-ink); margin-bottom: 6px; }
+
+  /* system */
+  .sys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  @media (max-width: 900px) { .sys { grid-template-columns: 1fr; } }
+  .sys .card { padding: 18px; display: flex; gap: 16px; align-items: center; }
+  .sys .card > div:first-child { flex: none; width: 96px; height: 96px; display: grid; place-items: center; background: var(--acc-tint); border-radius: 14px; }
+  .sys b { display: block; }
+  .sys span { font-size: 13.5px; color: var(--muted); }
+
+  .dock { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 30; display: flex; gap: 12px; align-items: center; padding: 8px 10px 8px 16px; border-radius: 18px; background: #0b0b0c; color: #f6f5f1; box-shadow: 0 18px 50px -16px rgba(0,0,0,.45); }
+  .dock .lab { font: 500 10.5px var(--mono); text-transform: uppercase; letter-spacing: .08em; color: #9a9aa0; }
+  .dock button { font: 500 12.5px var(--f); color: #f6f5f1; background: transparent; border: 0; padding: 7px 10px; border-radius: 9px; cursor: pointer; }
+  .dock .dot { width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 2px solid transparent; }
+  .dock .dot.on { border-color: #f6f5f1; }
+
+  /* motion */
+  .pip { animation: bob 2.2s ease-in-out infinite; }
+  .pip.hi { animation: hop .9s cubic-bezier(.3,0,.4,1) infinite; }
+  .pip.low { animation: none; opacity: .5; }
+  @keyframes bob { 50% { transform: translateY(-5px); } }
+  @keyframes hop { 0%, 100% { transform: translateY(0); } 45% { transform: translateY(-16px); } }
+  .blink { animation: blink 4.5s infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.08); } }
+  .breathe { animation: breathe 3s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+  @keyframes breathe { 50% { transform: scale(1.025, .975); } }
+  .wave { animation: wave 1.6s ease-in-out infinite; transform-box: fill-box; transform-origin: 0% 100%; }
+  @keyframes wave { 50% { transform: rotate(-16deg); } }
+  .zz { font: 700 13px var(--mono); fill: var(--muted); animation: zz 2.4s ease-in-out infinite; }
+  @keyframes zz { 0% { opacity: 0; transform: translateY(4px); } 40% { opacity: 1; } 100% { opacity: 0; transform: translateY(-12px); } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body data-mode="light" class="g-models">
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Mascot exploration</div>
+    <h1 class="d">Boxel, from a glyph<br/>to a full character.</h1>
+    <p>Six points on one spectrum. Every version is the same idea — the unfolded box, folded up and given a face, with Pip the signal dot — drawn with more or less detail. Pick a point, or pick a range: mascots usually work best as a family, minimal at small sizes and richer when there's room.</p>
+  </header>
+
+  <section class="sec">
+    <h2 class="d">The spectrum</h2>
+    <p>Same palette, same mood, six levels of detail. Number 4 is the current Boxel.</p>
+    <div class="axis"><span>MINIMAL</span><span></span><span>MAXIMAL</span></div>
+    <div class="spec" id="spec"></div>
+  </section>
+
+  <section class="sec">
+    <h2 class="d">Does it survive small sizes?</h2>
+    <p>The real test for a mascot: favicon (20px), inline next to text (40px), and in a card (88px). Minimal ones hold up everywhere; maximal ones need room.</p>
+    <div class="sizes" id="sizes"></div>
+  </section>
+
+  <section class="sec">
+    <h2 class="d">Five moods at each level</h2>
+    <p>Reading, thinking (during a walkthrough), correct, not quite, and asleep when a streak is about to lapse. Minimal versions act with eyes alone; maximal ones use brows, arms and posture.</p>
+    <table class="moods" id="moods"></table>
+  </section>
+
+  <section class="sec">
+    <h2 class="d">Most maximal: a costume per module group</h2>
+    <p>Number 6 dresses up for each part of the curriculum and takes that group's colourway. Used on module covers, the first screen of each module, and completion moments.</p>
+    <div class="cos" id="cos"></div>
+  </section>
+
+  <section class="sec">
+    <h2 class="d">Suggested family</h2>
+    <p>Rather than choosing one point, use three, each where it fits best.</p>
+    <div class="sys" id="sys"></div>
+  </section>
+</div>
+
+<div class="dock" role="toolbar" aria-label="Preview options"><span class="lab">Colourway</span><span id="dots"></span><button id="mode">Dark</button></div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const f = (n) => (+n).toFixed(1);
+const pts = (a) => a.map((p) => p.map(f).join(',')).join(' ');
+let uid = 0;
+
+/* ---------- shared face, drawn in a 100x100 box ---------- */
+function face(mood, o = {}) {
+  const ink = o.inkVar || '#111', s = `stroke:${ink};stroke-linecap:round;fill:none`;
+  const big = o.big ? 1.25 : 1, R = 11 * big, RY = 14 * big, P = 6 * big;
+  const look = mood === 'think' ? [4, -5] : [1, 1];
+  let e;
+  if (mood === 'happy') e = `<path d="M18 50 Q31 33 44 50 M56 50 Q69 33 82 50" style="${s};stroke-width:${5 * big}"/>`;
+  else if (mood === 'sleep') e = `<path d="M19 46 Q31 57 43 46 M57 46 Q69 57 81 46" style="${s};stroke-width:${5 * big}"/>`;
+  else if (mood === 'oops') e = `<ellipse cx="31" cy="50" rx="${9 * big}" ry="${7 * big}" fill="#fff"/><ellipse cx="69" cy="50" rx="${9 * big}" ry="${7 * big}" fill="#fff"/><circle cx="31" cy="52" r="${4.5 * big}" fill="${ink}"/><circle cx="69" cy="52" r="${4.5 * big}" fill="${ink}"/>`;
+  else e = `<g class="blink"><ellipse cx="31" cy="46" rx="${R}" ry="${RY}" fill="#fff"/><ellipse cx="69" cy="46" rx="${R}" ry="${RY}" fill="#fff"/><circle cx="${31 + look[0]}" cy="${47 + look[1]}" r="${P}" fill="${ink}"/><circle cx="${69 + look[0]}" cy="${47 + look[1]}" r="${P}" fill="${ink}"/><circle cx="${33.5 + look[0]}" cy="${43.5 + look[1]}" r="${2.2 * big}" fill="#fff"/><circle cx="${71.5 + look[0]}" cy="${43.5 + look[1]}" r="${2.2 * big}" fill="#fff"/>${o.big ? `<circle cx="${28 + look[0]}" cy="${51 + look[1]}" r="1.3" fill="#fff"/><circle cx="${66 + look[0]}" cy="${51 + look[1]}" r="1.3" fill="#fff"/>` : ''}</g>`;
+  const brows = !o.brows ? '' : mood === 'think' ? `<path d="M20 24 Q30 18 40 24 M58 20 Q68 13 78 18" style="${s};stroke-width:4"/>` : mood === 'oops' ? `<path d="M20 32 L41 38 M80 32 L59 38" style="${s};stroke-width:4"/>` : mood === 'idle' ? `<path d="M22 24 Q31 20 40 24 M60 24 Q69 20 78 24" style="${s};stroke-width:3.5;opacity:.7"/>` : '';
+  const m = mood === 'happy' ? `<path d="M37 65 Q50 86 63 65 Z" fill="${ink}"/>${o.big ? '<path d="M44 74 Q50 80 56 74" fill="#ff7a9a"/>' : ''}` : mood === 'oops' ? `<path d="M37 74 Q43 68 50 74 T63 74" style="${s};stroke-width:4"/>` : mood === 'sleep' ? `<ellipse cx="50" cy="72" rx="4" ry="3" fill="${ink}"/>` : `<path d="M41 68 Q50 77 59 68" style="${s};stroke-width:4.5"/>`;
+  const ch = o.cheeks === false ? '' : `<ellipse cx="15" cy="64" rx="7" ry="4.5" style="fill:var(--sig);opacity:.5"/><ellipse cx="85" cy="64" rx="7" ry="4.5" style="fill:var(--sig);opacity:.5"/>`;
+  return e + brows + m + ch;
+}
+const pipDot = (x, y, mood, r = 7) => `<g class="${mood === 'happy' ? 'pip hi' : mood === 'oops' ? 'pip low' : 'pip'}"><circle cx="${f(x)}" cy="${f(y)}" r="${r}" style="fill:var(--sig)"/><circle cx="${f(x - r * .3)}" cy="${f(y - r * .3)}" r="${f(r * .34)}" fill="#fff" opacity=".8"/></g>`;
+const zz = (x, y) => `<text class="zz" x="${f(x)}" y="${f(y)}">z</text><text class="zz" x="${f(x + 12)}" y="${f(y - 14)}" style="animation-delay:.8s;font-size:16px">z</text>`;
+
+/* ---------- 1 · Glyph: a rounded square and two eyes ---------- */
+function v1(w, mood = 'idle') {
+  const eye = 'fill:var(--on-acc)', st = 'stroke:var(--on-acc);stroke-width:7;stroke-linecap:round;fill:none';
+  const e = mood === 'happy' ? `<path d="M30 56 Q37 46 44 56 M56 56 Q63 46 70 56" style="${st}"/>`
+    : mood === 'sleep' ? `<path d="M30 54 H44 M56 54 H70" style="${st}"/>`
+    : mood === 'oops' ? `<path d="M30 52 L43 57 M70 52 L57 57" style="${st}"/>`
+    : mood === 'think' ? `<rect x="38" y="36" width="9" height="18" rx="4.5" style="${eye}"/><rect x="59" y="36" width="9" height="18" rx="4.5" style="${eye}"/>`
+    : `<g class="blink"><rect x="33" y="42" width="9" height="20" rx="4.5" style="${eye}"/><rect x="58" y="42" width="9" height="20" rx="4.5" style="${eye}"/></g>`;
+  return `<svg viewBox="0 0 100 100" width="${w}" height="${w}" role="img" aria-label="Boxel glyph, ${mood}"><rect x="8" y="14" width="80" height="80" rx="22" style="fill:var(--acc)"/>${e}<circle cx="84" cy="16" r="11" style="fill:var(--sig);stroke:var(--paper);stroke-width:4"/>${mood === 'sleep' ? zz(66, 10) : ''}</svg>`;
+}
+
+/* ---------- 2 · Sticker: flat front view, flaps up ---------- */
+function v2(w, mood = 'idle') {
+  const open = mood !== 'sleep';
+  const flaps = open ? `<polygon points="18,42 48,42 40,24 10,30" style="fill:var(--v-top)"/><polygon points="52,42 82,42 90,30 60,24" style="fill:var(--v-top)"/>` : `<rect x="18" y="36" width="64" height="8" rx="2" style="fill:var(--v-top)"/>`;
+  return `<svg viewBox="0 0 100 112" width="${w}" height="${f(w * 1.12)}" role="img" aria-label="Boxel sticker, ${mood}">
+    <ellipse cx="50" cy="104" rx="30" ry="4" fill="#000" opacity=".1"/>${flaps}
+    <rect x="18" y="42" width="64" height="58" rx="7" style="fill:var(--acc)"/>${open ? '<rect x="18" y="42" width="64" height="7" style="fill:var(--acc-deep);opacity:.55"/>' : ''}
+    <g transform="translate(22 50) scale(.56)">${face(mood)}</g>
+    ${mood === 'sleep' ? zz(76, 30) : pipDot(mood === 'think' ? 74 : 50, mood === 'oops' ? 20 : 12, mood, 6)}</svg>`;
+}
+
+/* ---------- iso body helper ---------- */
+function isoBody(u, H, open, lean) {
+  const back = [0, -u / 2], right = [u, 0], left = [-u, 0];
+  return {
+    lid: open ? [back, right, [right[0] + lean[0] * u, right[1] + lean[1] * u], [back[0] + lean[0] * u, back[1] + lean[1] * u]] : null,
+    flap: open ? [left, back, [back[0] - .12 * u, back[1] - .62 * u], [left[0] - .12 * u, left[1] - .62 * u]] : null,
+    top: [[0, -u / 2], [u, 0], [0, u / 2], [-u, 0]],
+    inner: [[0, -u / 2 + 5], [u - 9, 0], [0, u / 2 - 5], [-u + 9, 0]],
+    L: [[-u, 0], [0, u / 2], [0, u / 2 + H], [-u, H]],
+    R: [[0, u / 2], [u, 0], [u, H], [0, u / 2 + H]],
+    Lm: `matrix(${f(u / 100)},${f(u / 200)},0,${f(H / 100)},${f(-u)},0)`,
+    Rm: `matrix(${f(u / 100)},${f(-u / 200)},0,${f(H / 100)},0,${f(u / 2)})`,
+  };
+}
+const svgWrap = (w, u, inner, label, extra = 1) => `<svg viewBox="${[-u * 1.7 * extra, -u * 1.95 * extra, u * 3.4 * extra, u * 3.75 * extra].map(f).join(' ')}" width="${w}" height="${f(w * 3.75 / 3.4)}" role="img" aria-label="${label}" style="overflow:visible">${inner}</svg>`;
+
+/* ---------- 3 · Blueprint: monoline, dashed fold lines ---------- */
+function v3(w, mood = 'idle') {
+  const u = 40, H = 40, open = mood !== 'sleep', b = isoBody(u, H, open, mood === 'happy' ? [.34, -.86] : [.16, -.92]);
+  const st = 'stroke:var(--ink);stroke-width:2.6;stroke-linejoin:round';
+  const body = (b.lid ? `<polygon points="${pts(b.lid)}" style="fill:var(--surface);${st}"/><polygon points="${pts(b.flap)}" style="fill:var(--surface);${st}"/>` : '') +
+    `<polygon points="${pts(b.top)}" style="fill:${open ? 'var(--acc)' : 'var(--surface)'};${st}"/><polygon points="${pts(b.L)}" style="fill:var(--surface);${st}"/><polygon points="${pts(b.R)}" style="fill:var(--surface);${st}"/>` +
+    (open ? `<path d="M0 ${-u / 2}L${u} 0M${-u} 0L0 ${-u / 2}" style="stroke:var(--acc);stroke-width:2;stroke-dasharray:3 3"/>` : '');
+  const ink = 'var(--ink)';
+  const fc = `<g transform="${b.Lm}">${face(mood, { inkVar: ink, cheeks: false }).replace(/fill="#fff"/g, 'fill="var(--surface)" stroke="var(--ink)" stroke-width="3"')}</g>`;
+  const dim = `<path d="M${-u} ${H + 14}L0 ${H + u / 2 + 14}" style="stroke:var(--muted);stroke-width:1"/><text x="${-u * .62}" y="${H + u / 2 + 26}" style="font:500 9px var(--mono);fill:var(--muted)">1 u</text>`;
+  return svgWrap(w, u, dim + body + fc + (mood === 'sleep' ? zz(u * .6, -u * .8) : pipDot(mood === 'think' ? u * .95 : u * .55, mood === 'oops' ? -u * 1.05 : -u * 1.35, mood, 6)), `Boxel blueprint, ${mood}`);
+}
+
+/* ---------- 4–6 · iso Boxel with optional detail layers ---------- */
+function vIso(w, mood = 'idle', o = {}) {
+  const u = 40, H = 40, id = 'b' + uid++;
+  const open = mood !== 'sleep' && !o.hat;
+  const b = isoBody(u, H, open, mood === 'happy' ? [.34, -.86] : [.16, -.92]);
+  const rnd = (fill) => o.plush ? `fill:${fill};stroke:${fill};stroke-width:6;stroke-linejoin:round` : `fill:${fill}`;
+  const shade = o.plush ? `<defs><linearGradient id="${id}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#000" stop-opacity=".14"/></linearGradient><radialGradient id="${id}p"><stop offset="0" style="stop-color:var(--sig)" stop-opacity=".5"/><stop offset="1" style="stop-color:var(--sig)" stop-opacity="0"/></radialGradient></defs>` : '';
+  const ov = (p) => o.plush ? `<polygon points="${pts(p)}" fill="url(#${id}s)"/>` : '';
+  let s = shade;
+  s += `<ellipse cx="0" cy="${f(H + u / 2 + (o.limbs ? 12 : 4))}" rx="${f(u * 1.1)}" ry="${f(u * .2)}" fill="#000" opacity=".1"/>`;
+  if (o.pedestal) s += `<g transform="translate(0 ${f(H + u / 2 + 6)})"><polygon points="${pts([[0, -u * .7], [u * 1.4, 0], [0, u * .7], [-u * 1.4, 0]])}" style="fill:var(--n-top)"/><polygon points="${pts([[-u * 1.4, 0], [0, u * .7], [0, u * .7 + 12], [-u * 1.4, 12]])}" style="fill:var(--n-left)"/><polygon points="${pts([[0, u * .7], [u * 1.4, 0], [u * 1.4, 12], [0, u * .7 + 12]])}" style="fill:var(--n-right)"/></g>`;
+  if (o.limbs) s += `<ellipse cx="${f(-u * .5)}" cy="${f(H + u / 4 + 7)}" rx="${f(u * .26)}" ry="${f(u * .13)}" style="fill:var(--acc-deep)"/><ellipse cx="${f(u * .5)}" cy="${f(H + u / 4 + 7)}" rx="${f(u * .26)}" ry="${f(u * .13)}" style="fill:var(--acc-deep)"/>`;
+  let body = '';
+  if (b.lid) body += `<polygon points="${pts(b.lid)}" style="${rnd('var(--v-top)')}"/>${ov(b.lid)}<polygon points="${pts(b.flap)}" style="${rnd('var(--v-left)')};opacity:.92"/>`;
+  body += `<polygon points="${pts(b.top)}" style="${rnd(open ? 'var(--v-right)' : 'var(--v-top)')}"/>` + (open ? `<polygon points="${pts(b.inner)}" style="fill:var(--acc-deep);opacity:.55"/>` : ov(b.top));
+  body += `<polygon points="${pts(b.L)}" style="${rnd('var(--v-left)')}"/>${ov(b.L)}<polygon points="${pts(b.R)}" style="${rnd('var(--v-right)')}"/>${ov(b.R)}`;
+  if (o.plush) body += `<g transform="${b.Lm}"><ellipse cx="16" cy="14" rx="9" ry="5" fill="#fff" opacity=".35"/></g>`;
+  if (o.label) body += `<g transform="${b.Rm}"><rect x="20" y="22" width="60" height="30" rx="4" fill="#fff" opacity=".92"/><text x="50" y="35" text-anchor="middle" style="font:700 12px var(--mono);fill:#111">D1.02</text><path d="M28 43h3M33 43h1M36 43h4M42 43h2M46 43h1M49 43h4M55 43h2M59 43h1M62 43h3M67 43h1M70 43h2" stroke="#111" stroke-width="5"/></g>`;
+  body += `<g transform="${b.Lm}">${face(mood, { big: o.plush, brows: o.plush })}${o.glasses ? '<g style="stroke:#111;stroke-width:3.5;fill:rgba(255,255,255,.18)"><circle cx="31" cy="47" r="17"/><circle cx="69" cy="47" r="17"/><path d="M48 45 Q50 41 52 45" fill="none"/></g>' : ''}</g>`;
+  if (o.limbs) {
+    const armL = `<path d="M${f(-u + 3)} ${f(H * .5)} Q${f(-u - 12)} ${f(H * .62)} ${f(-u - 10)} ${f(H * .9)}" style="stroke:var(--acc-deep);stroke-width:${f(u * .24)};stroke-linecap:round;fill:none"/><path d="M${f(-u + 3)} ${f(H * .5)} Q${f(-u - 12)} ${f(H * .62)} ${f(-u - 10)} ${f(H * .9)}" style="stroke:var(--v-left);stroke-width:${f(u * .17)};stroke-linecap:round;fill:none"/>`;
+    const up = mood === 'happy' || o.prop;
+    const d = up ? `M${f(u - 3)} ${f(H * .35)} Q${f(u + 16)} ${f(H * .2)} ${f(u + 16)} ${f(-H * .1)}` : `M${f(u - 3)} ${f(H * .4)} Q${f(u + 13)} ${f(H * .55)} ${f(u + 11)} ${f(H * .82)}`;
+    const armR = `<g class="${mood === 'happy' && !o.prop ? 'wave' : ''}"><path d="${d}" style="stroke:var(--acc-deep);stroke-width:${f(u * .24)};stroke-linecap:round;fill:none"/><path d="${d}" style="stroke:var(--v-right);stroke-width:${f(u * .17)};stroke-linecap:round;fill:none"/></g>`;
+    body = armL + body + armR;
+  }
+  s += o.plush ? `<g class="breathe">${body}</g>` : body;
+  s += o.prop ? PROPS[o.prop](u, H) : '';
+  if (o.hat) s += HATS[o.hat](u);
+  if (mood === 'sleep') s += zz(u * .7, -u * .9);
+  else if (!o.hat) {
+    const px = mood === 'think' ? u * .95 : u * .55, py = mood === 'oops' ? -u * 1.05 : -u * 1.4;
+    if (o.plush) s += `<circle cx="${f(px)}" cy="${f(py)}" r="16" fill="url(#${id}p)"/>`;
+    s += pipDot(px, py, mood, o.plush ? 8 : 7);
+  } else s += pipDot(u * 1.15, -u * 1.25, mood, 7);
+  return svgWrap(w, u, s, `Boxel, ${mood}`, o.pedestal ? 1.12 : 1);
+}
+
+/* props held in the raised right hand (hand at about [u+16, -0.1H]) */
+const PROPS = {
+  magnifier: (u, H) => `<g transform="translate(${f(u + 20)} ${f(-H * .45)})"><path d="M-6 16 L-16 30" stroke="#5b3a1a" stroke-width="6" stroke-linecap="round"/><circle r="15" fill="rgba(255,255,255,.55)" stroke="#111" stroke-width="4"/><path d="M-6 -6 Q-2 -10 4 -9" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/></g>`,
+  wrench: (u, H) => `<g transform="translate(${f(u + 18)} ${f(-H * .3)}) rotate(-35)"><rect x="-3.5" y="-2" width="7" height="34" rx="3.5" fill="#8a8f99"/><path d="M-11 -14 a11 11 0 1 0 22 0 l-5 0 l0 6 l-12 0 l0 -6 z" fill="#8a8f99"/></g>`,
+  shield: (u, H) => `<g transform="translate(${f(u + 22)} ${f(-H * .35)})"><path d="M0 -20 L17 -13 V2 C17 13 9 20 0 24 C-9 20 -17 13 -17 2 V-13 Z" fill="#fff" stroke="#111" stroke-width="3.5"/><path d="M-7 1 L-1 7 L9 -6" stroke="var(--acc)" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>`,
+  token: (u, H) => `<g transform="translate(${f(u + 18)} ${f(-H * .45)})"><polygon points="0,-10 12,-4 0,2 -12,-4" style="fill:var(--c-top)"/><polygon points="-12,-4 0,2 0,15 -12,9" style="fill:var(--c-left)"/><polygon points="0,2 12,-4 12,9 0,15" style="fill:var(--c-right)"/><text x="0" y="-26" text-anchor="middle" style="font:700 10px var(--mono);fill:var(--acc-ink)">id 4821</text></g>`,
+};
+const HATS = {
+  hardhat: (u) => `<g transform="translate(0 ${f(-u * .38)}) scale(.92)"><ellipse cx="0" cy="0" rx="${f(u * 1.08)}" ry="${f(u * .52)}" fill="#f7c325"/><path d="M${f(-u * .72)} -2 C${f(-u * .72)} ${f(-u * .95)} ${f(u * .72)} ${f(-u * .95)} ${f(u * .72)} -2 Z" fill="#ffd54d"/><path d="M0 ${f(-u * .7)} V-4" stroke="#d7a613" stroke-width="6"/><ellipse cx="0" cy="0" rx="${f(u * 1.08)}" ry="${f(u * .52)}" fill="none" stroke="#d7a613" stroke-width="2"/></g>`,
+  cap: (u) => `<g><polygon points="${pts([[-u * .55, -u * .05], [u * .55, -u * .05], [u * .5, -u * .35], [-u * .5, -u * .35]])}" fill="#2a2a30"/><polygon points="${pts([[0, -u * .95], [u * 1.05, -u * .42], [0, u * .1], [-u * 1.05, -u * .42]])}" fill="#1e1e24"/><polygon points="${pts([[0, -u * .95], [u * 1.05, -u * .42], [0, u * .1], [-u * 1.05, -u * .42]])}" fill="none" stroke="#3a3a42" stroke-width="2"/><path d="M0 ${f(-u * .42)} L${f(u * .8)} ${f(-u * .3)} L${f(u * .82)} ${f(u * .25)}" stroke="var(--sig)" stroke-width="3" fill="none"/><circle cx="${f(u * .82)}" cy="${f(u * .3)}" r="5" style="fill:var(--sig)"/></g>`,
+};
+
+/* ---------- data ---------- */
+const VARIANTS = [
+  ['1', 'Glyph', 'A rounded square and two eyes. Pure geometry; reads at favicon size.', 'Most minimal', (w, m) => v1(w, m)],
+  ['2', 'Sticker', 'Flat front view with flaps up. Friendly, emoji-like, two tones.', 'Minimal', (w, m) => v2(w, m)],
+  ['3', 'Blueprint', 'Monoline drawing with dashed fold lines and a dimension mark.', 'Minimal, technical', (w, m) => v3(w, m)],
+  ['4', 'Classic', 'The current isometric Boxel: open lid, face, cheeks, Pip.', 'Balanced · current', (w, m) => vIso(w, m)],
+  ['5', 'Plush', 'Soft edges, shading, glossy eyes, brows, arms and feet, a sheet label.', 'Rich', (w, m) => vIso(w, m, { plush: true, limbs: true, label: true })],
+  ['6', 'Hero', 'Plush plus props, costumes and a pedestal. A character with a story.', 'Most maximal', (w, m) => vIso(w, m, { plush: true, limbs: true, label: true, pedestal: true, prop: 'token', glasses: true })],
+];
+const MOODS = [['idle', 'Reading'], ['think', 'Thinking'], ['happy', 'Correct'], ['oops', 'Not quite'], ['sleep', 'Asleep']];
+const COSTUMES = [
+  ['models', 'M01–M03 · Model interaction', 'The reader', 'Reading glasses, holding a token with its ID.', { glasses: true, prop: 'token' }],
+  ['knowledge', 'M04–M05 · Knowledge', 'The detective', 'Magnifying glass for search and retrieval.', { prop: 'magnifier' }],
+  ['agents', 'M06–M08 · Tools and agents', 'The mechanic', 'A wrench: tools are what agents pick up and use.', { prop: 'wrench' }],
+  ['runtime', 'M09–M11 · Runtime and infrastructure', 'The builder', 'Hard hat on, lid shut: production work.', { hat: 'hardhat' }],
+  ['assure', 'M12–M14 · Production assurance', 'The guardian', 'A shield with a check: evals, safety and security.', { prop: 'shield' }],
+  ['capstone', 'M15 · Capstone', 'The graduate', 'Cap and tassel, standing on the pedestal.', { hat: 'cap', pedestal: true }],
+];
+const GROUPS = [['models', '#456dff'], ['knowledge', '#ff8d23'], ['agents', '#9d62ff'], ['runtime', '#ff6bd5'], ['assure', '#ff5d5d'], ['capstone', '#f7c325']];
+
+function render() {
+  $('#spec').innerHTML = VARIANTS.map(([n, name, desc, tag, fn]) => `<div class="card v ${n === '4' ? 'cur' : ''}"><div class="stage">${fn(n === '1' ? 92 : n === '2' ? 112 : 150, n === '5' || n === '6' ? 'happy' : 'idle')}</div><div class="n">0${n}</div><b>${name}</b><span>${desc}</span><span class="tag">${tag}</span></div>`).join('');
+  $('#sizes').innerHTML = VARIANTS.map(([n, name, , , fn]) => `<div class="card">${[20, 40, 88].map((s) => `<div>${fn(s, 'idle')}<span>${s}px</span></div>`).join('')}</div>`).join('');
+  $('#moods').innerHTML = `<tr><th></th>${MOODS.map(([, l]) => `<th>${l}</th>`).join('')}</tr>` +
+    VARIANTS.slice(0, 5).map(([n, name, , , fn]) => `<tr><td class="lab">${name}<small>0${n}</small></td>${MOODS.map(([m]) => `<td>${fn(n === '1' ? 60 : n === '2' ? 74 : 96, m)}</td>`).join('')}</tr>`).join('');
+  $('#cos').innerHTML = COSTUMES.map(([g, eb, name, desc, o]) => `<div class="card g-${g}"><div class="stage">${vIso(190, g === 'capstone' ? 'happy' : 'idle', { plush: true, limbs: true, label: g !== 'runtime' && g !== 'capstone', ...o })}</div><div class="body"><div class="eyebrow">${eb}</div><b>${name}</b><span>${desc}</span></div></div>`).join('');
+  $('#sys').innerHTML = [
+    [v1(64, 'idle'), 'Glyph for the small stuff', 'Favicon, app icon, top bar, inline next to streaks and review counts, loading spinner.'],
+    [vIso(92, 'idle'), 'Classic for everyday', 'Home greeting, standing on your current lesson, walkthrough reactions, empty states.'],
+    [vIso(92, 'happy', { plush: true, limbs: true, label: true }), 'Plush and costumes for big moments', 'Module covers, finishing a module, capstone milestones, the 404 page.'],
+  ].map(([a, b, s]) => `<div class="card"><div>${a}</div><div><b>${b}</b><span>${s}</span></div></div>`).join('');
+}
+render();
+
+$('#dots').innerHTML = GROUPS.map(([g, c]) => `<button class="dot ${g === 'models' ? 'on' : ''}" data-g="${g}" aria-label="${g} colourway" style="background:${c}"></button>`).join(' ');
+document.querySelectorAll('.dock .dot').forEach((d) => (d.onclick = () => {
+  GROUPS.forEach(([g]) => document.body.classList.remove('g-' + g));
+  document.body.classList.add('g-' + d.dataset.g);
+  document.querySelectorAll('.dock .dot').forEach((x) => x.classList.toggle('on', x === d));
+}));
+$('#mode').onclick = () => { const dk = document.body.dataset.mode === 'dark'; document.body.dataset.mode = dk ? 'light' : 'dark'; $('#mode').textContent = dk ? 'Dark' : 'Light'; };
+</script>
+</body>
+</html>
