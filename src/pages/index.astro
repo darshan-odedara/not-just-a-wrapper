@@ -4,7 +4,7 @@ import Dashboard from '../components/learning/Dashboard';
 import ModuleProgress from '../components/learning/ModuleProgress';
 import { curriculum, modules, lessonUrl } from '../lib/curriculum';
 import { moduleArt } from '../lib/art';
-import { groupOf } from '../lib/groups';
+import { groupOf, groups } from '../lib/groups';
 const { byId } = await curriculum();
 const items = modules.flatMap((m) =>
   m.lessons
@@ -13,12 +13,20 @@ const items = modules.flatMap((m) =>
 );
 const first = modules[0].lessons.find((l) => byId.has(l.id));
 
-// 15 stations on one track: eight along the top, seven back along the bottom.
-const stations = modules.map((m, i) => {
-  const top = i < 8;
-  return { id: m.id, title: m.title, group: groupOf(m.id), x: top ? 40 + i * 145 : 1055 - (i - 8) * 145, y: top ? 40 : 120 };
-});
-const track = 'M40 40H1095a40 40 0 0 1 0 80H185';
+// One request's life, told in six stages: one per module group.
+const phrases: Record<string, string> = {
+  models: 'A model reads the request',
+  knowledge: 'It finds the right evidence',
+  agents: 'It picks a tool and acts',
+  runtime: 'It keeps running when things break',
+  assure: 'It is measured, watched and secured',
+  capstone: 'You ship the whole system',
+};
+const stages = groups.map((g) => ({
+  ...g,
+  phrase: phrases[g.id],
+  mods: g.modules.map((id) => modules.find((m) => m.id === id)!),
+}));
 ---
 
 <Base>
@@ -51,19 +59,35 @@ const track = 'M40 40H1095a40 40 0 0 1 0 80H185';
       <div><strong>6</strong><p>Capstone milestones</p></div>
     </div>
 
-    <section class="card system-map" aria-labelledby="map-title">
-      <h2 id="map-title" class="eyebrow" style="margin-bottom: var(--space-sm)">One request, fifteen stops</h2>
-      <svg viewBox="0 0 1180 168" role="img" aria-label="The fifteen modules as stations on one track">
-        <path class="track" d={track} />
-        <circle class="map-pip" r="7" style="fill: var(--color-signal); offset-path: path('M40 40H1095a40 40 0 0 1 0 80H185')" />
-        {stations.map((s) => (
-          <a href={'/learn/' + s.id.toLowerCase() + '/'} class={'g-' + s.group}>
-            <title>{s.id} {s.title}</title>
-            <circle cx={s.x} cy={s.y} r="11" style="fill: var(--color-accent); stroke: var(--color-surface); stroke-width: 4" />
-            <text x={s.x} y={s.y < 80 ? s.y - 20 : s.y + 31} text-anchor="middle">{s.id}</text>
-          </a>
+    <section class="journey" aria-labelledby="journey-title">
+      <div class="journey-head">
+        <h2 id="journey-title" class="section-title">One request, fifteen stops</h2>
+        <p class="muted">
+          Follow a single request from the moment a model reads it to the day you ship the system around it.
+        </p>
+      </div>
+      <ol class="stages">
+        {stages.map((s, i) => (
+          <li class={'stage g-' + s.id} style={`--i: ${i}`}>
+            <span class="stage-seg" aria-hidden="true"><i /></span>
+            <span class="stage-node" aria-hidden="true">{i + 1}</span>
+            <div class="stage-panel">
+              <h3>{s.phrase}</h3>
+              <p>{s.name}</p>
+              <ul>
+                {s.mods.map((m) => (
+                  <li>
+                    <a href={'/learn/' + m.id.toLowerCase() + '/'}>
+                      <span class="id">{m.id}</span>
+                      <span>{m.title}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </li>
         ))}
-      </svg>
+      </ol>
     </section>
 
     <div class="section-head">
@@ -82,28 +106,3 @@ const track = 'M40 40H1095a40 40 0 0 1 0 80H185';
     />
   </main>
 </Base>
-
-<style>
-  .map-pip {
-    offset-rotate: 0deg;
-    animation: travel 14s linear infinite;
-  }
-  .system-map a:hover circle,
-  .system-map a:focus-visible circle {
-    stroke: var(--color-accent-deep);
-  }
-  @keyframes travel {
-    from {
-      offset-distance: 0%;
-    }
-    to {
-      offset-distance: 100%;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .map-pip {
-      animation: none;
-      offset-distance: 0%;
-    }
-  }
-</style>

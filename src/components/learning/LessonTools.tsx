@@ -95,14 +95,14 @@ export default function LessonTools({
   return (
     <div className="mt-12 space-y-6">
       {error && <p role="alert">{error}</p>}
-      <section className="figure" aria-labelledby="practice">
+      <section className="practice" aria-labelledby="practice">
         <div className="eyebrow">Retrieval practice</div>
         <h2 id="practice" tabIndex={-1} className="section-title mt-1.5">
           Check your understanding
         </h2>
         {quiz.map((q, i) => (
-          <fieldset className="mt-6" key={i}>
-            <legend className="font-semibold text-[15px] mb-2">
+          <fieldset key={i}>
+            <legend>
               {i + 1}. {q.question}
             </legend>
             {q.options.map((option, j) => (
@@ -117,11 +117,11 @@ export default function LessonTools({
                     setScore(null);
                   }}
                 />
-                <span className="text-[14.5px] leading-snug">{option}</span>
+                <span>{option}</span>
               </label>
             ))}
             {score !== null && (
-              <p className="bg-[var(--color-accent-tint)] border border-[var(--color-rule)] rounded-lg p-3.5 mt-2 text-sm leading-relaxed">
+              <p className="quiz-explain" data-correct={answers[i] === q.answer}>
                 <strong>{answers[i] === q.answer ? 'Correct.' : 'Review this concept.'}</strong>{' '}
                 {q.explanation}
               </p>
