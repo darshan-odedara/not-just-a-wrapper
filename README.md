@@ -14,6 +14,17 @@ npm run dev
 
 Open the URL reported by Astro. Learning data stays in IndexedDB on the local browser origin. Settings provides backup export/import and customizable review intervals.
 
+## Deploy to Cloudflare
+
+The production Worker is [notjustawrapper.darshanodedara.workers.dev](https://notjustawrapper.darshanodedara.workers.dev/). Cloudflare serves the pre-rendered Astro output from `dist` using Workers Static Assets. The project configuration lives in `cloudflare.config.ts`.
+
+To deploy manually with an authorized Cloudflare CLI session:
+
+~~~powershell
+npm ci
+npm run deploy
+~~~
+
 ## Verification
 
 ~~~powershell
