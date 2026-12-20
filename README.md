@@ -18,6 +18,8 @@ Open the URL reported by Astro. Learning data stays in IndexedDB on the local br
 
 The production Worker is [notjustawrapper.darshanodedara.workers.dev](https://notjustawrapper.darshanodedara.workers.dev/). Cloudflare serves the pre-rendered Astro output from `dist` using Workers Static Assets. The project configuration lives in `cloudflare.config.ts`.
 
+Workers Builds is connected to GitHub and automatically deploys pushes to the `main` branch. It runs `npm run build` followed by `npx cf deploy dist` from the repository root. Preview builds for other branches are disabled.
+
 To deploy manually with an authorized Cloudflare CLI session:
 
 ~~~powershell
