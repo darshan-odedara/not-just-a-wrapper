@@ -71,8 +71,3 @@ export function boxel(size = 96, mood: Mood = 'idle', label = 'Boxel, the study 
   const vb = [-u * 1.45, -u * 1.85, u * 2.9, u * 3.75].map(f).join(' ');
   return `<svg viewBox="${vb}" width="${size}" height="${f((size * 3.75) / 2.9)}" role="img" aria-label="${label}">${s}</svg>`;
 }
-
-// The flat mark: the box unfolded into its net, the inside face in the group's hue.
-export function mark(size = 28, title = 'Not Just A Wrapper') {
-  return `<svg width="${size}" height="${f((size * 46) / 61)}" viewBox="0 0 61 46" ${title ? `role="img" aria-label="${title}"` : 'aria-hidden="true"'} style="fill:none;stroke:currentColor;stroke-width:3.2;stroke-linejoin:round"><rect x="16" y="1.6" width="14" height="14" rx="2"/><rect x="1.6" y="16" width="14" height="14" rx="2"/><rect x="16" y="16" width="14" height="14" rx="2" style="fill:var(--color-accent);stroke:var(--color-accent)"/><rect x="30.4" y="16" width="14" height="14" rx="2"/><rect x="44.8" y="16" width="14" height="14" rx="2"/><rect x="16" y="30.4" width="14" height="14" rx="2"/></svg>`;
-}

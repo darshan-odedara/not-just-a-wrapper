@@ -321,14 +321,31 @@ textarea.field {
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-xs);
   flex-shrink: 0;
-  font: 800 var(--text-lg) / 1 var(--font-display);
-  letter-spacing: -0.03em;
-  white-space: nowrap;
+  border-radius: var(--radius-sm);
 }
-.brand svg {
-  flex-shrink: 0;
+.brand img {
+  height: 36px;
+  width: auto;
+  display: block;
+}
+.brand .brand-mark {
+  display: none;
+}
+.footer-brand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-md);
+}
+.footer-brand img {
+  height: 20px;
+  width: auto;
+}
+/* brand assets ship in two inks; show the one that matches the theme */
+:root[data-theme='dark'] .theme-light,
+:root:not([data-theme='dark']) .theme-dark {
+  display: none !important;
 }
 .topnav {
   display: flex;
@@ -346,6 +363,14 @@ textarea.field {
 }
 .topnav a:hover {
   color: var(--color-ink);
+}
+.topnav a svg {
+  display: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .topnav a[aria-current='page'] {
   color: var(--color-ink);
@@ -1380,19 +1405,43 @@ textarea.field {
   }
 }
 @media (max-width: 48rem) {
-  .topbar-inner {
-    height: auto;
-    min-height: var(--nav-height);
-    flex-wrap: wrap;
-    padding-block: var(--space-xs);
-    gap: var(--space-xs) var(--space-md);
+  /* phones: the mark alone up top, the destinations in a bottom tab bar */
+  .brand .brand-full {
+    display: none;
+  }
+  .brand .brand-mark {
+    display: block;
   }
   .topnav {
-    order: 3;
-    flex: 0 0 100%;
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: var(--z-sticky-nav);
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: var(--space-2xs);
+    padding: var(--space-2xs) var(--space-xs) calc(var(--space-2xs) + env(safe-area-inset-bottom));
+    background: var(--color-surface);
+    border-top: 1px solid var(--color-rule);
+    overflow: visible;
   }
-  html {
-    scroll-padding-top: 128px;
+  .topnav a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-3xs);
+    padding: var(--space-2xs) 0;
+    font-size: 11.5px;
+    font-weight: 600;
+  }
+  .topnav a svg {
+    display: block;
+  }
+  .topnav a[aria-current='page'] {
+    color: var(--color-accent-text);
+    background: var(--color-accent-tint);
+  }
+  body {
+    padding-bottom: calc(64px + env(safe-area-inset-bottom));
   }
   .lesson-shell {
     display: block;
@@ -1452,9 +1501,6 @@ textarea.field {
   .grid-cards {
     grid-template-columns: minmax(0, 1fr);
   }
-  .brand span {
-    display: none;
-  }
 }
 .path-node > span:first-child svg {
   width: 76px;
@@ -1485,4 +1531,14 @@ aside.outline {
 .lesson-objectives li::marker,
 .article li::marker {
   color: var(--color-accent);
+}
+@media (max-width: 24rem) {
+  .topnav {
+    gap: 0;
+    padding-inline: var(--space-2xs);
+  }
+  .topnav a {
+    font-size: 10.5px;
+    letter-spacing: -0.01em;
+  }
 }
