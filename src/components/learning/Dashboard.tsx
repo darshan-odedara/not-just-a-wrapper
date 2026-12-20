@@ -11,7 +11,8 @@ import {
   defaultIntervals,
   type LearningRecord,
 } from '../../lib/storage/learning';
-type Item = { id: string; title: string; url: string };
+import { boxel } from '../../lib/boxel';
+type Item = { id: string; title: string; url: string; module?: string };
 export default function LearningDashboard({
   items,
   mode = 'overview',
@@ -242,37 +243,52 @@ export default function LearningDashboard({
         </section>
       </div>
     );
-  const pct = Math.round((100 * completed) / Math.max(1, items.length));
   return (
-    <div className="card !p-5">
-      <div className="flex items-center justify-between gap-2">
-        <div className="eyebrow">Your learning path</div>
-        <span className="pill mono !py-0.5 !px-2 !text-[11px]">{pct}%</span>
-      </div>
-      <div className="flex justify-between items-baseline mt-3">
-        <strong className="text-3xl font-semibold tracking-tight tabular">
-          {completed}
-          <span className="text-sm font-normal muted"> / {items.length}</span>
-        </strong>
-        <span className="muted text-xs">lessons complete</span>
-      </div>
-      <div className="progress-track mt-3">
-        <span style={{ width: (100 * completed) / items.length + '%' }} />
-      </div>
-      <div className="grid grid-cols-2 gap-2.5 my-4">
-        <div className="rounded-[10px] border border-[var(--line)] bg-[var(--bg-subtle)] px-3.5 py-2.5">
-          <strong className="text-lg font-semibold tabular block leading-tight">{mastered}</strong>
-          <span className="muted text-xs">Mastered</span>
+    <div className="card today">
+      <div className="today-head">
+        <span
+          className="boxel"
+          dangerouslySetInnerHTML={{ __html: boxel(64, recent ? 'idle' : 'happy', 'Boxel', 'today') }}
+        />
+        <div>
+          <div className="eyebrow">Today</div>
+          <h2 className="section-title" style={{ fontSize: 'var(--text-xl)', marginTop: 'var(--space-2xs)' }}>
+            {recent ? 'Pick up where you left off.' : 'Your first lesson is ready.'}
+          </h2>
         </div>
-        <div className="rounded-[10px] border border-[var(--line)] bg-[var(--bg-subtle)] px-3.5 py-2.5">
-          <strong className="text-lg font-semibold tabular block leading-tight">
-            {due.length}
+      </div>
+      {next && (
+        <div className="well">
+          <span className="id">{next.id}</span>
+          <strong className="block" style={{ fontSize: 'var(--text-lg)', lineHeight: 1.3 }}>
+            {next.title}
           </strong>
-          <span className="muted text-xs">Due for review</span>
+        </div>
+      )}
+      <div>
+        <div className="flex items-baseline justify-between">
+          <strong className="tabular" style={{ font: '800 var(--text-2xl)/1 var(--font-display)' }}>
+            {completed}
+            <span className="muted" style={{ fontSize: 'var(--text-md)', fontWeight: 500 }}> / {items.length}</span>
+          </strong>
+          <span className="muted text-sm">lessons complete</span>
+        </div>
+        <div className="progress-track mt-2">
+          <span style={{ width: (100 * completed) / items.length + '%' }} />
+        </div>
+      </div>
+      <div className="stat-grid">
+        <div className="well">
+          <strong>{mastered}</strong>
+          <span>Mastered</span>
+        </div>
+        <div className="well">
+          <strong style={due.length ? { color: 'var(--color-signal-deep)' } : undefined}>{due.length}</strong>
+          <span>Due for review</span>
         </div>
       </div>
       {upcoming !== undefined && (
-        <a className="text-link text-xs block mb-3 mono" href="/review/">
+        <a className="text-link text-sm" href="/review/">
           Next review · {due.length ? 'Due now' : new Date(upcoming).toLocaleString()}
         </a>
       )}
@@ -282,7 +298,7 @@ export default function LearningDashboard({
         </a>
       )}
       {message && (
-        <p role="status" className="text-xs muted mt-2">
+        <p role="status" className="text-sm muted">
           {message}
         </p>
       )}

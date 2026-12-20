@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Bookmark, CheckCircle2, ArrowRight } from 'lucide-react';
+import { boxel } from '../../lib/boxel';
 import {
   emptyRecord,
   updateRecord,
@@ -120,7 +121,7 @@ export default function LessonTools({
               </label>
             ))}
             {score !== null && (
-              <p className="bg-[var(--tint)] border border-[var(--line)] rounded-lg p-3.5 mt-2 text-sm leading-relaxed">
+              <p className="bg-[var(--color-accent-tint)] border border-[var(--color-rule)] rounded-lg p-3.5 mt-2 text-sm leading-relaxed">
                 <strong>{answers[i] === q.answer ? 'Correct.' : 'Review this concept.'}</strong>{' '}
                 {q.explanation}
               </p>
@@ -141,7 +142,13 @@ export default function LessonTools({
         </button>
         {score !== null && (
           <p role="status" className="mt-4 flex flex-wrap items-center gap-3 font-semibold text-sm">
-            <span className="pill pill-accent mono !text-xs !py-1 !px-3">Score: {score}%</span>
+            <span
+              className="boxel"
+              dangerouslySetInnerHTML={{
+                __html: boxel(52, score >= 80 ? 'happy' : 'oops', score >= 80 ? 'Boxel cheering' : 'Boxel wincing', 'quiz'),
+              }}
+            />
+            <span className="pill pill-accent">Score: {score}%</span>
             <button
               className="button"
               disabled={saving}
@@ -160,16 +167,16 @@ export default function LessonTools({
         <div className="eyebrow">Engineering lab</div>
         <h2 className="section-title mt-1.5">Put it into practice</h2>
         <p className="my-3 text-[15px] leading-relaxed">{lab.task}</p>
-        <ul className="list-disc pl-5 space-y-1 text-sm text-[var(--ink-soft)]">
+        <ul className="list-disc pl-5 space-y-1 text-sm text-[var(--color-ink-2)]">
           {lab.acceptance.map((item) => (
             <li key={item}>{item}</li>
           ))}
         </ul>
-        <details className="mt-5 rounded-[10px] border border-[var(--line)] bg-[var(--bg-subtle)] px-4 py-3">
+        <details className="mt-5 rounded-[10px] border border-[var(--color-rule)] bg-[var(--color-paper-2)] px-4 py-3">
           <summary className="cursor-pointer font-semibold text-sm">
             Reveal solution approach
           </summary>
-          <p className="whitespace-pre-wrap mt-3 pt-3 border-t border-[var(--line)] text-sm leading-relaxed text-[var(--ink-soft)]">
+          <p className="whitespace-pre-wrap mt-3 pt-3 border-t border-[var(--color-rule)] text-sm leading-relaxed text-[var(--color-ink-2)]">
             {lab.solution}
           </p>
         </details>
