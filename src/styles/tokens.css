@@ -163,7 +163,7 @@
 }
 .g-assure {
   --color-accent: oklch(69.2% 0.198 23.8); --color-accent-fill: oklch(55.2% 0.176 25); --color-accent-deep: oklch(46.9% 0.146 24.7);
-  --color-accent-tint: oklch(96.5% 0.017 17.5); --color-accent-text: oklch(55.2% 0.176 25); --color-accent-ink: oklch(99% 0.004 25);
+  --color-accent-tint: oklch(96.5% 0.017 17.5); --color-accent-text: oklch(46.9% 0.146 24.7); --color-accent-ink: oklch(99% 0.004 25);
   --color-signal: oklch(84% 0.164 88.1); --color-signal-deep: oklch(65.7% 0.135 84.7); --color-signal-tint: oklch(98.2% 0.022 92.5); --color-signal-ink: oklch(22.8% 0.047 89.6);
   --color-art-1: oklch(84.5% 0.085 19); --color-art-2: oklch(69.2% 0.198 23.8); --color-art-3: oklch(55.2% 0.176 25);
   --color-art-s1: oklch(92.2% 0.093 91.5); --color-art-s2: oklch(84% 0.164 88.1); --color-art-s3: oklch(75% 0.15 86.7);
@@ -183,4 +183,4 @@
 [data-theme='dark'] .g-agents { --color-accent: oklch(72.2% 0.17 299.7); --color-accent-fill: oklch(72.2% 0.17 299.7); --color-accent-ink: oklch(18.6% 0.059 299); --color-accent-deep: oklch(50.1% 0.212 295); --color-accent-tint: oklch(25% 0.075 296); --color-accent-text: oklch(83% 0.102 301.7); --color-signal-tint: oklch(23% 0.045 90); }
 [data-theme='dark'] .g-runtime { --color-accent: oklch(79.6% 0.164 338.4); --color-accent-fill: oklch(79.6% 0.164 338.4); --color-accent-deep: oklch(60.2% 0.168 339.9); --color-accent-tint: oklch(24% 0.055 338); --color-accent-text: oklch(87.3% 0.096 337.3); --color-signal: oklch(68.6% 0.165 270.4); --color-signal-ink: oklch(17.9% 0.052 268.7); --color-signal-tint: oklch(22% 0.05 268); }
 [data-theme='dark'] .g-assure { --color-accent: oklch(75.3% 0.149 21.2); --color-accent-fill: oklch(75.3% 0.149 21.2); --color-accent-ink: oklch(19.7% 0.047 22.4); --color-accent-deep: oklch(55.2% 0.176 25); --color-accent-tint: oklch(24.5% 0.055 22); --color-accent-text: oklch(84.5% 0.085 19); --color-signal-tint: oklch(23% 0.045 90); }
-[data-theme='dark'] .g-capstone { --color-accent: oklch(87.5% 0.142 90.8); --color-accent-fill: oklch(87.5% 0.142 90.8); --color-accent-deep: oklch(65.7% 0.135 84.7); --color-accent-tint: oklch(23% 0.045 90); --color-accent-text: oklch(92.2% 0.093 91.5); --color-signal: oklch(72.2% 0.17 299.7); --color-signal-ink: oklch(18.6% 0.059 299); --color-signal-tint: oklch(24% 0.06 299); }
+[data-theme='dark'] .g-capstone { --color-accent: oklch(87.5% 0.142 90.8); --color-accent-fill: oklch(87.5% 0.142 90.8); --color-accent-deep: oklch(65.7% 0.135 84.7); --color-accent-tint: oklch(23% 0.045 90); --color-accent-text: oklch(96% 0.04 92); --color-signal: oklch(72.2% 0.17 299.7); --color-signal-ink: oklch(18.6% 0.059 299); --color-signal-tint: oklch(24% 0.06 299); }

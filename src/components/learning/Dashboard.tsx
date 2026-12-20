@@ -294,7 +294,7 @@ export default function LearningDashboard({
       )}
       {next && (
         <a className="button primary w-full" href={next.url}>
-          {recent ? 'Continue learning' : 'Start learning'} →
+          {recent ? 'Continue learning' : 'Start learning'}
         </a>
       )}
       {message && (

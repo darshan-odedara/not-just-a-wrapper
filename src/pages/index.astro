@@ -11,7 +11,6 @@ const items = modules.flatMap((m) =>
     .filter((l) => byId.has(l.id))
     .map((l) => ({ id: l.id, title: l.title, url: lessonUrl(m.id, l.slug), module: m.id })),
 );
-const first = modules[0].lessons.find((l) => byId.has(l.id));
 
 // One request's life, told in six stages: one per module group.
 const phrases: Record<string, string> = {
@@ -44,9 +43,6 @@ const stages = groups.map((g) => ({
           context engineering to durable agent harnesses and production infrastructure.
         </p>
         <div class="actions">
-          <a class="button primary" href={first ? lessonUrl('M01', first.slug) : '/roadmap/'}>
-            Start learning →
-          </a>
           <a class="button" href="/roadmap/">Explore curriculum</a>
         </div>
       </div>

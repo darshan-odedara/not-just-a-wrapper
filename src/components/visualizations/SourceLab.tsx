@@ -81,7 +81,7 @@ export default function SourceLab({ sources }: { sources: Source[] }) {
               className="min-w-0 rounded-[12px] border border-[var(--color-rule)] bg-[var(--color-paper-2)] p-4"
             >
               <label className="block">
-                <span className="text-xs mono uppercase tracking-[0.06em] muted">
+                <span className="text-sm muted">
                   Repository {i + 1}
                 </span>
                 <select

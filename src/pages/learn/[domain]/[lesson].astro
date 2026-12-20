@@ -37,7 +37,7 @@ const next = allSeeds.slice(index + 1).find((s) => byId.has(s.id));
   </button>
   <div class="lesson-shell">
     <aside class="sidebar" id="curriculum-sidebar" aria-label="Curriculum">
-      <a href={'/learn/' + domain.id.toLowerCase() + '/'}>← {domain.id} path</a>
+      <a href={'/learn/' + domain.id.toLowerCase() + '/'}>Back to the {domain.id} path</a>
       {modules.map((module) => (
         <details open={module.id === lesson.domainId}>
           <summary>
@@ -105,7 +105,7 @@ const next = allSeeds.slice(index + 1).find((s) => byId.has(s.id));
       </div>
       {entry.body?.includes(String.fromCharCode(96).repeat(3) + 'python') && (
         <a class="download-bar mt-6" href={'/labs/' + lesson.slug + '.py'} download>
-          <span>Download runnable Python fixture ↓</span>
+          <span>Download the runnable Python fixture</span>
           <span>{lesson.slug}.py</span>
         </a>
       )}
@@ -163,7 +163,7 @@ const next = allSeeds.slice(index + 1).find((s) => byId.has(s.id));
             <p>Up next, {next.id}</p>
             <strong>{next.title}</strong>
             <a class="button primary" href={lessonUrl(next.domainId, next.slug)}>
-              Next lesson · {next.title} →
+              Next lesson
             </a>
           </div>
         </section>

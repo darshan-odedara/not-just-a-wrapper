@@ -43,7 +43,7 @@ export default function CaseLab({ id }: { id: string }) {
                   key={name}
                   className="rounded-[12px] border border-[var(--color-rule)] bg-[var(--color-paper-2)] p-4"
                 >
-                  <p className="text-xs muted uppercase tracking-[0.06em] mono">{name}</p>
+                  <p className="text-sm muted">{name}</p>
                   <strong className="mono text-2xl font-semibold mt-1 block">
                     {v} <span className="text-sm font-normal muted">{unit}</span>
                   </strong>

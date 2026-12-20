@@ -7,7 +7,7 @@ test('published pages and core navigation', async ({ page }) => {
   await expect(
     page.getByRole('heading', { name: 'Understand the systems behind intelligent software.' }),
   ).toBeVisible();
-  await page.getByRole('link', { name: 'Start learning →' }).first().click();
+  await page.getByRole('link', { name: 'Start learning' }).first().click();
   await expect(
     page.getByRole('heading', { name: 'Model landscape and lifecycle', exact: true }),
   ).toBeVisible();
