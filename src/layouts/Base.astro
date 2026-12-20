@@ -1,18 +1,23 @@
 ---
 import '../styles/global.css';
 import HeaderTools from '../components/ui/HeaderTools';
+import { mark } from '../lib/boxel';
+import type { GroupId } from '../lib/groups';
 const {
   title = 'Not Just A Wrapper',
   description = 'An interactive textbook for applied AI systems engineering.',
-} = Astro.props;
+  group = 'models',
+} = Astro.props as { title?: string; description?: string; group?: GroupId };
 const nav = [
+  ['/', 'Today'],
   ['/roadmap/', 'Curriculum'],
-  ['/playground/', 'Playground'],
-  ['/projects/', 'Projects'],
   ['/review/', 'Review'],
-  ['/resources/', 'Resources'],
-  ['/settings/', 'Settings'],
+  ['/playground/', 'Playground'],
+  ['/projects/', 'Capstone'],
 ];
+const path = Astro.url.pathname;
+const current = (href: string) =>
+  href === '/' ? path === '/' : path.startsWith(href) || (href === '/roadmap/' && path.startsWith('/learn/'));
 ---
 
 <!doctype html>
@@ -24,19 +29,10 @@ const nav = [
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <script is:inline>
-      (() => {
-        const loadFonts = () => {
-          const link = document.createElement('link');
-          link.rel = 'stylesheet';
-          link.href =
-            'https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap';
-          document.head.appendChild(link);
-        };
-        if (document.readyState === 'complete') loadFonts();
-        else addEventListener('load', loadFonts, { once: true });
-      })();
-    </script>
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&family=Inter+Tight:wght@700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    />
     <title>{title === 'Not Just A Wrapper' ? title : title + ' · Not Just A Wrapper'}</title>
     <script is:inline>
       try {
@@ -48,83 +44,35 @@ const nav = [
       }
     </script>
   </head>
-  <body>
-    <a class="skip" href="#main">
-      Skip to content
-    </a>
+  <body class={'g-' + group}>
+    <a class="skip" href="#main">Skip to content</a>
     <header class="topbar">
-      <a href="/" class="brand">
-        <span class="brand-mark" aria-hidden="true">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none">
-            <path
-              d="M4 15.5L12 20L20 15.5L12 11L4 15.5Z"
-              stroke="currentColor"
-              stroke-opacity="0.45"
-              stroke-width="1.6"
-              stroke-linejoin="round"
-            />
-            <path
-              d="M4 12L12 16.5L20 12L12 7.5L4 12Z"
-              fill="var(--bg)"
-              fill-opacity="0.25"
-              stroke="currentColor"
-              stroke-opacity="0.82"
-              stroke-width="1.6"
-              stroke-linejoin="round"
-            />
-            <path
-              d="M4 8.5L12 4L20 8.5L12 13L4 8.5Z"
-              fill="currentColor"
-              fill-opacity="0.2"
-              stroke="currentColor"
-              stroke-width="1.7"
-              stroke-linejoin="round"
-            />
-            <circle cx="12" cy="8.5" r="1.6" fill="currentColor" />
-          </svg>
-        </span>
-        <span>Not Just A Wrapper</span>
-      </a>
-      <nav class="topnav" aria-label="Main navigation">
-        {nav.map(([href, label]) => (
-          <a
-            href={href}
-            aria-current={
-              Astro.url.pathname === href ||
-              (href === '/roadmap/' && Astro.url.pathname.startsWith('/learn/'))
-                ? 'page'
-                : undefined
-            }
-          >
-            {label}
-          </a>
-        ))}
-      </nav>
-      <HeaderTools client:load />
+      <div class="topbar-inner">
+        <a href="/" class="brand" aria-label="Not Just A Wrapper, home">
+          <Fragment set:html={mark(30, '')} />
+          <span>Not Just A Wrapper</span>
+        </a>
+        <nav class="topnav" aria-label="Main navigation">
+          {nav.map(([href, label]) => (
+            <a href={href} aria-current={current(href) ? 'page' : undefined}>
+              {label}
+            </a>
+          ))}
+        </nav>
+        <HeaderTools client:load />
+      </div>
     </header>
     <slot />
     <footer class="footer">
       <div class="footer-inner">
-        <div>
-          <strong class="text-[var(--ink)] font-semibold">Not Just A Wrapper</strong>
-          <span class="mx-2 opacity-40">·</span>
-          <span>Applied AI Systems Engineering</span>
-        </div>
-        <div class="flex items-center gap-4">
-          <a class="hover:text-[var(--accent)] transition-colors" href="/roadmap/">
-            Curriculum
-          </a>
-          <a class="hover:text-[var(--accent)] transition-colors" href="/playground/">
-            Playground
-          </a>
-          <a class="hover:text-[var(--accent)] transition-colors" href="/projects/">
-            Capstone
-          </a>
-          <span class="pill pill-accent">
-            <span class="status-dot" aria-hidden="true" />
-            Local-first
-          </span>
-        </div>
+        <p>
+          <strong class="brand-foot">Not Just A Wrapper</strong>. Progress stays in this browser; export it from Settings.
+        </p>
+        <nav aria-label="Footer">
+          <a href="/resources/">Resources</a>
+          <a href="/primer/">Primer</a>
+          <a href="/settings/">Settings</a>
+        </nav>
       </div>
     </footer>
   </body>

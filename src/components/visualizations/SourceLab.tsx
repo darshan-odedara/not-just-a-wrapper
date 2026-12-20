@@ -78,7 +78,7 @@ export default function SourceLab({ sources }: { sources: Source[] }) {
           return (
             <div
               key={i}
-              className="min-w-0 rounded-[12px] border border-[var(--line)] bg-[var(--bg-subtle)] p-4"
+              className="min-w-0 rounded-[12px] border border-[var(--color-rule)] bg-[var(--color-paper-2)] p-4"
             >
               <label className="block">
                 <span className="text-xs mono uppercase tracking-[0.06em] muted">
@@ -103,7 +103,7 @@ export default function SourceLab({ sources }: { sources: Source[] }) {
                 <span className="muted">· {source.version}</span>
               </p>
               <p className="text-sm leading-relaxed">{fact}</p>
-              <p className="mt-3 text-sm leading-relaxed bg-[var(--tint)] border border-[var(--line)] p-3 rounded-[10px]">
+              <p className="mt-3 text-sm leading-relaxed bg-[var(--color-accent-tint)] border border-[var(--color-rule)] p-3 rounded-[10px]">
                 {probe}
               </p>
             </div>

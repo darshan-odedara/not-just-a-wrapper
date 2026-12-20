@@ -220,7 +220,7 @@ export default function ContextLab({ kind }: { kind: string }) {
           <div className="mt-4">
             {blocks.map((block) => (
               <label
-                className="flex items-center justify-between gap-2 p-2 border-b border-[var(--line)]"
+                className="flex items-center justify-between gap-2 p-2 border-b border-[var(--color-rule)]"
                 key={block.name}
               >
                 <span>
@@ -254,7 +254,7 @@ export default function ContextLab({ kind }: { kind: string }) {
             <span
               style={{
                 width: Math.min(100, ((used + reserve) / limit) * 100) + '%',
-                background: used + reserve > limit ? '#c47c45' : 'var(--accent)',
+                background: used + reserve > limit ? 'var(--color-signal-deep)' : 'var(--color-accent-text)',
               }}
             />
           </div>

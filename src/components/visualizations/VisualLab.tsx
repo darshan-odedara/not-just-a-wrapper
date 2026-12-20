@@ -194,7 +194,7 @@ function FoundationLab({ kind }: { kind: string }) {
             {tokens(text, step).map((token, i) => (
               <span
                 key={i}
-                className="mono rounded border border-[var(--line)] bg-[var(--tint)] px-2 py-1"
+                className="mono rounded border border-[var(--color-rule)] bg-[var(--color-accent-tint)] px-2 py-1"
               >
                 {token === ' ' ? '␣' : token}
                 <small className="block muted text-center">{toyId(token)}</small>
@@ -230,13 +230,13 @@ function FoundationLab({ kind }: { kind: string }) {
                   {row.map((n, j) => (
                     <td
                       key={j}
-                      className="p-4 border border-[var(--line)]"
+                      className="p-4 border border-[var(--color-rule)]"
                       style={{
                         background:
-                          'color-mix(in srgb, var(--accent) ' +
+                          'color-mix(in srgb, var(--color-accent-text) ' +
                           Math.round(n * 75) +
-                          '%, var(--surface))',
-                        color: n > 0.55 ? 'var(--bg)' : 'var(--ink)',
+                          '%, var(--color-surface))',
+                        color: n > 0.55 ? 'var(--color-paper)' : 'var(--color-ink)',
                       }}
                     >
                       {n.toFixed(3)}

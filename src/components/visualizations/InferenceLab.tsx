@@ -161,7 +161,7 @@ export function InferenceLab({ kind }: { kind: string }) {
           <button className="button primary mt-3" onClick={validate}>
             Validate and execute
           </button>
-          <pre role="status" className="mt-3 whitespace-pre-wrap bg-[var(--tint)] rounded p-3">
+          <pre role="status" className="mt-3 whitespace-pre-wrap bg-[var(--color-accent-tint)] rounded p-3">
             {result || 'Waiting for proposal'}
           </pre>
         </>
@@ -241,8 +241,8 @@ export function InferenceLab({ kind }: { kind: string }) {
             {timeline.map((item, i) => (
               <li
                 className={
-                  'p-3 rounded border border-[var(--line)] mono ' +
-                  (i < events ? 'bg-[var(--tint)]' : 'muted')
+                  'p-3 rounded border border-[var(--color-rule)] mono ' +
+                  (i < events ? 'bg-[var(--color-accent-tint)]' : 'muted')
                 }
                 key={item}
               >

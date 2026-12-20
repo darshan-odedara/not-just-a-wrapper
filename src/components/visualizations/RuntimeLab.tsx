@@ -136,8 +136,8 @@ export default function RuntimeLab({ kind, lessonId }: { kind: string; lessonId?
               <li
                 key={i}
                 className={
-                  'p-2 rounded border border-[var(--line)] ' +
-                  (i <= step ? 'bg-[var(--tint)]' : 'opacity-50')
+                  'p-2 rounded border border-[var(--color-rule)] ' +
+                  (i <= step ? 'bg-[var(--color-accent-tint)]' : 'opacity-50')
                 }
               >
                 {i + 1}. {event}
@@ -329,8 +329,8 @@ export default function RuntimeLab({ kind, lessonId }: { kind: string; lessonId?
             {workflow.map((stage, i) => (
               <li
                 className={
-                  'p-3 rounded border border-[var(--line)] ' +
-                  (i === step ? 'bg-[var(--tint)]' : 'muted')
+                  'p-3 rounded border border-[var(--color-rule)] ' +
+                  (i === step ? 'bg-[var(--color-accent-tint)]' : 'muted')
                 }
                 key={stage}
               >

@@ -168,8 +168,8 @@ export default function ProtocolLab({ kind }: { kind: string }) {
               <li
                 key={i}
                 className={
-                  'p-3 border rounded border-[var(--line)] ' +
-                  (i === step ? 'bg-[var(--tint)]' : 'muted')
+                  'p-3 border rounded border-[var(--color-rule)] ' +
+                  (i === step ? 'bg-[var(--color-accent-tint)]' : 'muted')
                 }
               >
                 {i + 1}. {item}

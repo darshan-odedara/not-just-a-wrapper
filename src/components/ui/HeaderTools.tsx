@@ -99,7 +99,7 @@ export default function HeaderTools() {
           }}
         >
           <div className="search-results" role="search" aria-label="Search textbook">
-            <div className="flex items-center gap-2 pb-3 border-b border-[var(--line)]">
+            <div className="flex items-center gap-2 pb-3 border-b border-[var(--color-rule)]">
               <Search size={16} className="muted shrink-0 ml-1" />
               <input
                 className="w-full bg-transparent outline-none text-[15px] py-1"

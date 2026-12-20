@@ -41,7 +41,7 @@ export default function CaseLab({ id }: { id: string }) {
               {[readings[0], readings[1]].map(([name, v, unit]) => (
                 <div
                   key={name}
-                  className="rounded-[12px] border border-[var(--line)] bg-[var(--bg-subtle)] p-4"
+                  className="rounded-[12px] border border-[var(--color-rule)] bg-[var(--color-paper-2)] p-4"
                 >
                   <p className="text-xs muted uppercase tracking-[0.06em] mono">{name}</p>
                   <strong className="mono text-2xl font-semibold mt-1 block">
@@ -50,7 +50,7 @@ export default function CaseLab({ id }: { id: string }) {
                 </div>
               ))}
             </div>
-            <p className="text-sm leading-relaxed rounded-[10px] border border-[var(--line)] bg-[var(--tint)] px-4 py-3">
+            <p className="text-sm leading-relaxed rounded-[10px] border border-[var(--color-rule)] bg-[var(--color-accent-tint)] px-4 py-3">
               {readings[2]}
             </p>
           </div>
@@ -74,7 +74,7 @@ export default function CaseLab({ id }: { id: string }) {
                 aria-current={i === index ? 'step' : undefined}
                 className={
                   'rounded p-3 ' +
-                  (i === index ? 'bg-[var(--tint)]' : 'border border-[var(--line)]')
+                  (i === index ? 'bg-[var(--color-accent-tint)]' : 'border border-[var(--color-rule)]')
                 }
               >
                 {i + 1}. {step}

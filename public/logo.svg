@@ -1,14 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <rect width="64" height="64" rx="16" fill="#0B0D0F"/>
-  <rect x="1" y="1" width="62" height="62" rx="15" stroke="#4FD1A5" stroke-opacity="0.28" stroke-width="1.5"/>
-  <!-- Bottom layer: Infrastructure -->
-  <path d="M16 40L32 49L48 40L32 31L16 40Z" fill="#4FD1A5" fill-opacity="0.08" stroke="#939DA5" stroke-opacity="0.55" stroke-width="2" stroke-linejoin="round"/>
-  <!-- Middle layer: Harness & Context -->
-  <path d="M16 32L32 41L48 32L32 23L16 32Z" fill="#121619" fill-opacity="0.9" stroke="#F1F4F5" stroke-opacity="0.88" stroke-width="2" stroke-linejoin="round"/>
-  <!-- Vertical precision spine -->
-  <path d="M32 15V49" stroke="#4FD1A5" stroke-opacity="0.5" stroke-width="1.5" stroke-dasharray="2 2"/>
-  <!-- Top layer: Model & Reasoning -->
-  <path d="M16 24L32 15L48 24L32 33L16 24Z" fill="#4FD1A5" fill-opacity="0.16" stroke="#4FD1A5" stroke-width="2" stroke-linejoin="round"/>
-  <!-- Central nexus node -->
-  <circle cx="32" cy="24" r="3.2" fill="#4FD1A5"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#456dff"/><g fill="none" stroke="#fbfaf6" stroke-width="2.6" stroke-linejoin="round"><rect x="18.5" y="12.5" width="12.5" height="12.5" rx="2"/><rect x="5" y="26" width="12.5" height="12.5" rx="2"/><rect x="18.5" y="26" width="12.5" height="12.5" rx="2" fill="#f7c325" stroke="#f7c325"/><rect x="32" y="26" width="12.5" height="12.5" rx="2"/><rect x="45.5" y="26" width="12.5" height="12.5" rx="2"/><rect x="18.5" y="39.5" width="12.5" height="12.5" rx="2"/></g></svg>

@@ -152,10 +152,10 @@ export default function RetrievalLab({ kind }: { kind: string }) {
                     y1={origin[1]}
                     x2={point[0]}
                     y2={point[1]}
-                    stroke="var(--line)"
+                    stroke="var(--color-rule)"
                     strokeWidth="2"
                   />
-                  <text x={point[0] + 5} y={point[1]} fill="var(--muted)">
+                  <text x={point[0] + 5} y={point[1]} fill="var(--color-muted)">
                     {['x', 'y', 'z'][i]}
                   </text>
                 </g>
@@ -166,7 +166,7 @@ export default function RetrievalLab({ kind }: { kind: string }) {
               y1={origin[1]}
               x2={a[0]}
               y2={a[1]}
-              stroke="var(--accent)"
+              stroke="var(--color-accent-text)"
               strokeWidth="4"
             />
             <line
@@ -174,11 +174,11 @@ export default function RetrievalLab({ kind }: { kind: string }) {
               y1={origin[1]}
               x2={b[0]}
               y2={b[1]}
-              stroke="#c47c45"
+              stroke="var(--color-signal-deep)"
               strokeWidth="4"
             />
-            <circle cx={a[0]} cy={a[1]} r="4" fill="var(--accent)" />
-            <circle cx={b[0]} cy={b[1]} r="4" fill="#c47c45" />
+            <circle cx={a[0]} cy={a[1]} r="4" fill="var(--color-accent-text)" />
+            <circle cx={b[0]} cy={b[1]} r="4" fill="var(--color-signal-deep)" />
           </svg>
           <p className="mono">
             cosine {Math.cos(radial).toFixed(3)} · distance{' '}
@@ -269,7 +269,7 @@ export default function RetrievalLab({ kind }: { kind: string }) {
             />
           </label>
           {chunks.map((piece, i) => (
-            <div className="border-l-4 border-[var(--accent)] p-2 mt-2 bg-[var(--tint)]" key={i}>
+            <div className="border-l-4 border-[var(--color-accent-text)] p-2 mt-2 bg-[var(--color-accent-tint)]" key={i}>
               <span className="mono text-xs">
                 #{i + 1} · offset {i * (size - overlap)}
               </span>
@@ -332,7 +332,7 @@ export default function RetrievalLab({ kind }: { kind: string }) {
           </label>
           <div className="flex flex-wrap gap-2 mt-3">
             {['C', 'A', 'F', 'D', 'B', 'E'].map((id, i) => (
-              <span className={'pill ' + (i < breadth ? 'bg-[var(--tint)]' : '')} key={id}>
+              <span className={'pill ' + (i < breadth ? 'bg-[var(--color-accent-tint)]' : '')} key={id}>
                 {id} {i < breadth ? '✓' : ''}
               </span>
             ))}
@@ -403,7 +403,7 @@ export default function RetrievalLab({ kind }: { kind: string }) {
           <div className="flex gap-2 flex-wrap mt-4">
             {['Service A', 'Endpoint E', 'Table T', 'Customer data'].map((item, i) => (
               <span
-                className={'pill ' + (i <= depth ? 'bg-[var(--tint)]' : 'opacity-50')}
+                className={'pill ' + (i <= depth ? 'bg-[var(--color-accent-tint)]' : 'opacity-50')}
                 key={item}
               >
                 {i > 0 ? '→ ' : ''}

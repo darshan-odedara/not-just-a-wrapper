@@ -21,7 +21,7 @@ import VisualLab from '../components/visualizations/VisualLab';
         <span>Explore {cases.length} lesson-specific simulations</span>
         <span class="pill pill-accent mono">{cases.length} cases</span>
       </summary>
-      <div class="mt-4 pt-3 border-t border-[var(--line)]">
+      <div class="mt-4 pt-3 border-t border-[var(--color-rule)]">
         {cases.map(({ data }) => (
           <a class="lesson-row" href={lessonUrl(data.domainId, data.slug) + '#simulation'}>
             <span class="font-medium text-sm">

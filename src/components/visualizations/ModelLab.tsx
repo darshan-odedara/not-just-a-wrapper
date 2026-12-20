@@ -101,7 +101,7 @@ export default function ModelLab({ kind }: { kind: string }) {
             ].map(([name, value], i) => (
               <div
                 className={
-                  'card !p-3 ' + (i === stage ? 'border-[var(--accent)] bg-[var(--tint)]' : '')
+                  'card !p-3 ' + (i === stage ? 'border-[var(--color-accent-text)] bg-[var(--color-accent-tint)]' : '')
                 }
                 key={name}
               >
@@ -173,29 +173,29 @@ export default function ModelLab({ kind }: { kind: string }) {
             role="img"
             aria-label="Synthetic model quality versus latency plot"
           >
-            <path d="M36 10V148H285" stroke="var(--muted)" fill="none" />
+            <path d="M36 10V148H285" stroke="var(--color-muted)" fill="none" />
             {candidates.map((c) => (
               <g key={c.name}>
                 <circle
                   cx={36 + (c.ms / 2000) * 230}
                   cy={150 - (c.quality - 85) * 12}
                   r={8}
-                  fill={c.quality >= quality && c.ms <= maxLatency ? 'var(--accent)' : '#a0a0a0'}
+                  fill={c.quality >= quality && c.ms <= maxLatency ? 'var(--color-accent-text)' : 'var(--color-art-n3)'}
                 />
                 <text
                   x={36 + (c.ms / 2000) * 230 + 10}
                   y={150 - (c.quality - 85) * 12}
                   fontSize="11"
-                  fill="var(--ink)"
+                  fill="var(--color-ink)"
                 >
                   {c.name}
                 </text>
               </g>
             ))}
-            <text x="190" y="168" fontSize="11" fill="var(--muted)">
+            <text x="190" y="168" fontSize="11" fill="var(--color-muted)">
               latency (ms)
             </text>
-            <text x="40" y="12" fontSize="11" fill="var(--muted)">
+            <text x="40" y="12" fontSize="11" fill="var(--color-muted)">
               success (%)
             </text>
           </svg>
@@ -261,18 +261,18 @@ export default function ModelLab({ kind }: { kind: string }) {
               y="10"
               width="140"
               height="140"
-              fill="var(--tint)"
-              stroke="var(--accent)"
+              fill="var(--color-accent-tint)"
+              stroke="var(--color-accent-text)"
             />
             {Array.from({ length: Math.floor(resolution / patch) - 1 }, (_, i) => (
               <g key={i}>
                 <path
                   d={'M' + (10 + (140 * (i + 1)) / Math.floor(resolution / patch)) + ' 10V150'}
-                  stroke="var(--line)"
+                  stroke="var(--color-rule)"
                 />
                 <path
                   d={'M10 ' + (10 + (140 * (i + 1)) / Math.floor(resolution / patch)) + 'H150'}
-                  stroke="var(--line)"
+                  stroke="var(--color-rule)"
                 />
               </g>
             ))}
