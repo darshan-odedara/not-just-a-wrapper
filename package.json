@@ -8,12 +8,13 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "check": "astro check",
+    "check": "astro check && tsc -p worker/tsconfig.json",
+    "build:cloudflare": "astro build && vite build --config worker.vite.ts",
     "test": "node --experimental-strip-types --test tests/storage.test.ts tests/quiz.test.ts tests/cases.test.ts tests/search.test.ts tests/explainers.test.ts",
-    "test:browser": "playwright test",
-    "lint": "eslint src tests astro.config.mjs playwright.config.ts",
+    "test:browser": "vite build --config worker.vite.ts && playwright test",
+    "lint": "eslint src tests worker cloudflare.config.ts worker.vite.ts astro.config.mjs playwright.config.ts",
     "format": "prettier --write \"src/**/*.{ts,tsx,astro,css}\" \"tests/**/*.ts\" astro.config.mjs playwright.config.ts",
-    "deploy": "astro build && cf deploy dist"
+    "deploy": "npm run build:cloudflare && cf deploy --prebuilt"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.12",
@@ -25,6 +26,7 @@
     "@types/react-dom": "^19.3.0",
     "astro": "^7.5.2",
     "idb": "^8.0.4",
+    "jose": "^6.3.1",
     "katex": "^0.19.1",
     "lucide-react": "^1.94.0",
     "react": "^19.3.1",
@@ -36,6 +38,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.2.1",
+    "@cloudflare/workers-types": "^5.20261217.1",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
@@ -43,9 +47,11 @@
     "eslint": "^10.17.0",
     "eslint-plugin-astro": "^1.7.0",
     "fake-indexeddb": "^6.2.9",
+    "miniflare": "^5.20261217.1",
     "prettier": "^3.10.3",
     "prettier-plugin-astro": "^1.1.2",
-    "typescript-eslint": "^8.76.0"
+    "typescript-eslint": "^8.76.0",
+    "vite": "^8.4.5"
   },
   "overrides": {
     "css-what": "8.1.0",
