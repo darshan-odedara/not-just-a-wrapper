@@ -1,56 +1,64 @@
-import { openDB } from 'idb';
-import { z } from 'zod';
-import manifest from '../../data/curriculum.json' with { type: 'json' };
-const coreIds = new Set(manifest.flatMap((module) => module.lessons.map((lesson) => lesson.id)));
+import { openDB, type IDBPTransaction } from 'idb';
+import {
+  emptyRecord,
+  recordSchema,
+  intervalSchema,
+  parseBackup,
+  epoch,
+  defaultIntervals,
+  type LearningRecord,
+  type Backup,
+  type Snapshot,
+} from './schema.ts';
+import { mergeBackups, mergeNotes } from './merge.ts';
+export { emptyRecord, defaultIntervals, type LearningRecord };
 
-const recordSchema = z.object({
-  lessonId: z.string().refine((id) => coreIds.has(id), 'Unknown core lesson ID'),
-  status: z.enum(['not_started', 'in_progress', 'completed']),
-  lastVisitedAt: z.iso.datetime(),
-  quizAttempts: z.number().int().nonnegative(),
-  bestScore: z.number().min(0).max(100),
-  labStatus: z.enum(['pending', 'passed']),
-  confidence: z.number().int().min(0).max(5),
-  notes: z.string(),
-  bookmarks: z.boolean(),
-  nextReviewAt: z.iso.datetime().nullable(),
-  reviewIndex: z.number().int().min(0).max(4),
-  contentVersion: z.number().int().positive(),
-});
-export type LearningRecord = z.infer<typeof recordSchema>;
-const intervalSchema = z
-  .array(z.number().int().min(1).max(365))
-  .length(5)
-  .refine(
-    (days) => days.every((day, index) => index === 0 || day > days[index - 1]),
-    'Intervals must increase',
-  );
-const backupSchema = z.object({
-  version: z.literal(1),
-  records: z.array(recordSchema),
-  reviewIntervals: intervalSchema.optional(),
-});
 const database = () =>
-  openDB('not-just-a-wrapper', 2, {
-    upgrade(db, oldVersion) {
+  openDB('not-just-a-wrapper', 3, {
+    async upgrade(db, oldVersion, _newVersion, tx) {
       if (oldVersion < 1) db.createObjectStore('learning', { keyPath: 'lessonId' });
       if (oldVersion < 2) db.createObjectStore('preferences');
+      if (oldVersion > 0 && oldVersion < 3) {
+        const store = tx.objectStore('learning');
+        for (const row of await store.getAll()) {
+          await store.put({ ...row, updatedAt: row.lastVisitedAt });
+        }
+        const prefs = tx.objectStore('preferences');
+        if (await prefs.get('reviewIntervals'))
+          await prefs.put(new Date(1).toISOString(), 'intervalsUpdatedAt');
+      }
     },
   });
-export const emptyRecord = (lessonId: string, version = 1): LearningRecord => ({
-  lessonId,
-  status: 'not_started',
-  lastVisitedAt: new Date().toISOString(),
-  quizAttempts: 0,
-  bestScore: 0,
-  labStatus: 'pending',
-  confidence: 0,
-  notes: '',
-  bookmarks: false,
-  nextReviewAt: null,
-  reviewIndex: 0,
-  contentVersion: version,
-});
+
+type Tx = IDBPTransaction<unknown, string[], 'readwrite'>;
+async function transact<T>(fn: (tx: Tx) => Promise<T>, local = true) {
+  const db = await database();
+  try {
+    const tx = db.transaction(['learning', 'preferences'], 'readwrite');
+    let value: T;
+    try {
+      value = await fn(tx);
+      if (local) await tx.objectStore('preferences').put(true, 'pending');
+      await tx.done;
+    } catch (e) {
+      try {
+        tx.abort();
+      } catch {
+        /* Already closed */
+      }
+      await tx.done.catch(() => {});
+      throw e;
+    }
+    if (local) {
+      window.dispatchEvent(new Event('learning-change'));
+      window.dispatchEvent(new Event('learning-local'));
+    }
+    return value;
+  } finally {
+    db.close();
+  }
+}
+
 export async function records(): Promise<LearningRecord[]> {
   const db = await database();
   try {
@@ -59,61 +67,67 @@ export async function records(): Promise<LearningRecord[]> {
     db.close();
   }
 }
-export async function updateRecord(
+
+export function updateRecord(
   id: string,
   change: (current: LearningRecord) => LearningRecord,
   version = 1,
 ) {
-  const db = await database();
-  try {
-    const tx = db.transaction('learning', 'readwrite');
-    const current = (await tx.store.get(id)) ?? emptyRecord(id, version);
-    const next = recordSchema.parse(change(current));
+  return transact(async (tx) => {
+    const store = tx.objectStore('learning');
+    const current: LearningRecord = (await store.get(id)) ?? emptyRecord(id, version);
+    const reset = await tx.objectStore('preferences').get('resetAt');
+    const updatedAt = new Date(
+      Math.max(Date.now(), reset ? Date.parse(reset) + 1 : 0),
+    ).toISOString();
+    const next = recordSchema.parse({ ...change(current), updatedAt });
     if (next.lessonId !== id) throw new Error('Cannot change lesson identity');
-    await tx.store.put(next);
-    await tx.done;
-    window.dispatchEvent(new Event('learning-change'));
+    await store.put(next);
     return next;
-  } finally {
-    db.close();
-  }
+  });
+}
+
+async function readLocal(tx: Tx): Promise<Backup> {
+  const prefs = tx.objectStore('preferences');
+  return {
+    version: 2,
+    records: await tx.objectStore('learning').getAll(),
+    reviewIntervals: (await prefs.get('reviewIntervals')) ?? defaultIntervals,
+    intervalsUpdatedAt: (await prefs.get('intervalsUpdatedAt')) ?? epoch,
+    resetAt: (await prefs.get('resetAt')) ?? epoch,
+  };
 }
 export async function exportBackup() {
-  return JSON.stringify(
-    { version: 1, records: await records(), reviewIntervals: await getIntervals() },
-    null,
-    2,
-  );
+  return JSON.stringify(await transact(readLocal, false), null, 2);
 }
 export async function importBackup(json: string) {
-  const backup = backupSchema.parse(JSON.parse(json));
-  if (new Set(backup.records.map((record) => record.lessonId)).size !== backup.records.length)
-    throw new Error('Duplicate lesson records');
-  const db = await database();
-  try {
-    const tx = db.transaction(['learning', 'preferences'], 'readwrite');
-    for (const record of backup.records) await tx.objectStore('learning').put(record);
-    if (backup.reviewIntervals)
-      await tx.objectStore('preferences').put(backup.reviewIntervals, 'reviewIntervals');
-    await tx.done;
-    window.dispatchEvent(new Event('learning-change'));
-  } finally {
-    db.close();
-  }
+  const incoming = parseBackup(json);
+  return transact(async (tx) => {
+    const store = tx.objectStore('learning');
+    const prefs = tx.objectStore('preferences');
+    const now = new Date().toISOString();
+    const reset = await prefs.get('resetAt');
+    for (const record of incoming.records) {
+      const existing = await store.get(record.lessonId);
+      if (existing || (reset && record.updatedAt <= reset)) record.updatedAt = now;
+      if (existing?.notes) record.notes = mergeNotes('', record.notes, existing.notes);
+      await store.put(record);
+    }
+    if (JSON.parse(json).reviewIntervals) {
+      await prefs.put(incoming.reviewIntervals, 'reviewIntervals');
+      await prefs.put(now, 'intervalsUpdatedAt');
+    }
+  });
 }
-export async function resetLearning() {
-  const db = await database();
-  try {
-    const tx = db.transaction(['learning', 'preferences'], 'readwrite');
+export async function resetLearning(synced = false) {
+  return transact(async (tx) => {
     await tx.objectStore('learning').clear();
-    await tx.objectStore('preferences').clear();
-    await tx.done;
-    window.dispatchEvent(new Event('learning-change'));
-  } finally {
-    db.close();
-  }
+    const prefs = tx.objectStore('preferences');
+    await prefs.clear();
+    if (synced) await prefs.put(new Date().toISOString(), 'resetAt');
+  });
 }
-export const defaultIntervals = [1, 3, 7, 14, 30];
+
 export async function getIntervals(): Promise<number[]> {
   const db = await database();
   try {
@@ -123,14 +137,54 @@ export async function getIntervals(): Promise<number[]> {
   }
 }
 export async function setIntervals(intervals: number[]) {
-  intervalSchema.parse(intervals);
-  const db = await database();
-  try {
-    await db.put('preferences', intervals, 'reviewIntervals');
-  } finally {
-    db.close();
-  }
+  const values = intervalSchema.parse(intervals);
+  return transact(async (tx) => {
+    const prefs = tx.objectStore('preferences');
+    await prefs.put(values, 'reviewIntervals');
+    await prefs.put(new Date().toISOString(), 'intervalsUpdatedAt');
+  });
 }
+
+// No network operations inside IndexedDB transactions. Changes made while
+// a PUT is in flight remain in the live stores, separate from the sync base.
+export async function reconcile(remote: Snapshot) {
+  const result = await transact(async (tx) => {
+    const prefs = tx.objectStore('preferences');
+    const local = await readLocal(tx);
+    const previous: Snapshot | undefined = await prefs.get('baseline');
+    if (previous && previous.revision > remote.revision)
+      throw new Error('Outdated remote snapshot');
+    const merged = mergeBackups(local, remote.backup, previous?.backup);
+    const changed = JSON.stringify(merged) !== JSON.stringify(local);
+    if (changed) {
+      const store = tx.objectStore('learning');
+      await store.clear();
+      for (const r of merged.records) await store.put(r);
+      await prefs.put(merged.reviewIntervals, 'reviewIntervals');
+      await prefs.put(merged.intervalsUpdatedAt, 'intervalsUpdatedAt');
+      await prefs.put(merged.resetAt, 'resetAt');
+    }
+    const pending = JSON.stringify(merged) !== JSON.stringify(remote.backup);
+    await prefs.put(remote, 'baseline');
+    await prefs.put(pending, 'pending');
+    return { changed, pending, backup: merged };
+  }, false);
+  if (result.changed) window.dispatchEvent(new Event('learning-change'));
+  return result;
+}
+
+export function acknowledge(saved: Snapshot) {
+  return transact(async (tx) => {
+    const prefs = tx.objectStore('preferences');
+    const base: Snapshot | undefined = await prefs.get('baseline');
+    if (!base || base.revision !== saved.revision - 1) return true;
+    await prefs.put(saved, 'baseline');
+    const pending = JSON.stringify(await readLocal(tx)) !== JSON.stringify(saved.backup);
+    await prefs.put(pending, 'pending');
+    return pending;
+  }, false);
+}
+
 export function schedule(record: LearningRecord, recalled: boolean, intervals = defaultIntervals) {
   // Repeating a quiz before it is due is practice, not another spaced recall.
   if (recalled && record.nextReviewAt && Date.parse(record.nextReviewAt) > Date.now())
