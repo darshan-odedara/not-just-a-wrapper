@@ -13,23 +13,79 @@ quiz: [{"question":"When should a tool proposal run?","options":["After validati
 lab: {"task":"Build a framework-free loop with fake provider and calculator.","acceptance":["Test success, invalid arguments, tool failure and max-step termination."],"solution":"Use a bounded for loop, typed response discriminants and per-call policy, state and trace updates."}
 references: [{"title":"ReAct","url":"https://arxiv.org/abs/2210.03629v3","author":"Yao et al.","type":"Primary source","version":"v3","verifiedAt":"2026-12-19","status":"verified","publishedAt":"6 Oct 2022"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- An agent is a loop: build context, ask the model, check its proposal, run the approved tool, append the result, repeat.
+- Nothing the model proposes runs until the host has validated and authorized it.
+- Every loop needs explicit budgets and stop states, and invalid attempts count against them.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="The loop, one turn at a time"
+  nodes={[
+    { id: "model", label: "Call model", sub: "1 call charged", col: 1, row: 0 },
+    { id: "state", label: "State", sub: "task + results", col: 0, row: 1 },
+    { id: "check", label: "Validate", sub: "args + policy", col: 2, row: 1 },
+    { id: "done", label: "Done", sub: "final answer", col: 3, row: 1 },
+    { id: "tool", label: "Run tool", sub: "host executes", col: 2, row: 2 },
+    { id: "observe", label: "Append result", sub: "with call ID", col: 1, row: 2 },
+    { id: "stop", label: "Stop", sub: "budget spent", col: 0, row: 2 }
+  ]}
+  edges={[
+    { from: "state", to: "model", label: "context" },
+    { from: "model", to: "check", label: "proposal" },
+    { from: "check", to: "tool", label: "valid call" },
+    { from: "tool", to: "observe" },
+    { from: "observe", to: "state" },
+    { from: "check", to: "done", label: "final" },
+    { from: "check", to: "observe", label: "rejected" },
+    { from: "state", to: "stop" }
+  ]}
+  steps={[
+    { title: "State holds the task", text: "The run starts with the task, “What is 2 + 3?”, an empty result list and a budget of three model calls.", nodes: ["state"] },
+    { title: "The model proposes an action", text: "Call 1 sends the context and returns a tool request: add(2, 3). The call is charged against the budget before anything else happens.", nodes: ["model"], edges: ["state>model"] },
+    { title: "Validate before running", text: "The host checks that add exists, that both arguments are integers, that the call ID is new and that policy allows it. The model's words alone run nothing.", nodes: ["check"], edges: ["model>check"] },
+    { title: "Run the approved tool", text: "Only now does the host execute add(2, 3), which returns 5.", nodes: ["tool"], edges: ["check>tool"] },
+    { title: "Append the observation", text: "The result goes back into state as a typed observation tied to its call ID, ready for the next turn.", nodes: ["observe", "state"], edges: ["tool>observe", "observe>state"] },
+    { title: "The next call returns a final answer", text: "Call 2 sees the observation and returns a final response, “5”, instead of another tool request.", nodes: ["model", "check"], edges: ["state>model", "model>check"] },
+    { title: "Finish with a validated answer", text: "The final output is checked against the task contract, then the run ends with the stop category completed, after two of its three calls.", nodes: ["done"], edges: ["check>done"] },
+    { title: "When a proposal is rejected", text: "An unknown tool or bad arguments never run. The rejection becomes a typed error observation, so the model can correct itself, and the call still counts.", nodes: ["check", "observe"], edges: ["check>observe"] },
+    { title: "When the budget runs out", text: "If no valid final answer arrives before the budget is spent, the run stops with an explicit exhausted status instead of looping on.", nodes: ["stop"], edges: ["state>stop"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Agent loop.** A bounded feedback cycle between model proposals and environment observations.
+An <Term>agent loop</Term> is a bounded feedback cycle between model proposals and environment observations.
 
 An agent loop builds context, calls a model, checks its returned proposal, executes approved tools and appends results to state. ReAct explores interleaving reasoning-related generation and action; production observability should record actual tool proposals, results and state transitions rather than invent private reasoning.
 
 ## Mechanism and worked example
 
-Use an explicit final response variant and tool-request variant. Validate all arguments and resolve call IDs before invoking. After a tool failure, feed an actionable typed result back into context. If no valid final answer is produced before budget exhaustion, terminate with an explicit status. A three-step budget allows at most three model decisions, including retry decisions.
+Use an explicit final response variant and tool-request variant. Validate all arguments and resolve call IDs before invoking. After a tool failure, feed an actionable typed result back into context. If no valid final answer is produced before budget exhaustion, terminate with an explicit status.
+
+Treat the budget as an <Term>invariant</Term>: after every transition, the model calls used must not exceed the limit. A three-step budget allows at most three model decisions, including retry decisions.
+
+<Callout kind="pitfall" title="Invalid proposals still cost a turn">
+If rejected proposals are free, a model that keeps calling an unknown tool loops forever. Charge every model call, valid or not, against the same budget.
+</Callout>
 
 ## Failure modes and production relevance
 
 A fake model first calls add(2,3), observes 5, then returns a final answer. A second fixture repeatedly calls an unknown tool; its attempts must be rejected, count toward the budget and stop. Model final output is validated against the task contract.
+
+<Compare
+  title="Two ways to bound a loop"
+  columns={[
+    { title: "Count only tool runs", points: ["Rejected proposals are free", "A model stuck on an unknown tool never stops", "A stalled call can hold a worker indefinitely"], verdict: "Looks bounded, is not", tone: "bad" },
+    { title: "Bound the whole loop", points: ["Every model call is charged", "A turn is reserved for the final answer", "Elapsed time is tracked separately"], verdict: "Every run ends with a known status", tone: "good" }
+  ]}
+/>
 
 ## Runnable Python fixture
 
@@ -64,11 +120,38 @@ assert run(fake_model, 2) == "5"
 
 A run allows three model calls and two tool executions. Call one proposes a lookup. The host validates it and records a timeout. Call two proposes the same read with a narrower filter. The result identifies the record. Call three must now produce a final answer or stop, because another observation would require an unavailable model turn.
 
+<Sequence
+  title="Three model calls, two tool runs"
+  actors={["Host", "Model", "Tool"]}
+  messages={[
+    { from: 0, to: 1, label: "Call 1: context" },
+    { from: 1, to: 0, label: "lookup(order)" },
+    { from: 0, to: 2, label: "Run lookup" },
+    { from: 2, to: 0, label: "Timeout", tone: "fail" },
+    { from: 0, to: 1, label: "Call 2: context + timeout" },
+    { from: 1, to: 0, label: "lookup(order, narrower filter)" },
+    { from: 0, to: 2, label: "Run lookup" },
+    { from: 2, to: 0, label: "Record found", tone: "ok" },
+    { from: 0, to: 1, label: "Call 3: last turn" },
+    { from: 1, to: 0, label: "Final answer", tone: "ok" }
+  ]}
+/>
+
 Reserve the resources needed to finish before admitting an action. A tool budget alone cannot prevent a loop that repeatedly emits invalid proposals. Charge model calls even when validation rejects them. Track elapsed time independently so a single stalled call cannot hold a worker indefinitely.
 
 In a trace, record proposal ID, validator outcome, tool observation and stop category. Reconstruct why the run stopped from these fields without depending on private reasoning.
 
 <Lab id="workflow" lesson="D4.02" />
+
+<Cheatsheet
+  rows={[
+    ["The agent calls the same tool forever", "Charge every model call against one budget and stop on a repeated identical call."],
+    ["A bad tool call crashes the run", "Validate before running, and turn failures into typed observations the model can read."],
+    ["The run ends without an answer", "Reserve the last model call for the final response before admitting another action."],
+    ["One slow tool blocks a worker", "Track elapsed time separately from the step budget, with its own stop status."],
+    ["Nobody can explain why a run stopped", "Record proposal ID, validator outcome, observation and stop category for every turn."]
+  ]}
+/>
 
 ## Summary
 

@@ -254,3 +254,30 @@ test('protocol lessons use separate wire and task exercises', async ({ page }) =
   await expect(page.getByText('Artifacts: A-2 (report)')).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Cancel task' })).toBeDisabled();
 });
+
+test('walkthrough steps through a diagram and glossary terms explain themselves', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/learn/m01/tokenization/');
+  const walk = page.getByRole('region', { name: 'From text to IDs' });
+  await expect(walk.getByText('Step 1 of 8')).toBeVisible();
+  await expect(walk.getByRole('button', { name: 'Back' })).toBeDisabled();
+  await walk.getByRole('button', { name: 'Next' }).click();
+  await expect(walk.getByText('Step 2 of 8')).toBeVisible();
+  await walk.getByRole('button', { name: /Go to step 8/ }).click();
+  await expect(walk.getByText('Step 8 of 8')).toBeVisible();
+  await expect(walk.getByRole('button', { name: 'Next' })).toBeDisabled();
+  await walk.getByRole('button', { name: 'Back' }).focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(walk.getByText('Step 7 of 8')).toBeVisible();
+  const term = page.getByRole('button', { name: 'BPE', exact: true });
+  await term.focus();
+  await expect(page.getByRole('tooltip').filter({ hasText: 'Byte-pair encoding' })).toBeVisible();
+  for (const url of ['/learn/m05/retrieval-architecture/', '/learn/m07/agent-loop-and-react/']) {
+    await page.goto(url);
+    await expect(page.locator('.walkthrough')).toHaveCount(1);
+    await expect(page.locator('.key-ideas li')).toHaveCount(3);
+    await expect(page.locator('.cheatsheet dt').first()).toBeVisible();
+  }
+  expect(errors).toEqual([]);
+});

@@ -1,0 +1,12 @@
+---
+// The three things to take away, at the top of a lesson. Children are a Markdown list.
+interface Props {
+  title?: string;
+}
+const { title = 'Key ideas' } = Astro.props;
+---
+
+<aside class="key-ideas explain" aria-label={title}>
+  <p class="key-ideas-title">{title}</p>
+  <slot />
+</aside>

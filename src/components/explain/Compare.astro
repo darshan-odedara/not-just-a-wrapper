@@ -1,0 +1,25 @@
+---
+// Two or three approaches side by side; stacked on narrow screens.
+interface Props {
+  title?: string;
+  columns: { title: string; points: string[]; verdict?: string; tone?: 'good' | 'bad' }[];
+}
+const { title, columns } = Astro.props;
+---
+
+<figure class="compare explain" style={`--cols: ${columns.length}`}>
+  {title && <figcaption>{title}</figcaption>}
+  <div class="compare-cols">
+    {columns.map((c) => (
+      <div class="compare-col" data-tone={c.tone}>
+        <h4>{c.title}</h4>
+        <ul>
+          {c.points.map((p) => (
+            <li>{p}</li>
+          ))}
+        </ul>
+        {c.verdict && <p class="compare-verdict">{c.verdict}</p>}
+      </div>
+    ))}
+  </div>
+</figure>

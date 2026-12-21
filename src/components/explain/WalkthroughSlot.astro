@@ -1,0 +1,14 @@
+---
+// <Walkthrough title nodes edges steps /> in lesson MDX. Renders the first step on the server,
+// then hydrates when the browser is idle.
+import Walkthrough, { type WalkEdge, type WalkNode, type WalkStep } from './Walkthrough';
+interface Props {
+  title: string;
+  nodes: WalkNode[];
+  edges: WalkEdge[];
+  steps: WalkStep[];
+}
+const props = Astro.props;
+---
+
+<Walkthrough client:idle {...props} />

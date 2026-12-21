@@ -1,0 +1,20 @@
+---
+// Symptom to fix, for the moment something goes wrong.
+interface Props {
+  title?: string;
+  rows: [symptom: string, fix: string][];
+}
+const { title = 'When it goes wrong', rows } = Astro.props;
+---
+
+<figure class="cheatsheet explain">
+  <figcaption>{title}</figcaption>
+  <dl>
+    {rows.map(([symptom, fix]) => (
+      <div>
+        <dt>{symptom}</dt>
+        <dd>{fix}</dd>
+      </div>
+    ))}
+  </dl>
+</figure>

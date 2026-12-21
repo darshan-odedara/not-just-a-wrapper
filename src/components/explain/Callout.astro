@@ -1,0 +1,14 @@
+---
+// A short aside in the prose. "pitfall" for traps, "tip" for practice, "note" for context.
+interface Props {
+  kind?: 'pitfall' | 'tip' | 'note';
+  title?: string;
+}
+const { kind = 'note', title } = Astro.props;
+const names = { pitfall: 'Pitfall', tip: 'In practice', note: 'Note' };
+---
+
+<aside class="callout explain" data-kind={kind}>
+  <p class="callout-title">{title ?? names[kind]}</p>
+  <div class="callout-body"><slot /></div>
+</aside>

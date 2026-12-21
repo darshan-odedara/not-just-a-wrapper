@@ -13,21 +13,82 @@ quiz: [{"question":"Why can two equal-length strings consume different context?"
 lab: {"task":"Compare actual tokenizer outputs for English, Gujarati and code using a public pretrained tokenizer pinned to a revision.","acceptance":["Record tokenizer name and immutable revision.","List IDs, token pieces, input byte counts and round-trip decoding.","Explain differences from character or word counts."],"solution":"Use AutoTokenizer.from_pretrained with revision set to the selected commit. For each input call tokenizer.encode(..., add_special_tokens=False), then convert_ids_to_tokens and decode. Include a Gujarati phrase and a Python function with indentation. Keep results as a table: UTF-8 bytes, tokens, token pieces, decoded text."}
 references: [{"title":"Byte-Pair Encoding tokenization","url":"https://huggingface.co/learn/llm-course/chapter6/5","author":"Hugging Face","type":"Course","version":"Online edition","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- A tokenizer turns text into integer IDs under a versioned contract. An ID is a row number, not a meaning.
+- BPE learns an ordered list of merges once, during training. Inference only replays that list.
+- Count tokens with the model's own tokenizer on the final request, never by splitting on spaces.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="From text to IDs"
+  nodes={[
+    { id: "text", label: "Raw text", sub: "“the theater”", col: 0, row: 0 },
+    { id: "norm", label: "Normalize", sub: "optional", col: 1, row: 0 },
+    { id: "pre", label: "Pre-tokenize", sub: "split regions", col: 2, row: 0 },
+    { id: "merge", label: "Apply merges", sub: "in rank order", col: 3, row: 0 },
+    { id: "table", label: "Merge table", sub: "from training", col: 3, row: 1 },
+    { id: "pieces", label: "Token pieces", sub: "“the” “␣theater”", col: 2, row: 1 },
+    { id: "ids", label: "Integer IDs", sub: "vocabulary lookup", col: 1, row: 1 },
+    { id: "emb", label: "Embedding rows", sub: "one vector per ID", col: 0, row: 1 }
+  ]}
+  edges={[
+    { from: "text", to: "norm" },
+    { from: "norm", to: "pre" },
+    { from: "pre", to: "merge" },
+    { from: "table", to: "merge", label: "ranks" },
+    { from: "merge", to: "pieces" },
+    { from: "pieces", to: "ids" },
+    { from: "ids", to: "emb" }
+  ]}
+  steps={[
+    { title: "Start from the exact text", text: "The input is the exact characters the caller sent, here “the theater”. Bytes matter: the same accent can be written in two ways and count differently.", nodes: ["text"] },
+    { title: "Normalize, if the contract says so", text: "Some tokenizers first rewrite text, for example by composing accents or lowercasing. This step is part of the tokenizer's contract. Skip it and your counts drift from the provider's.", nodes: ["norm"], edges: ["text>norm"] },
+    { title: "Split into regions", text: "Pre-tokenization splits the text into regions such as words with their leading space. Merges never cross a region boundary.", nodes: ["pre"], edges: ["norm>pre"] },
+    { title: "Read the merge table", text: "Training produced an ordered list of merges, such as t+h, then th+e. Inference never learns new merges. It only replays this list.", nodes: ["table"] },
+    { title: "Apply merges in rank order", text: "Inside each region, apply the highest-ranked merge that fits, then the next, until none apply. Here “the” collapses into a single piece.", nodes: ["merge"], edges: ["pre>merge", "table>merge"] },
+    { title: "Get token pieces", text: "The result is a list of pieces. Common words become one piece. Rare words, other scripts and unusual spacing split into several.", nodes: ["pieces"], edges: ["merge>pieces"] },
+    { title: "Look up integer IDs", text: "Each piece is looked up in the vocabulary and replaced by its integer ID. The number is an index. ID 100 is not bigger or more important than ID 7.", nodes: ["ids"], edges: ["pieces>ids"] },
+    { title: "Fetch embedding rows", text: "The model uses each ID to fetch one row of its embedding matrix. From here on, only vectors move through the network.", nodes: ["emb"], edges: ["ids>emb"] }
+  ]}
+/>
+
 ## Why tokens exist
 
-Neural networks operate on numbers. A tokenizer transforms text into discrete symbols, gives each symbol an integer ID, and can decode IDs back into text under the tokenizer's contract. Character-level vocabularies are compact but create long sequences. Word-level vocabularies struggle with unfamiliar words, languages and code. Subword vocabularies compromise by representing common patterns as single items and splitting unfamiliar ones.
+Neural networks operate on numbers. A tokenizer transforms text into discrete symbols, gives each symbol an integer ID, and can decode IDs back into text under the tokenizer's contract. The choice of unit is a trade-off.
 
-An ID of 100 does not have a semantic magnitude. It indexes a row in the embedding matrix. A token can represent a word, part of a word, whitespace, punctuation or byte sequence.
+<Compare
+  title="Three ways to cut text into units"
+  columns={[
+    { title: "Characters", points: ["Tiny vocabulary", "Every string is covered", "Sequences get very long"], verdict: "Cheap table, expensive context" },
+    { title: "Words", points: ["Short sequences", "Unseen words, names and code break it", "Vocabulary grows without end"], verdict: "Fails on anything new" },
+    { title: "Subwords", points: ["Common patterns become one unit", "Unfamiliar words split into known pieces", "Used by modern models"], verdict: "The practical middle", tone: "good" }
+  ]}
+/>
+
+Subword <Term term="Vocabulary">vocabularies</Term> represent common patterns as single items and split unfamiliar ones. An ID of 100 does not have a semantic magnitude. It indexes a row in the embedding matrix. A token can represent a word, part of a word, whitespace, punctuation or a byte sequence.
 
 ## Training BPE step by step
 
-Suppose the training corpus contains three occurrences of “ab” and two of “ac”. Start with symbols a, b and c. Count adjacent pairs inside each training unit, weighting by its occurrence count. The pair a+b occurs three times, so add ab to the vocabulary and merge its occurrences. Recount pairs and repeat up to the vocabulary or frequency limit. The procedure produces a vocabulary and ordered merge table.
+<Term>BPE</Term> training starts from single symbols and repeatedly merges the most frequent adjacent pair. Suppose the training corpus contains three occurrences of “ab” and two of “ac”.
 
-Inference applies the learned merge ranks to input text, rather than learning new merges for every request. Real tokenizers can also normalize input, split it into preliminary regions, add reserved tokens and apply byte-level mappings. Those steps are part of their compatibility contract.
+<Flow
+  title="One round of BPE training on “ab” ×3 and “ac” ×2"
+  steps={[
+    { label: "Start with single symbols", note: "The vocabulary is a, b and c." },
+    { label: "Count adjacent pairs", note: "a+b appears 3 times, a+c appears 2 times." },
+    { label: "Merge the most frequent pair", note: "Add ab to the vocabulary and record merge 1: a+b." },
+    { label: "Recount and repeat", note: "Stop at the vocabulary size or frequency limit." }
+  ]}
+  highlight={2}
+/>
+
+The procedure produces a vocabulary and an ordered merge table. Inference applies the learned merge ranks to input text, rather than learning new merges for every request. Real tokenizers can also normalize input, split it into preliminary regions, add <Term term="Special token">reserved tokens</Term> and apply byte-level mappings. Those steps are part of their compatibility contract.
 
 The explorer below applies hand-authored merges to Unicode characters. It deliberately illustrates the merging mechanism without claiming the counts match a real provider.
 
@@ -61,7 +122,23 @@ The second pass produces two tokens from five characters. A different vocabulary
 
 ## Unicode, code and message boundaries
 
-A graphical character may contain multiple Unicode code points, and UTF-8 can represent one code point in several bytes. Gujarati vowel signs, combining accents and emoji sequences make apparent character counts especially unreliable. Code includes meaningful spaces, repeated indentation and punctuation. Never estimate model token consumption by splitting on spaces.
+A graphical character may contain multiple Unicode code points, and UTF-8 can represent one code point in several bytes. Gujarati vowel signs, combining accents and emoji sequences make apparent character counts especially unreliable.
+
+<Stack
+  title="One visible character, four layers down"
+  layers={[
+    { label: "What you see", value: "é", note: "One character on screen." },
+    { label: "Code points", value: "U+0065 U+0301", note: "Written as e plus a combining accent. The precomposed form is U+00E9." },
+    { label: "UTF-8 bytes", value: "65 CC 81", note: "Three bytes here; the precomposed form takes two (C3 A9)." },
+    { label: "Tokens", value: "1, 2 or 3", note: "Depends on normalization and the learned vocabulary." }
+  ]}
+/>
+
+Code includes meaningful spaces, repeated indentation and punctuation.
+
+<Callout kind="pitfall" title="Spaces are not tokens">
+Never estimate model token consumption by splitting on spaces. Use the model's tokenizer on the exact text, and expect other scripts and indented code to cost more than English prose.
+</Callout>
 
 A chat model also consumes message-formatting tokens such as role delimiters. The user's visible message count is smaller than the complete serialized input. Tool schemas and retrieved documents may introduce large additional token costs.
 
@@ -76,6 +153,16 @@ Build a vocabulary starting from characters and the two words “low” and “l
 Encoding two fragments independently can change this arithmetic. If the only learned merge is a–b, encoding “a” then “b” yields two IDs. Encoding the assembled “ab” yields one. Estimate budget from the final serialized prompt, including message wrappers where known.
 
 For a multilingual test keep the exact input bytes. Compare “é” with “e” followed by a combining accent, then try ગુજરાતી and an indented Python block. Record both token count and decoded text. If the tokenizer normalizes input, compare against the documented normalized form and preserve original offsets for citations.
+
+<Cheatsheet
+  rows={[
+    ["The budget estimate comes in low", "Count the final serialized request, including role delimiters, tool schemas and retrieved documents."],
+    ["The same text gives two different counts", "Encode the assembled text once. Fragments encoded separately miss merges across the join."],
+    ["Cached embeddings stop matching after an upgrade", "Store the tokenizer name and revision with every cached ID or embedding, and re-encode on change."],
+    ["Citation highlights land in the wrong place", "Keep offsets into the original text. Normalization can change characters before tokenization."],
+    ["Non-English text costs far more than expected", "Measure with the real tokenizer. Rare scripts often split into byte-level pieces."]
+  ]}
+/>
 
 ## Summary
 

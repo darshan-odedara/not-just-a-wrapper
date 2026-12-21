@@ -13,19 +13,82 @@ quiz: [{"question":"What does RAG provide?","options":["External evidence at inf
 lab: {"task":"Build a small citation-grounded FAQ over public documents.","acceptance":["Return only authorized source references.","Abstain when required evidence is absent."],"solution":"Create a document index with source version and spans, rank passages, produce a deterministic template answer or model response, and validate citation membership plus claim support."}
 references: [{"title":"Retrieval-Augmented Generation","url":"https://arxiv.org/abs/2005.11401v4","author":"Lewis et al.","type":"Primary source","version":"v4","verifiedAt":"2026-12-19","status":"verified","publishedAt":"22 May 2020"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- RAG brings authorized, versioned source text into one request, so facts can change without retraining.
+- Access control comes before context assembly. What the model never sees, it cannot leak.
+- A fluent answer with a real citation can still be wrong if the evidence set is incomplete. Validate support, and abstain or ask when it is missing.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="One question through a RAG pipeline"
+  nodes={[
+    { id: "ask", label: "Question", sub: "after 20 days?", col: 0, row: 0 },
+    { id: "auth", label: "Authenticate", sub: "who is asking", col: 1, row: 0 },
+    { id: "query", label: "Shape query", sub: "item + terms", col: 2, row: 0 },
+    { id: "retrieve", label: "Retrieve", sub: "allowed scope", col: 3, row: 0 },
+    { id: "rerank", label: "Rerank", sub: "keep exceptions", col: 4, row: 0 },
+    { id: "pack", label: "Pack evidence", sub: "spans + IDs", col: 4, row: 1 },
+    { id: "gen", label: "Generate", sub: "must cite IDs", col: 3, row: 1 },
+    { id: "check", label: "Validate", sub: "IDs + support", col: 2, row: 1 },
+    { id: "answer", label: "Answer", sub: "with citations", col: 1, row: 1 },
+    { id: "abstain", label: "Ask or abstain", sub: "fact missing", col: 2, row: 2 }
+  ]}
+  edges={[
+    { from: "ask", to: "auth" },
+    { from: "auth", to: "query" },
+    { from: "query", to: "retrieve" },
+    { from: "retrieve", to: "rerank" },
+    { from: "rerank", to: "pack" },
+    { from: "pack", to: "gen" },
+    { from: "gen", to: "check" },
+    { from: "check", to: "answer", label: "supported" },
+    { from: "check", to: "abstain", label: "not supported" }
+  ]}
+  steps={[
+    { title: "A customer asks a question", text: "“Can I return this order after 20 days?” The question names an order, so the right answer depends on facts about that order, not only on the general policy.", nodes: ["ask"] },
+    { title: "Authenticate before anything else", text: "Establish who is asking and what they may see. Every later step searches only inside that scope.", nodes: ["auth"], edges: ["ask>auth"] },
+    { title: "Shape the query", text: "Resolve the item first, then search for both the general return terms and any exception labels, such as final sale. A rewrite must stay accountable to the original question.", nodes: ["query"], edges: ["auth>query"] },
+    { title: "Retrieve within the allowed scope", text: "Search the allowed revision of the policy, here v7. Unauthorized documents are filtered out here, before ranking, not after generation.", nodes: ["retrieve"], edges: ["query>retrieve"] },
+    { title: "Rerank and deduplicate", text: "Order candidates by relevance and drop near-duplicates. Keep the exception section even if it ranks below the general rule, because it changes the answer.", nodes: ["rerank"], edges: ["retrieve>rerank"] },
+    { title: "Assemble the evidence", text: "Pack the matched spans with their section headings, source IDs and versions, within the context budget. This is the only material the generator may use.", nodes: ["pack"], edges: ["rerank>pack"] },
+    { title: "Generate with citations", text: "Ask the model to answer from the evidence only and to cite source IDs for each claim, including which product attribute triggers the exception.", nodes: ["gen"], edges: ["pack>gen"] },
+    { title: "Validate the claims", text: "Check that every cited ID was actually retrieved, at that version, and that the cited span supports the claim it is attached to.", nodes: ["check"], edges: ["gen>check"] },
+    { title: "Answer, or ask for what is missing", text: "If support holds, return the answer with citations. If the product type is unknown, the right response asks for it. Guessing would invent a business rule.", nodes: ["answer", "abstain"], edges: ["check>answer", "check>abstain"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-A foundation model's learned parameters are difficult to update for daily knowledge changes. RAG brings relevant and authorized source text into an inference request. It makes facts easier to refresh and adds evidence references that a consumer can inspect.
+A foundation model's learned parameters are difficult to update for daily knowledge changes. <Term>RAG</Term> brings relevant and authorized source text into an inference request. It makes facts easier to refresh and adds evidence references that a consumer can inspect.
 
-**RAG.** Retrieval-augmented generation, producing output conditioned on external retrieved evidence.
+Every piece of evidence keeps its <Term>provenance</Term>: which document, which version and which span it came from. Without that, a citation cannot be checked.
 
 ## Mechanism
 
 Ingest and index versioned source records. Authenticate the questioner. Transform the query if useful, retrieve within allowed scope, rerank, deduplicate and assemble fitting evidence. Ask the generator to use the evidence and include source IDs. Validate claims and citation spans; abstain or retrieve again when support is insufficient.
+
+Before any of that can happen, the index has to be built so that provenance survives.
+
+<Flow
+  title="Ingestion: what each indexed passage must carry"
+  direction="row"
+  steps={[
+    { label: "Source record", note: "The policy document, with an owner." },
+    { label: "Version", note: "v7, with the date it took effect." },
+    { label: "Passages", note: "Split with their section headings." },
+    { label: "Index entry", note: "Text, source ID, version, span and access scope." }
+  ]}
+/>
+
+<Callout kind="tip" title="Access control comes first">
+Filter by the questioner's permissions before ranking and context assembly. A document that never enters the context cannot be quoted, summarized or leaked by the model.
+</Callout>
 
 ## Worked engineering example
 
@@ -33,7 +96,17 @@ A customer asks whether an order can be returned after 20 days. The system retri
 
 ## Failure modes and production relevance
 
-A retrieval miss and an unsupported answer require different fixes. Keep source provenance, retrieved rank lists, generator config and outcome labels. Access control precedes context assembly. Evaluate freshness, citation correctness, answer accuracy and latency.
+A retrieval miss and an unsupported answer require different fixes.
+
+<Compare
+  title="Two failures that look alike from outside"
+  columns={[
+    { title: "Retrieval miss", points: ["The needed passage never reached the context", "The answer may still sound confident", "Visible in the retrieved rank list"], verdict: "Fix retrieval: query shaping, chunking, ranking" },
+    { title: "Unsupported answer", points: ["The right evidence was in the context", "The model claimed more than it says", "Visible by checking each claim against its span"], verdict: "Fix generation: prompting, validation, abstention" }
+  ]}
+/>
+
+Keep source provenance, retrieved rank lists, generator config and outcome labels, so each failure can be assigned to the right stage. Access control precedes context assembly. Evaluate freshness, citation correctness, answer accuracy and latency.
 
 ## Follow one exception through a RAG pipeline
 
@@ -62,6 +135,16 @@ assert answer("final", {"general", "exception"}) == "excluded"
 ```
 
 <Lab id="rag" />
+
+<Cheatsheet
+  rows={[
+    ["The answer cites a real document but is wrong", "Check the evidence set, not just the citation. A required exception or fact may be missing."],
+    ["A user sees content they should not", "Move permission filtering before retrieval and ranking. Never filter only the final answer."],
+    ["Answers quote an outdated policy", "Index versions with effective dates and retrieve only the current allowed revision."],
+    ["Citations point at text that does not say the claim", "Validate each cited span against its claim and reject or abstain when it fails."],
+    ["The model guesses when a fact is unknown", "Make asking for the missing fact a valid outcome, and test it with the fact removed."]
+  ]}
+/>
 
 ## Summary
 

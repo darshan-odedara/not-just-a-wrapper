@@ -1,0 +1,21 @@
+---
+// Layers of one thing, top to bottom: what you see, and what it becomes underneath.
+interface Props {
+  title?: string;
+  layers: { label: string; value: string; note?: string }[];
+}
+const { title, layers } = Astro.props;
+---
+
+<figure class="stack explain">
+  {title && <figcaption>{title}</figcaption>}
+  <ol>
+    {layers.map((l, i) => (
+      <li style={`--depth: ${i}`}>
+        <span class="stack-label">{l.label}</span>
+        <span class="stack-value mono">{l.value}</span>
+        {l.note && <span class="stack-note">{l.note}</span>}
+      </li>
+    ))}
+  </ol>
+</figure>

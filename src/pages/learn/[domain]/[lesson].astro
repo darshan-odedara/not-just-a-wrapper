@@ -6,6 +6,28 @@ import LessonTools from '../../../components/learning/LessonTools';
 import SourceLab from '../../../components/labs/source';
 import Lab from '../../../components/labs/Lab';
 import LabSlot from '../../../components/labs/LabSlot.astro';
+import KeyIdeas from '../../../components/explain/KeyIdeas.astro';
+import Walkthrough from '../../../components/explain/WalkthroughSlot.astro';
+import Flow from '../../../components/explain/Flow.astro';
+import Sequence from '../../../components/explain/Sequence.astro';
+import Compare from '../../../components/explain/Compare.astro';
+import Stack from '../../../components/explain/Stack.astro';
+import Callout from '../../../components/explain/Callout.astro';
+import Cheatsheet from '../../../components/explain/Cheatsheet.astro';
+import Term from '../../../components/explain/Term.astro';
+// Components lesson MDX may use without importing them.
+const explainers = {
+  Lab: LabSlot,
+  KeyIdeas,
+  Walkthrough,
+  Flow,
+  Sequence,
+  Compare,
+  Stack,
+  Callout,
+  Cheatsheet,
+  Term,
+};
 import { moduleArt } from '../../../lib/art';
 import { boxel } from '../../../lib/boxel';
 import { groupOf } from '../../../lib/groups';
@@ -20,6 +42,8 @@ import { orderOptions } from '../../../lib/quiz';
 const { entry } = Astro.props;
 const lesson = entry.data;
 const { Content, headings } = await render(entry);
+// <Term> reads the lesson glossary from here.
+Object.assign(Astro.locals, { glossary: entry.data.glossary, termCount: 0 });
 const { byId } = await curriculum();
 const domain = modules.find((m) => m.id === lesson.domainId)!;
 const index = allSeeds.findIndex((s) => s.id === lesson.lessonId);
@@ -127,7 +151,7 @@ const labAt =
         </p>
       </section>
       <div class="article">
-        <Content components={{ Lab: LabSlot }} />
+        <Content components={explainers} />
       </div>
       {entry.body?.includes(String.fromCharCode(96).repeat(3) + 'python') && (
         <a class="download-bar mt-6" href={'/labs/' + lesson.slug + '.py'} download>

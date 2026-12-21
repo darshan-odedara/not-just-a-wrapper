@@ -1,0 +1,24 @@
+---
+// A short pipeline: boxes joined by arrows. Reads left to right when there is room (direction="row",
+// four steps at most) and top to bottom otherwise.
+interface Props {
+  title?: string;
+  steps: { label: string; note?: string }[];
+  direction?: 'row' | 'column';
+  /** Zero-based index of the step to emphasise. */
+  highlight?: number;
+}
+const { title, steps, direction = 'column', highlight } = Astro.props;
+---
+
+<figure class="flow explain" data-dir={direction}>
+  {title && <figcaption>{title}</figcaption>}
+  <ol>
+    {steps.map((s, i) => (
+      <li data-on={i === highlight ? 'true' : undefined}>
+        <strong>{s.label}</strong>
+        {s.note && <span>{s.note}</span>}
+      </li>
+    ))}
+  </ol>
+</figure>

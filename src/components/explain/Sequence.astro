@@ -1,0 +1,37 @@
+---
+// A message sequence between actors: one lifeline per actor, one arrow per message.
+interface Props {
+  title?: string;
+  actors: string[];
+  messages: { from: number; to: number; label: string; tone?: 'fail' | 'ok' }[];
+}
+const { title, actors, messages } = Astro.props;
+const rows = messages.map((m) => {
+  const start = Math.min(m.from, m.to);
+  const end = Math.max(m.from, m.to);
+  return { ...m, start: start + 1, end: end + 2, span: end - start + 1, dir: m.to > m.from ? 'right' : 'left' };
+});
+---
+
+<figure class="sequence explain" style={`--actors: ${actors.length}`}>
+  {title && <figcaption>{title}</figcaption>}
+  <div class="seq-grid">
+    {actors.map((_, i) => <span class="seq-life" style={`--i: ${i}`} aria-hidden="true" />)}
+    {actors.map((a) => <div class="seq-actor">{a}</div>)}
+    <ol class="seq-messages">
+      {rows.map((m, i) => (
+        <li
+          class="seq-msg"
+          data-dir={m.dir}
+          data-tone={m.tone}
+          style={`grid-column: ${m.start} / ${m.end}; --span: ${m.span}`}
+        >
+          <span class="seq-label">
+            <span class="seq-n">{i + 1}</span> {m.label}
+          </span>
+          <span class="seq-line" aria-hidden="true" />
+        </li>
+      ))}
+    </ol>
+  </div>
+</figure>

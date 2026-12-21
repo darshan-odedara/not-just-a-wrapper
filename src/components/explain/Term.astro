@@ -1,0 +1,28 @@
+---
+// A glossary word in the prose. Hover, focus or tap shows its definition. The definition comes
+// from the lesson's glossary (the lesson page puts it on Astro.locals), or from `def`.
+interface Props {
+  /** Glossary term to look up, when the visible text differs from it. */
+  term?: string;
+  def?: string;
+}
+const text = (await Astro.slots.render('default')).trim();
+const locals = Astro.locals as {
+  glossary?: { term: string; definition: string }[];
+  termCount?: number;
+};
+const wanted = (Astro.props.term ?? text.replace(/<[^>]+>/g, '')).toLowerCase();
+const entry = locals.glossary?.find((g) => g.term.toLowerCase() === wanted);
+const definition = Astro.props.def ?? entry?.definition;
+locals.termCount = (locals.termCount ?? 0) + 1;
+const id = 'term-' + locals.termCount;
+if (!definition) throw new Error('No glossary definition for term: ' + wanted);
+---
+
+<span class="term"
+  ><button type="button" class="term-word" aria-describedby={id} set:html={text} /><span
+    class="term-tip"
+    role="tooltip"
+    id={id}><strong>{entry?.term ?? text}</strong> {definition}</span
+  ></span
+>

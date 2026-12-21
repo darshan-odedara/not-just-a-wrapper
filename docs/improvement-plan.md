@@ -117,6 +117,17 @@ This plan comes from testing the live site on desktop (1358 px) and mobile (390 
    - Their descriptions live in `src/lib/lab-info/`, and the catalogue is `src/lib/labs.ts`.
    - Lessons place labs with `<Lab id="…" />`.
    - The playground has an index plus a page for each of its 89 items.
-3. **Explainer kit and pilot, about 2 sessions:** item 2 on 3 lessons, then your review.
+3. **Explainer kit and pilot, about 2 sessions:** item 2 on 3 lessons, then your review. *Built, December 2026.* The pilots are Tokenization (M01), Retrieval architecture (M05) and Agent loop and ReAct (M07). The kit lives in `src/components/explain/`, and lesson MDX can use these components without importing them:
+   - `<KeyIdeas>` takes a Markdown list of three takeaways and goes at the top of the lesson.
+   - `<Walkthrough title nodes edges steps />` is a stepped diagram.
+     - Nodes sit on a `col`/`row` grid. Phones show the grid transposed, so keep wide layouts to 5 columns and 2 to 3 rows.
+     - On the tightest grids (wide layouts of 5 or more columns, and phones), keep labels under 14 characters and subtitles under 16.
+   - `<Flow steps direction="row" highlight />` is a short pipeline of up to four steps in a row.
+   - `<Sequence actors messages />` shows messages between two to four actors, with `tone: "fail" | "ok"`.
+   - `<Compare columns />` puts two or three approaches side by side.
+   - `<Stack layers />` shows one thing layer by layer.
+   - `<Callout kind="pitfall" | "tip" | "note">` is a short aside.
+   - `<Cheatsheet rows />` maps symptoms to fixes and goes just before the Summary.
+   - `<Term>BPE</Term>` shows the lesson's glossary definition on hover, focus or tap. Use `term="…"` when the visible word differs from the glossary entry.
 4. **Content rollout, one module per session:** walkthroughs, figures, cheat-sheets, and replacing the case labs.
 5. **Later:** B4 id display, B5 progress rule, then login and sync once hosting access is decided.
