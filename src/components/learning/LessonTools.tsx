@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { mergeNotes } from '../../lib/storage/merge';
 import { Bookmark, CheckCircle2, ArrowRight } from 'lucide-react';
 import { boxel } from '../../lib/boxel';
 import {
   emptyRecord,
+  records,
   updateRecord,
   schedule,
   getIntervals,
@@ -26,10 +28,20 @@ export default function LessonTools({
   const [ready, setReady] = useState(false);
   const [offline, setOffline] = useState(false);
   const [notes, setNotes] = useState('');
+  const draftBase = useRef<string | null>(null);
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [score, setScore] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    const refresh = async () => {
+      const row = (await records()).find((r) => r.lessonId === id) ?? emptyRecord(id, version);
+      setRecord(row);
+      if (draftBase.current === null) setNotes(row.notes);
+    };
+    window.addEventListener('learning-change', refresh);
+    return () => window.removeEventListener('learning-change', refresh);
+  }, [id, version]);
   useEffect(() => {
     updateRecord(
       id,
@@ -53,11 +65,16 @@ export default function LessonTools({
         );
       });
   }, [id, version]);
-  async function save(change: (current: LearningRecord) => LearningRecord) {
+  async function save(change: (current: LearningRecord) => LearningRecord, savingNotes = false) {
     setError('');
     setSaving(true);
     try {
-      setRecord(await updateRecord(id, change, version));
+      const saved = await updateRecord(id, change, version);
+      setRecord(saved);
+      if (savingNotes) {
+        draftBase.current = null;
+        setNotes(saved.notes);
+      }
     } catch {
       setError('Changes could not be saved.');
     } finally {
@@ -145,7 +162,12 @@ export default function LessonTools({
             <span
               className="boxel"
               dangerouslySetInnerHTML={{
-                __html: boxel(52, score >= 80 ? 'happy' : 'oops', score >= 80 ? 'Boxel cheering' : 'Boxel wincing', 'quiz'),
+                __html: boxel(
+                  52,
+                  score >= 80 ? 'happy' : 'oops',
+                  score >= 80 ? 'Boxel cheering' : 'Boxel wincing',
+                  'quiz',
+                ),
               }}
             />
             <span className="pill pill-accent">Score: {score}%</span>
@@ -206,16 +228,28 @@ export default function LessonTools({
           className="field mt-2"
           id={'notes-' + id}
           rows={5}
-          disabled={!ready}
+          disabled={!ready || saving}
           value={notes}
-          onChange={(e) => setNotes(e.target.value)}
+          onChange={(e) => {
+            if (e.target.value === record.notes) draftBase.current = null;
+            else draftBase.current ??= record.notes;
+            setNotes(e.target.value);
+          }}
           placeholder="Write down what you learned or want to revisit…"
         />
         <div className="flex flex-wrap gap-2 mt-3">
           <button
             className="button"
             disabled={!ready || saving || notes === record.notes}
-            onClick={() => void save((current) => ({ ...current, notes }))}
+            onClick={() =>
+              void save(
+                (current) => ({
+                  ...current,
+                  notes: mergeNotes(draftBase.current ?? record.notes, notes, current.notes),
+                }),
+                true,
+              )
+            }
           >
             Save notes
           </button>

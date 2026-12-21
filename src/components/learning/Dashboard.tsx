@@ -12,6 +12,8 @@ import {
   type LearningRecord,
 } from '../../lib/storage/learning';
 import { boxel } from '../../lib/boxel';
+import SyncPanel from './SyncPanel';
+import { syncEnabled } from '../../lib/storage/sync';
 type Item = { id: string; title: string; url: string; module?: string };
 export default function LearningDashboard({
   items,
@@ -25,12 +27,18 @@ export default function LearningDashboard({
   const [intervalText, setIntervalText] = useState(defaultIntervals.join(', '));
   const [intervals, setLocalIntervals] = useState(defaultIntervals);
   useEffect(() => {
-    getIntervals()
-      .then((value) => {
-        setIntervalText(value.join(', '));
-        setLocalIntervals(value);
-      })
-      .catch(() => setMessage('Review settings are unavailable.'));
+    const load = () =>
+      getIntervals()
+        .then((value) => {
+          setLocalIntervals(value);
+          setIntervalText((text) =>
+            document.activeElement?.id === 'review-intervals' ? text : value.join(', '),
+          );
+        })
+        .catch(() => setMessage('Review settings are unavailable.'));
+    void load();
+    window.addEventListener('learning-change', load);
+    return () => window.removeEventListener('learning-change', load);
   }, []);
   useEffect(() => {
     const load = () =>
@@ -84,6 +92,7 @@ export default function LearningDashboard({
   if (mode === 'settings')
     return (
       <div className="space-y-4">
+        <SyncPanel />
         <div className="card space-y-5">
           <div>
             <div className="eyebrow">Backup & portability</div>
@@ -123,13 +132,22 @@ export default function LearningDashboard({
             </label>
           </div>
           <div className="danger-zone">
-            <p className="text-sm muted">Delete every lesson record, note and setting stored in this browser.</p>
+            <p className="text-sm muted">
+              Delete all progress, notes and review settings. This also clears synced data on
+              connected devices.
+            </p>
             <button
               className="button danger"
               onClick={async () => {
-                if (confirm('Delete all local learning data?')) {
+                if (
+                  confirm(
+                    syncEnabled
+                      ? 'Delete all progress and notes on every synced device? Export a backup first if needed.'
+                      : 'Delete all local learning data?',
+                  )
+                ) {
                   try {
-                    await resetLearning();
+                    await resetLearning(syncEnabled);
                     setIntervalText(defaultIntervals.join(', '));
                     setLocalIntervals(defaultIntervals);
                     setMessage('Learning data reset.');
@@ -152,6 +170,7 @@ export default function LearningDashboard({
             Review intervals in days (five increasing values)
             <input
               className="field mt-2 mono"
+              id="review-intervals"
               value={intervalText}
               onChange={(e) => setIntervalText(e.target.value)}
             />
@@ -251,11 +270,16 @@ export default function LearningDashboard({
       <div className="today-head">
         <span
           className="boxel"
-          dangerouslySetInnerHTML={{ __html: boxel(64, recent ? 'idle' : 'happy', 'Boxel', 'today') }}
+          dangerouslySetInnerHTML={{
+            __html: boxel(64, recent ? 'idle' : 'happy', 'Boxel', 'today'),
+          }}
         />
         <div>
           <div className="eyebrow">Today</div>
-          <h2 className="section-title" style={{ fontSize: 'var(--text-xl)', marginTop: 'var(--space-2xs)' }}>
+          <h2
+            className="section-title"
+            style={{ fontSize: 'var(--text-xl)', marginTop: 'var(--space-2xs)' }}
+          >
             {recent ? 'Pick up where you left off.' : 'Your first lesson is ready.'}
           </h2>
         </div>
@@ -272,7 +296,10 @@ export default function LearningDashboard({
         <div className="flex items-baseline justify-between">
           <strong className="tabular" style={{ font: '800 var(--text-2xl)/1 var(--font-display)' }}>
             {completed}
-            <span className="muted" style={{ fontSize: 'var(--text-md)', fontWeight: 500 }}> / {items.length}</span>
+            <span className="muted" style={{ fontSize: 'var(--text-md)', fontWeight: 500 }}>
+              {' '}
+              / {items.length}
+            </span>
           </strong>
           <span className="muted text-sm">lessons complete</span>
         </div>
@@ -286,7 +313,9 @@ export default function LearningDashboard({
           <span>Mastered</span>
         </div>
         <div className="well">
-          <strong style={due.length ? { color: 'var(--color-signal-deep)' } : undefined}>{due.length}</strong>
+          <strong style={due.length ? { color: 'var(--color-signal-deep)' } : undefined}>
+            {due.length}
+          </strong>
           <span>Due for review</span>
         </div>
       </div>

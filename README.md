@@ -18,7 +18,17 @@ Open the URL reported by Astro. Learning data stays in IndexedDB on the local br
 
 The production Worker is [notjustawrapper.darshanodedara.workers.dev](https://notjustawrapper.darshanodedara.workers.dev/). Cloudflare serves the pre-rendered Astro output from `dist` using Workers Static Assets. The project configuration lives in `cloudflare.config.ts`.
 
-Workers Builds is connected to GitHub and automatically deploys pushes to the `main` branch. It runs `npm run build` followed by `npx cf deploy dist` from the repository root. Preview builds for other branches are disabled.
+Workers Builds deploys pushes to `main` with `npm run build:cloudflare` followed by `npx cf deploy --prebuilt`. Astro renders the static pages first. The Cloudflare Vite plugin combines those files with the progress API and SQLite-backed Durable Object in Build Output v1. Branch previews and public version URLs are disabled.
+
+### Private study and sync
+
+Cloudflare Access protects the entire Worker, including assets and downloads. Its external policy permits one email through the email PIN provider for a 30-day session. The progress API also verifies the signed Access assertion against the configured issuer, audience and SHA-256 digest of the lowercase owner email. These values identify this deployment. A fork needs its own Access policy, values and production origin in `src/lib/storage/sync.ts`.
+
+On that origin, each browser keeps its own IndexedDB copy. Opening a page, returning to the tab, reconnecting or saving a change triggers a sync. Settings shows the signed-in email and sync status, with controls for retry, sign-out and JSON backup. Signing out keeps the browser copy. Use a trusted browser profile. Only already loaded pages support offline editing.
+
+The client merges each field against the last synchronized copy. Conflicting note text stays together in the notes editor so you can consolidate it. The API accepts a revision and up to 1 MiB of JSON, checks the revision atomically and rejects stale writes so the client can merge again. A reset on production propagates to other devices. Export a backup before resetting. Version 1 backups remain importable.
+
+The Access policy and GitHub build trigger live in Cloudflare. Keep the account on Workers Free and Zero Trust Free. No paid login templates, polling service or external database are required. Protecting the deployment does not change repository visibility.
 
 To deploy manually with an authorized Cloudflare CLI session:
 

@@ -71,7 +71,7 @@ const current = (href: string) =>
         <div class="footer-brand">
           <img class="theme-light" src="/brand/wordmark.svg" alt="Not Just A Wrapper" width="138" height="20" />
           <img class="theme-dark" src="/brand/wordmark-dark.svg" alt="Not Just A Wrapper" width="138" height="20" />
-          <p>Progress stays in this browser; export it from Settings.</p>
+          <p>Manage your progress and backups in Settings.</p>
         </div>
         <nav aria-label="Footer">
           <a href="/resources/">Resources</a>
@@ -80,5 +80,9 @@ const current = (href: string) =>
         </nav>
       </div>
     </footer>
+    <script>
+      import { startSync } from '../lib/storage/sync';
+      startSync();
+    </script>
   </body>
 </html>
