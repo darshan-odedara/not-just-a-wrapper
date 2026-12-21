@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { records, type LearningRecord } from '../../lib/storage/learning';
+import { hasUpdate } from '../../lib/storage/schema';
 import { boxel } from '../../lib/boxel';
 
-type Lesson = { id: string; title: string; url: string; minutes: number; level: string };
+type Lesson = { id: string; displayId: string; version: number; title: string; url: string; minutes: number; level: string };
 type Part = { name: string; lessons: Lesson[] };
 
 // The winding path of a module: one pedestal per lesson, Boxel on the one to do next.
@@ -54,10 +55,13 @@ export default function ModulePath({
                   <span dangerouslySetInnerHTML={{ __html: pedestals[kind] }} />
                   <span>
                     <span className="id">
-                      {lesson.id}
+                      {lesson.displayId}
                       {kind === 'done' ? ', done' : ''}
                     </span>
                     <strong>{lesson.title}</strong>
+                    {hasUpdate(data.find((r) => r.lessonId === lesson.id), lesson.version) && (
+                      <span className="pill pill-accent update-chip mt-1">Updated since you finished</span>
+                    )}
                   </span>
                 </a>
                 {kind === 'now' && (

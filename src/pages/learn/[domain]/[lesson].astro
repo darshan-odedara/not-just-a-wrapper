@@ -84,7 +84,7 @@ const labAt =
                 href={lessonUrl(module.id, item.slug)}
                 aria-current={item.id === lesson.lessonId ? 'page' : undefined}
               >
-                {item.title}
+                <span class="id">{item.displayId}</span> {item.title}
               </a>
             ) : (
               <span class="planned">
@@ -108,7 +108,7 @@ const labAt =
                 {domain.id}<span class="crumb-title"> {domain.title}</span>
               </a>
               <span aria-hidden="true">/</span>
-              <span class="id">{lesson.lessonId}</span>
+              <span class="id">{allSeeds[index].displayId}</span>
             </nav>
             <button
               class="button crumb-toggle mobile-only"
@@ -124,6 +124,7 @@ const labAt =
             <span class="pill pill-accent">{lesson.level}</span>
             <span class="pill">{lesson.estimatedMinutes} min</span>
             <span class="pill">Version {lesson.contentVersion}</span>
+            <div id="lesson-update"></div>
             {lesson.status === 'draft' && <span class="pill">Study draft</span>}
           </div>
         </div>
@@ -210,7 +211,7 @@ const labAt =
         <section class="card next-card" aria-label="Next lesson">
           <span class="boxel" set:html={boxel(72, 'happy', 'Boxel')} />
           <div>
-            <p>Up next, {next.id}</p>
+            <p>Up next, {next.displayId}</p>
             <strong>{next.title}</strong>
             <a class="button primary" href={lessonUrl(next.domainId, next.slug)}>
               Next lesson

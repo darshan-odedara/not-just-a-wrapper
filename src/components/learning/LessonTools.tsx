@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { completedVersionOf, hasUpdate } from '../../lib/storage/schema';
+import { observeReading } from '../../lib/reading';
 import { mergeNotes } from '../../lib/storage/merge';
 import { Bookmark, CheckCircle2, ArrowRight } from 'lucide-react';
 import { boxel } from '../../lib/boxel';
@@ -47,8 +50,12 @@ export default function LessonTools({
       id,
       (current) => ({
         ...current,
-        status: current.status === 'not_started' ? 'in_progress' : current.status,
+        // Keep the last real study time for existing progress when recording a visit.
+        lastStudiedAt:
+          current.lastStudiedAt ??
+          (current.status === 'not_started' ? undefined : current.lastVisitedAt),
         lastVisitedAt: new Date().toISOString(),
+        completedVersion: completedVersionOf(current),
         contentVersion: Math.max(current.contentVersion, version),
       }),
       version,
@@ -65,6 +72,21 @@ export default function LessonTools({
         );
       });
   }, [id, version]);
+  useEffect(() => {
+    const article = document.querySelector<HTMLElement>('.lesson-main .article');
+    if (!ready || !article) return;
+    return observeReading(article, () => {
+      void updateRecord(
+        id,
+        (current) => ({
+          ...current,
+          status: current.status === 'not_started' ? 'in_progress' : current.status,
+          lastStudiedAt: new Date().toISOString(),
+        }),
+        version,
+      ).catch(() => setError('Reading progress could not be saved.'));
+    });
+  }, [id, version, ready]);
   async function save(change: (current: LearningRecord) => LearningRecord, savingNotes = false) {
     setError('');
     setSaving(true);
@@ -109,8 +131,24 @@ export default function LessonTools({
       setError('Review settings could not be read.');
     }
   }
+  const updateSlot =
+    ready && hasUpdate(record, version) && document.getElementById('lesson-update');
   return (
-    <div className="mt-12 space-y-6">
+    <div className="mt-12 space-y-6" data-study-tools>
+      {updateSlot &&
+        createPortal(
+          <div className="lesson-update">
+            <span className="pill pill-accent update-chip">Updated since you finished</span>
+            <button
+              className="text-link text-sm"
+              disabled={saving}
+              onClick={() => void save((current) => ({ ...current, dismissedVersion: version }))}
+            >
+              Dismiss
+            </button>
+          </div>,
+          updateSlot,
+        )}
       {error && <p role="alert">{error}</p>}
       <section className="practice" aria-labelledby="practice">
         <div className="eyebrow">Retrieval practice</div>
@@ -291,14 +329,23 @@ export default function LessonTools({
           className="button primary mt-3"
           disabled={!ready || saving}
           onClick={() =>
-            void save((current) => ({
-              ...current,
-              status: current.status === 'completed' ? 'in_progress' : 'completed',
-            }))
+            void save((current) => {
+              const undo = record.status === 'completed' && !hasUpdate(record, version);
+              return {
+                ...current,
+                status: undo ? 'in_progress' : 'completed',
+                completedVersion: undo ? undefined : version,
+                dismissedVersion: undefined,
+              };
+            })
           }
         >
           <CheckCircle2 size={17} />
-          {record.status === 'completed' ? 'Completed, undo' : 'Mark lesson complete'}
+          {hasUpdate(record, version)
+            ? 'Mark version ' + version + ' complete'
+            : record.status === 'completed'
+              ? 'Completed, undo'
+              : 'Mark lesson complete'}
         </button>
       </section>
     </div>

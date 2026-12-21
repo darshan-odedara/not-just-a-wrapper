@@ -1,7 +1,7 @@
 ---
 import Base from '../../../layouts/Base.astro';
 import ModulePath from '../../../components/learning/ModulePath';
-import { curriculum, modules, lessonUrl } from '../../../lib/curriculum';
+import { curriculum, modules, lessonUrl, displayId } from '../../../lib/curriculum';
 import { moduleArt, pedestal } from '../../../lib/art';
 import { groupOf } from '../../../lib/groups';
 export async function getStaticPaths() {
@@ -22,6 +22,8 @@ const parts = levels
       .filter((e) => e.data.level === level)
       .map((e) => ({
         id: e.data.lessonId,
+        displayId: displayId(e.data.lessonId),
+        version: e.data.contentVersion,
         title: e.data.title,
         url: lessonUrl(id, e.data.slug),
         minutes: e.data.estimatedMinutes,

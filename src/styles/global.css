@@ -1006,6 +1006,25 @@ textarea.field {
   flex-wrap: wrap;
   gap: var(--space-xs);
 }
+#lesson-update:empty, .update-chip[hidden] {
+  display: none;
+}
+.lesson-update {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+}
+.update-chip {
+  max-width: 100%;
+  white-space: normal;
+}
+.module-section .update-chip {
+  margin-inline-start: var(--space-xs);
+}
+.sidebar details a .id {
+  margin-inline-end: var(--space-2xs);
+}
 .lesson-objectives {
   background: var(--color-accent-tint);
   border-radius: var(--radius-card);

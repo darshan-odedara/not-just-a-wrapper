@@ -36,10 +36,14 @@ const { byId } = await curriculum();
                 {m.lessons.map((l) => (
                   <div class="lesson-row">
                     <div class="flex items-baseline gap-3 min-w-0">
-                      <span class="id shrink-0">{l.id}</span>
+                      <span class="id shrink-0">{l.displayId}</span>
                       {byId.has(l.id) ? (
                         <a class="font-medium" href={lessonUrl(m.id, l.slug)}>
                           {l.title}
+                          <span hidden class="pill pill-accent update-chip"
+                            data-update-for={l.id} data-version={byId.get(l.id)!.data.contentVersion}>
+                            Updated since you finished
+                          </span>
                         </a>
                       ) : (
                         <span>{l.title}</span>
@@ -56,3 +60,18 @@ const { byId } = await curriculum();
     ))}
   </main>
 </Base>
+<script>
+  import { records } from '../lib/storage/learning';
+  import { hasUpdate } from '../lib/storage/schema';
+
+  async function showUpdates() {
+    const rows = new Map((await records()).map((row) => [row.lessonId, row]));
+    document.querySelectorAll<HTMLElement>('[data-update-for]').forEach((chip) => {
+      chip.hidden = !hasUpdate(rows.get(chip.dataset.updateFor!), Number(chip.dataset.version));
+    });
+  }
+  const refresh = () => void showUpdates().catch(() => { /* Keep the static curriculum usable. */ });
+  refresh();
+  window.addEventListener('learning-change', refresh);
+  window.addEventListener('pageshow', refresh);
+</script>
