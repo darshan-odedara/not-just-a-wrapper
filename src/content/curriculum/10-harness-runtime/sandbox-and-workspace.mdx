@@ -72,6 +72,8 @@ assert collect_outputs({"dist.whl": 500, "secret.env": 10}, {"dist.whl"}, 1000, 
 assert collect_outputs({"dist.whl": 500}, {"dist.whl"}, 1000, 61, 60)["status"] == "timeout"
 ```
 
+<Lab id="case" lesson="D5.04" />
+
 ## Summary
 
 Constrain resources during execution and evaluate artifact release as a separate decision.

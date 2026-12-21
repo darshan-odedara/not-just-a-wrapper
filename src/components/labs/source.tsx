@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { LabFrame } from './ui';
+
 type Source = { title: string; url: string; version: string };
-const evidence: Record<string, [string, string, string]> = {
+const evidence: Record<string, [symbol: string, fact: string, probe: string]> = {
   'langchain-ai/langgraph': [
     'StateGraph',
     'The graph declares state and update boundaries.',
@@ -57,33 +59,28 @@ const evidence: Record<string, [string, string, string]> = {
     'Run the same stale patch through two edit formats. Compare rejection, resulting diff and retry cost.',
   ],
 };
+
+// Two pinned repositories side by side: what the linked code establishes, and what still
+// needs an execution test. Lesson-bound, because the sources come from the lesson's references.
 export default function SourceLab({ sources }: { sources: Source[] }) {
-  const [ready, setReady] = useState(false);
-  useEffect(() => setReady(true), []);
   const [left, setLeft] = useState(0),
     [right, setRight] = useState(1);
   return (
-    <fieldset disabled={!ready} className="figure min-w-0">
-      <div className="eyebrow">Implementation comparison from pinned Git snapshots</div>
-      <h2 className="section-title my-2">Compare two source boundaries</h2>
-      <p>
-        Choose two repositories. Follow the linked symbols and distinguish what the code establishes
-        from what requires an execution test.
-      </p>
-      <div className="grid md:grid-cols-2 gap-4 mt-4">
+    <LabFrame
+      id="source"
+      title="Compare two source boundaries"
+      label="Implementation comparison from pinned Git snapshots"
+      intro="Choose two repositories. Follow the linked symbols and distinguish what the code establishes from what requires an execution test."
+    >
+      <div className="lab-columns">
         {[left, right].map((selected, i) => {
           const source = sources[selected];
           const repo = source.title.split(' / ')[0];
           const [symbol, fact, probe] = evidence[repo];
           return (
-            <div
-              key={i}
-              className="min-w-0 rounded-[12px] border border-[var(--color-rule)] bg-[var(--color-paper-2)] p-4"
-            >
+            <div key={i} className="min-w-0">
               <label className="block">
-                <span className="text-sm muted">
-                  Repository {i + 1}
-                </span>
+                <span className="text-sm muted">Repository {i + 1}</span>
                 <select
                   className="field mt-1.5"
                   value={selected}
@@ -96,20 +93,18 @@ export default function SourceLab({ sources }: { sources: Source[] }) {
                   ))}
                 </select>
               </label>
-              <p className="mono text-sm my-3">
-                <a className="text-link font-medium" href={source.url}>
+              <p className="text-sm my-3">
+                <a className="text-link font-medium mono" href={source.url}>
                   {symbol}
                 </a>{' '}
-                <span className="muted">· {source.version}</span>
+                <span className="muted">at {source.version}</span>
               </p>
               <p className="text-sm leading-relaxed">{fact}</p>
-              <p className="mt-3 text-sm leading-relaxed bg-[var(--color-accent-tint)] border border-[var(--color-rule)] p-3 rounded-[10px]">
-                {probe}
-              </p>
+              <p className="lab-note">{probe}</p>
             </div>
           );
         })}
       </div>
-    </fieldset>
+    </LabFrame>
   );
 }

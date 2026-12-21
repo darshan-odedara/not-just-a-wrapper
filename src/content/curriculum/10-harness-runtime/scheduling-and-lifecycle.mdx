@@ -76,6 +76,10 @@ Require the state store to check both current ownership and validity when accept
 
 Shorter leases reduce recovery delay but cause more reassignments during transient pauses. Measure renewal latency, missed heartbeats and duplicate attempts. External services need separate operation keys or their own fencing mechanism.
 
+<Lab id="case" lesson="D5.09" />
+
+<Lab id="lease" />
+
 ## Summary
 
 A lease controls scheduling. The resource receiving a write must enforce the current ownership decision.

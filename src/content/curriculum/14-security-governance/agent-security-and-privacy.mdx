@@ -54,6 +54,8 @@ forbidden = ["MARKER_EMAIL", "MARKER_TOKEN"]
 assert not any(marker in text for text in sinks.values() for marker in forbidden)
 ```
 
+<Lab id="case" lesson="D8.08" />
+
 ## Summary
 
 Check every copy of sensitive data, including error paths and derived artifacts.

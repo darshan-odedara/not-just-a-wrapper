@@ -62,6 +62,8 @@ If every sequence may grow by 1,024 tokens, reserve another 2 GiB or enforce an 
 
 Measure time to first token separately from time between tokens. A prompt cache hit can avoid repeated prefix processing while the next token still attends to retained history. Plot both metrics against prefix length with cache hits and misses separated.
 
+<Lab id="kv" />
+
 ## Summary
 
 Count cache bytes per token and reserve room for simultaneous growth across requests.

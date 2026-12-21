@@ -61,6 +61,8 @@ Number 12 words from 0 through 11. Length-four chunks without overlap cover 0–
 
 Count labeled evidence spans fully contained in at least one chunk, then count how many distinct spans survive the final token budget. Overlap can raise the first measure and lower the second if near-duplicates occupy every top slot. Merge adjacent hits by source offset or retrieve a small child and expand to its parent after ranking. Keep the original offsets when expanding.
 
+<Lab id="chunk" />
+
 ## Summary
 
 Evaluate coverage at the boundary and redundancy after ranking. They can move in opposite directions.

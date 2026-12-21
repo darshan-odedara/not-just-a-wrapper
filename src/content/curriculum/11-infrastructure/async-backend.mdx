@@ -69,6 +69,8 @@ Declaring an endpoint async does not turn a blocking library call into a coopera
 
 Test cancellation while waiting for capacity and while a request is active. Release permits in cleanup and verify no child task survives the request unless durable ownership was transferred.
 
+<Lab id="case" lesson="D7.01" />
+
 ## Summary
 
 Concurrency helps while work can yield. Bound the waiting queue as carefully as active requests.

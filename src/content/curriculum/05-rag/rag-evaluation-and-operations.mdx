@@ -60,6 +60,8 @@ For binary relevance at ranks 2 and 4, discounted gain is 1/log₂(3) + 1/log₂
 
 For a query with no relevant records the ideal gain is zero. Define an evaluation policy before aggregating. One option is a separate no-answer stratum scored by appropriate abstention. Likewise, a query with relevant records but no hits contributes zero reciprocal rank. Dropping those misses inflates MRR. Report the number of queries behind every average.
 
+<Lab id="metrics" />
+
 ## Summary
 
 Use an explicit relevance scale, cutoff and zero-denominator policy so experiments remain comparable.

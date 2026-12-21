@@ -1,0 +1,14 @@
+---
+// Used inside lesson MDX as <Lab id="kv" />, or <Lab id="case" lesson="D5.02" /> for labs with
+// lesson-specific fixtures. Renders the lab where the text needs it and hydrates it once the browser is idle.
+import Lab from './Lab';
+interface Props {
+  id: string;
+  lesson?: string;
+}
+const { id, lesson } = Astro.props;
+---
+
+<div class="lab-slot" id={'lab-' + id}>
+  <Lab client:idle id={id} lessonId={lesson} />
+</div>

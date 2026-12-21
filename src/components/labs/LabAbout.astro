@@ -1,0 +1,38 @@
+---
+// The collapsible description shown with a lab in the playground.
+import type { LabEntry } from '../../lib/labs';
+interface Props {
+  lab: LabEntry;
+  open?: boolean;
+}
+const { lab, open = false } = Astro.props;
+---
+
+<details class="lab-about" open={open}>
+  <summary>About this lab</summary>
+  <div class="lab-about-body">
+    <div>
+      <h4>How to use it</h4>
+      <ol>
+        {lab.howToUse.map((step) => <li>{step}</li>)}
+      </ol>
+    </div>
+    <div>
+      <h4>What to notice</h4>
+      <ul>
+        {lab.whatToNotice.map((point) => <li>{point}</li>)}
+      </ul>
+    </div>
+    <div>
+      <h4>{lab.lessons.length === 1 ? 'Used in this lesson' : 'Used in these lessons'}</h4>
+      <ul class="lab-lessons">
+        {lab.lessons.map((l) => (
+          <li>
+            <a class="text-link" href={l.url + '#lab-' + lab.id}>{l.title}</a>{' '}
+            <span class="id">{l.id}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </div>
+</details>

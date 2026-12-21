@@ -31,7 +31,7 @@ test('each lesson renders a working exercise, solution, answer key and citations
       await page.evaluate(() => document.documentElement.scrollWidth),
       lesson.id,
     ).toBeLessThanOrEqual(360);
-    await expect(page.locator('#simulation h2')).toHaveCount(lesson.kinds.length);
+    await expect(page.locator('section.lab')).toHaveCount(lesson.kinds.length);
     expect(await page.locator('#references a[href^="https://"]').count()).toBeGreaterThan(0);
     if (lesson.kinds.includes('case')) {
       const lab = page.locator('[data-case]');

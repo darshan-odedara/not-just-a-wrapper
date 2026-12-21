@@ -3,9 +3,9 @@ import Base from '../../../layouts/Base.astro';
 import { render } from 'astro:content';
 import { curriculum, lessonUrl, modules, allSeeds } from '../../../lib/curriculum';
 import LessonTools from '../../../components/learning/LessonTools';
-import SourceLab from '../../../components/visualizations/SourceLab';
-import CaseLab from '../../../components/visualizations/CaseLab';
-import VisualLab from '../../../components/visualizations/VisualLab';
+import SourceLab from '../../../components/labs/source';
+import Lab from '../../../components/labs/Lab';
+import LabSlot from '../../../components/labs/LabSlot.astro';
 import { moduleArt } from '../../../lib/art';
 import { boxel } from '../../../lib/boxel';
 import { groupOf } from '../../../lib/groups';
@@ -24,6 +24,17 @@ const { byId } = await curriculum();
 const domain = modules.find((m) => m.id === lesson.domainId)!;
 const index = allSeeds.findIndex((s) => s.id === lesson.lessonId);
 const next = allSeeds.slice(index + 1).find((s) => byId.has(s.id));
+// Labs placed in the MDX with <Lab id="…" /> render inline; any not placed there, and the
+// source comparison, render after the article.
+const inline = (kind: string) => entry.body?.includes('<Lab id="' + kind + '"') ?? false;
+const trailing = lesson.visualizationIds.filter((kind) => kind === 'source' || !inline(kind));
+const firstLab = lesson.visualizationIds[0];
+const labAnchor = inline(firstLab) ? '#lab-' + firstLab : '#simulation';
+const outline = headings.filter((h) => h.depth === 2);
+// The outline lists "Interactive lab" after the section that holds it.
+const tagAt = entry.body?.indexOf('<Lab id="' + firstLab + '"') ?? -1;
+const labAt =
+  tagAt >= 0 ? (entry.body!.slice(0, tagAt).match(/^## /gm) ?? []).length : outline.length;
 ---
 
 <Base title={lesson.title} group={groupOf(lesson.domainId)}>
@@ -116,7 +127,7 @@ const next = allSeeds.slice(index + 1).find((s) => byId.has(s.id));
         </p>
       </section>
       <div class="article">
-        <Content />
+        <Content components={{ Lab: LabSlot }} />
       </div>
       {entry.body?.includes(String.fromCharCode(96).repeat(3) + 'python') && (
         <a class="download-bar mt-6" href={'/labs/' + lesson.slug + '.py'} download>
@@ -124,17 +135,17 @@ const next = allSeeds.slice(index + 1).find((s) => byId.has(s.id));
           <span>{lesson.slug}.py</span>
         </a>
       )}
-      <div id="simulation">
-        {lesson.visualizationIds.map((kind) =>
-          kind === 'source' ? (
-            <SourceLab client:load sources={lesson.references} />
-          ) : kind === 'case' ? (
-            <CaseLab client:load id={lesson.lessonId} />
-          ) : (
-            <VisualLab client:load kind={kind} lessonId={lesson.lessonId} />
-          ),
-        )}
-      </div>
+      {trailing.length > 0 && (
+        <div id="simulation">
+          {trailing.map((kind) =>
+            kind === 'source' ? (
+              <SourceLab client:idle sources={lesson.references} />
+            ) : (
+              <Lab client:idle id={kind} lessonId={lesson.lessonId} />
+            ),
+          )}
+        </div>
+      )}
       <LessonTools
         client:load
         id={lesson.lessonId}
@@ -186,12 +197,13 @@ const next = allSeeds.slice(index + 1).find((s) => byId.has(s.id));
     </main>
     <aside class="outline" aria-label="On this page">
       <p>On this page</p>
-      {headings
-        .filter((h) => h.depth === 2)
-        .map((h) => (
-          <a href={'#' + h.slug}>{h.text}</a>
-        ))}
-      <a href="#simulation">Interactive lab</a>
+      {outline.slice(0, labAt).map((h) => (
+        <a href={'#' + h.slug}>{h.text}</a>
+      ))}
+      <a href={labAnchor}>Interactive lab</a>
+      {outline.slice(labAt).map((h) => (
+        <a href={'#' + h.slug}>{h.text}</a>
+      ))}
       <a href="#practice">Retrieval practice</a>
       <a href="#references">References</a>
     </aside>

@@ -61,6 +61,8 @@ Persist the completed reservation and the pending payment key separately. Reconc
 
 Test a crash between each remote confirmation and its local commit. Inspect actual room and payment records after recovery. A locally successful workflow with two charges fails the business invariant.
 
+<Lab id="durable" />
+
 ## Summary
 
 Recover each effect independently. Compensation is another fallible operation with its own durable state.

@@ -74,6 +74,8 @@ Keys select the weights. Values carry the information that gets mixed. With valu
 
 For a sequence of n tokens, one head forms an n by n score matrix, but the output has n rows and the width of the value vectors. Multiple heads can mix different features. The residual path lets the block retain information that would disappear in an average.
 
+<Lab id="attention" />
+
 ## Summary
 
 Check shapes, normalize across legal keys and test that future values cannot change earlier outputs.

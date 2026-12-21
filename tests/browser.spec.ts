@@ -87,7 +87,7 @@ test('every curriculum route and search entry exists', async ({ request }) => {
 });
 test('quiz, lab and crash recovery simulation', async ({ page }) => {
   await page.goto('/learn/m08/durable-orchestration/');
-  const section = page.getByText('Crash recovery and remote effects').locator('..');
+  const section = page.locator('[data-lab="durable"]');
   await section.getByLabel('Remote service supports idempotency key').uncheck();
   await section.getByLabel('Recover by operation-key lookup').uncheck();
   const next = section.getByRole('button', { name: 'Next event' });
@@ -145,9 +145,9 @@ test('workflow can finish exactly on budget and replay skips duplicates', async 
   await page.goto('/learn/m09/state-consistency-and-replay/');
   const delivery = page.getByRole('button', { name: 'Next delivery' });
   for (let i = 0; i < 4; i++) await delivery.click();
-  await expect(page.getByRole('status')).toContainText('Event 3 skipped · v3');
+  await expect(page.getByRole('status')).toContainText('Event 3 skipped, now at v3');
   await delivery.click();
-  await expect(page.getByRole('status')).toContainText('v4 · Completed · 0 new remote calls');
+  await expect(page.getByRole('status')).toContainText('now at v4 (Completed), 0 new remote calls');
 });
 
 test('retrieval scoring excludes empty matches and unauthorized evidence', async ({ page }) => {
@@ -156,13 +156,13 @@ test('retrieval scoring excludes empty matches and unauthorized evidence', async
   await query.fill('nonsense');
   await expect(page.getByText(/Precision@3: 0.00/)).toBeVisible();
   await query.fill('final');
-  await expect(page.getByText(/1. B · final sale/)).toBeVisible();
+  await expect(page.getByText(/1. B: final sale/)).toBeVisible();
   await page.getByLabel(/Allow access to document B/).uncheck();
   await expect(page.getByText('No matching records')).toBeVisible();
   await page.goto('/learn/m04/sparse-retrieval/');
-  const before = await page.getByText(/Doc 4 ·/).innerText();
+  const before = await page.getByText(/Doc 4:/).innerText();
   await page.getByRole('slider', { name: /Occurrences/ }).press('ArrowRight');
-  await expect(page.getByText(/Doc 4 ·/)).not.toHaveText(before);
+  await expect(page.getByText(/Doc 4:/)).not.toHaveText(before);
 });
 
 test('mobile labs fit and all playground sliders start with valid values', async ({ page }) => {
@@ -183,22 +183,51 @@ test('mobile labs fit and all playground sliders start with valid values', async
       route,
     ).toBeLessThanOrEqual(320);
     if (route === '/playground/') {
-      await expect(page.locator('.figure h2')).toHaveCount(44);
-      const invalid = await page
-        .locator('input[type=range]')
-        .evaluateAll((nodes) =>
-          nodes
-            .filter(
-              (node) =>
-                node instanceof HTMLInputElement &&
-                (!node.validity.valid || Number(node.value) !== Number(node.defaultValue)),
-            )
-            .map((n) => n.outerHTML),
-        );
-      expect(invalid).toEqual([]);
+      await expect(page.locator('.lab-card')).toHaveCount(44);
+      await expect(page.locator('.case-row')).toHaveCount(45);
     }
   }
   expect(errors).toEqual([]);
+});
+
+test('every playground lab page fits a phone and starts with valid controls', async ({ page }) => {
+  test.setTimeout(300000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto('/playground/');
+  const links = await page
+    .locator('.lab-card h3 a, .case-row-head a')
+    .evaluateAll((nodes) => nodes.map((n) => (n as HTMLAnchorElement).getAttribute('href')!));
+  expect(links).toHaveLength(89);
+  for (const href of links) {
+    await page.goto(href);
+    await expect(page.locator('.lab-stage section.lab fieldset').first()).toBeEnabled();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), href).toBeLessThanOrEqual(320);
+    const invalid = await page
+      .locator('input[type=range]')
+      .evaluateAll((nodes) =>
+        nodes
+          .filter(
+            (node) =>
+              node instanceof HTMLInputElement &&
+              (!node.validity.valid || Number(node.value) !== Number(node.defaultValue)),
+          )
+          .map((n) => n.outerHTML),
+      );
+    expect(invalid, href).toEqual([]);
+    await expect(page.locator('details.lab-about[open]')).toBeVisible();
+  }
+  expect(errors).toEqual([]);
+});
+
+test('playground filter shows one group at a time', async ({ page }) => {
+  await page.goto('/playground/');
+  await page.getByRole('button', { name: 'Knowledge', exact: true }).click();
+  await expect(page.locator('.lab-group:not([hidden])')).toHaveCount(1);
+  await expect(page.locator('.lab-group[data-group="knowledge"]')).toBeVisible();
+  await page.getByRole('button', { name: 'All', exact: true }).click();
+  await expect(page.locator('.lab-group[hidden]')).toHaveCount(0);
 });
 
 test('protocol lessons use separate wire and task exercises', async ({ page }) => {
@@ -222,6 +251,6 @@ test('protocol lessons use separate wire and task exercises', async ({ page }) =
   ]) {
     await page.getByRole('button', { name }).click();
   }
-  await expect(page.getByText('Artifacts · A-2 (report)')).toHaveCount(1);
+  await expect(page.getByText('Artifacts: A-2 (report)')).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Cancel task' })).toBeDisabled();
 });

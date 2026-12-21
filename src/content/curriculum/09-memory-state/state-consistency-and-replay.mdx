@@ -69,6 +69,8 @@ If a sequence number is reused with a different payload, stop and raise an integ
 
 Rebuild the same final state once from the full history and once from snapshot plus suffix. Compare both states and assert that replay issued zero external calls. A matching state alone would miss duplicate effects.
 
+<Lab id="replay" />
+
 ## Summary
 
 Track the last contiguous version. Duplicate, conflicting and out-of-order events require distinct handling.

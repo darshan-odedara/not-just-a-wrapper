@@ -69,6 +69,8 @@ Resolve the order in the authenticated tenant. Check current permissions, curren
 
 Return a bounded result with a machine-readable outcome. A malformed proposal may merit one corrected generation. A missing permission requires a policy decision. An ambiguous timeout requires reconciliation. Feeding every error back as “try again” collapses these different recovery paths and can repeat a write.
 
+<Lab id="schema" />
+
 ## Summary
 
 Schema, business invariants, authority and effect reconciliation are separate checks.

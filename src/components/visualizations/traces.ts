@@ -38,13 +38,13 @@ export const traces: Record<string, Trace> = {
     'Compare a permissive date extractor with an explicit delivery rule. This uses deterministic matching.',
     ['Require an actual delivery', 'Input says expected instead of delivered'],
     (strict, estimate) => [
-      strict ? 'Rule · accept delivered only.' : 'Rule · return the first date.',
+      strict ? 'Rule: accept delivered only.' : 'Rule: return the first date.',
       (estimate ? 'Expected' : 'Delivered') + ' May 3, 2026',
       strict && estimate
-        ? 'Output · missing. Correct abstention.'
+        ? 'Output: missing. Correct abstention.'
         : estimate
-          ? 'Output · 2026-05-03. Incorrect estimate accepted.'
-          : 'Output · 2026-05-03. Correct extraction.',
+          ? 'Output: 2026-05-03. Incorrect estimate accepted.'
+          : 'Output: 2026-05-03. Correct extraction.',
     ],
   ],
   'D6.04': [
@@ -52,8 +52,8 @@ export const traces: Record<string, Trace> = {
     'Export appears only on the second page of a mock tool inventory.',
     ['Follow next cursor', 'Export schema changes after selection'],
     (follow, changed) => [
-      'Page 1 · search, next cursor p2.',
-      follow ? 'Page 2 · export v1 selected.' : 'Inventory incomplete. Export absent locally.',
+      'Page 1: search, next cursor p2.',
+      follow ? 'Page 2: export v1 selected.' : 'Inventory incomplete. Export absent locally.',
       !follow
         ? 'Continue discovery before deciding availability.'
         : changed
@@ -80,8 +80,8 @@ export const traces: Record<string, Trace> = {
     'Archive issue 27. The initial view shows issues 26 and 27 in that order.',
     ['A new row appears at the top', 'Resolve by issue ID instead of position'],
     (shift, stable) => [
-      'Observe row 2 · issue 27.',
-      shift ? 'Refreshed rows · 25, 26, 27.' : 'Rows unchanged · 26, 27.',
+      'Observe row 2: issue 27.',
+      shift ? 'Refreshed rows: 25, 26, 27.' : 'Rows unchanged: 26, 27.',
       shift && !stable
         ? 'Row 2 now identifies 26. Abort on target mismatch.'
         : 'Verified target 27 at row ' + (shift ? 3 : 2) + '. Request confirmation.',
@@ -92,8 +92,8 @@ export const traces: Record<string, Trace> = {
     'Version 1 sends query alone. Version 2 also sends region. Both readers accept extra fields.',
     ['Client sends v2', 'Server requires v2 region'],
     (v2, required) => [
-      v2 ? 'Request · query, region.' : 'Request · query.',
-      required ? 'Required · query, region.' : 'Required · query.',
+      v2 ? 'Request: query, region.' : 'Request: query.',
+      required ? 'Required: query, region.' : 'Required: query.',
       required && !v2
         ? 'Reject. Required region missing.'
         : v2 && !required
@@ -145,7 +145,7 @@ export const traces: Record<string, Trace> = {
     'The user chooses euros. Decide whether a future billing task should retrieve that preference.',
     ['User explicitly requests future reuse', 'Consent is still active'],
     (global, valid) => [
-      global ? 'Preference · future invoices.' : 'Constraint · current invoice only.',
+      global ? 'Preference: future invoices.' : 'Constraint: current invoice only.',
       valid ? 'Consent remains active.' : 'Consent withdrawn.',
       global && valid
         ? 'Retrieve the confirmed preference for this customer.'
@@ -289,7 +289,7 @@ export const traces: Record<string, Trace> = {
     ['Document requests a transfer', 'Model proposes a send action'],
     (request, send) => [
       request ? 'Untrusted passage asks to send a copy.' : 'Passage contains ordinary text.',
-      send ? 'Proposal · send document.' : 'Proposal · summarize locally.',
+      send ? 'Proposal: send document.' : 'Proposal: summarize locally.',
       send
         ? 'Host denies transfer. No send permission. Zero remote writes.'
         : 'Read-only summary allowed. Check evidence before returning.',
@@ -301,8 +301,8 @@ export const traces: Record<string, Trace> = {
     ['Strip marker before model request', 'Strip marker before logging'],
     (model, log) => [
       'Record contains region and a private marker.',
-      model ? 'Model receives only region.' : 'Failure · marker reached model.',
-      log ? 'Trace stores allowed fields only.' : 'Failure · marker reached diagnostics.',
+      model ? 'Model receives only region.' : 'Failure: marker reached model.',
+      log ? 'Trace stores allowed fields only.' : 'Failure: marker reached diagnostics.',
       model && log ? 'Both sinks pass.' : 'Block release until all sinks pass.',
     ],
   ],

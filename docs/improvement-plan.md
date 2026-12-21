@@ -112,7 +112,11 @@ This plan comes from testing the live site on desktop (1358 px) and mobile (390 
 ## Suggested order
 
 1. **Quick fixes, about 1 session:** B1 to B3, M1 to M7, D1, D3, and item 1 (thumbnails). *Done, December 2026. The middle dots inside lab readouts move to phase 2, together with the lab rebuild.*
-2. **Lab system and playground, about 1 to 2 sessions:** item 3. This also moves every lab inline.
+2. **Lab system and playground, about 1 to 2 sessions:** item 3. This also moves every lab inline. *Done, December 2026:*
+   - The 44 labs and the lesson-case lab live in `src/components/labs/`, one file each.
+   - Their descriptions live in `src/lib/lab-info/`, and the catalogue is `src/lib/labs.ts`.
+   - Lessons place labs with `<Lab id="…" />`.
+   - The playground has an index plus a page for each of its 89 items.
 3. **Explainer kit and pilot, about 2 sessions:** item 2 on 3 lessons, then your review.
 4. **Content rollout, one module per session:** walkthroughs, figures, cheat-sheets, and replacing the case labs.
 5. **Later:** B4 id display, B5 progress rule, then login and sync once hosting access is decided.

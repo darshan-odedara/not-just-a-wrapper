@@ -70,6 +70,8 @@ assert [consume(e) for e, _ in delivered] == ["processed", "duplicate"]
 assert db["outbox"] == []
 ```
 
+<Lab id="case" lesson="D7.03" />
+
 ## Summary
 
 A transactional outbox prevents lost publication intent. Consumers still need duplicate protection.

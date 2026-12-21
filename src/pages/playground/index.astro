@@ -1,0 +1,91 @@
+---
+import Base from '../../layouts/Base.astro';
+import LabAbout from '../../components/labs/LabAbout.astro';
+import { labCatalog } from '../../lib/labs';
+import { groups } from '../../lib/groups';
+import { modules } from '../../lib/curriculum';
+const catalog = await labCatalog();
+const labs = catalog.filter((l) => l.kind === 'lab');
+const cases = catalog.filter((l) => l.kind === 'case');
+const moduleTitle = (id: string) => modules.find((m) => m.id === id)?.title ?? id;
+const sections = groups
+  .map((g) => ({
+    ...g,
+    labs: labs.filter((l) => l.group === g.id),
+    cases: cases.filter((l) => l.group === g.id),
+  }))
+  .filter((g) => g.labs.length + g.cases.length);
+---
+
+<Base title="Playground">
+  <main id="main" class="container playground">
+    <div class="eyebrow">Interactive playground</div>
+    <h1 class="page-title">Explore the mechanics</h1>
+    <p class="lede">
+      {labs.length} labs and {cases.length} lesson cases. Each one runs on deterministic fixtures, so the
+      same inputs always give the same result. Open one to try it, or read what it covers first.
+    </p>
+
+    <div class="filter-chips" role="group" aria-label="Show labs from">
+      <button class="chip" aria-pressed="true" data-filter="all">All</button>
+      {sections.map((s) => (
+        <button class={'chip g-' + s.id} aria-pressed="false" data-filter={s.id}>
+          {s.name}
+        </button>
+      ))}
+    </div>
+
+    {sections.map((s) => (
+      <section class={'lab-group g-' + s.id} data-group={s.id} aria-labelledby={'lg-' + s.id}>
+        <h2 id={'lg-' + s.id} class="section-title">{s.name}</h2>
+        {s.labs.length > 0 && (
+          <div class="lab-cards">
+            {s.labs.map((lab) => (
+              <article class="card lab-card">
+                <p class="eyebrow">
+                  {lab.module} {moduleTitle(lab.module)}
+                </p>
+                <h3>
+                  <a href={'/playground/' + lab.slug + '/'}>{lab.title}</a>
+                </h3>
+                <p class="lab-card-summary">{lab.summary}</p>
+                <LabAbout lab={lab} />
+                <a class="button" href={'/playground/' + lab.slug + '/'}>
+                  Open lab
+                </a>
+              </article>
+            ))}
+          </div>
+        )}
+        {s.cases.length > 0 && (
+          <div class="case-list">
+            <h3>Lesson cases</h3>
+            {s.cases.map((lab) => (
+              <div class="case-row">
+                <div class="case-row-head">
+                  <span class="id">{lab.lessons[0].id}</span>
+                  <a class="font-semibold" href={'/playground/' + lab.slug + '/'}>
+                    {lab.title}
+                  </a>
+                </div>
+                <LabAbout lab={lab} />
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    ))}
+  </main>
+</Base>
+<script>
+  // Show one group at a time, or all of them.
+  const chips = Array.from(document.querySelectorAll<HTMLButtonElement>('.filter-chips .chip'));
+  const groups = Array.from(document.querySelectorAll<HTMLElement>('.lab-group'));
+  for (const chip of chips) {
+    chip.addEventListener('click', () => {
+      const filter = chip.dataset.filter;
+      chips.forEach((c) => c.setAttribute('aria-pressed', String(c === chip)));
+      groups.forEach((g) => (g.hidden = filter !== 'all' && g.dataset.group !== filter));
+    });
+  }
+</script>

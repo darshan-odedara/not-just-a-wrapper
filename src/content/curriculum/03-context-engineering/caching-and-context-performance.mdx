@@ -58,6 +58,10 @@ A prompt has 8,000 reusable tokens and a changing suffix of 2,000. Suppose cache
 
 Log actual cached-token usage. A timestamp at the beginning of the request can invalidate later prefix reuse. Move genuinely variable data after stable instructions when semantics permit. For stored final answers, expiry alone cannot handle revoked access. Recheck eligibility at read time and invalidate derived entries when the policy or evidence changes.
 
+<Lab id="case" lesson="D2.09" />
+
+<Lab id="cache" />
+
 ## Summary
 
 Use measured reused tokens to estimate savings and validate cached answers against current permissions.

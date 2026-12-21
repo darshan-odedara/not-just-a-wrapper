@@ -59,6 +59,8 @@ A lexical list contains A then B. A dense list contains C then B. With constant 
 
 Deduplicate by a stable document or passage ID before fusion. If the two indexes use different chunk boundaries, decide whether to combine evidence at document level first. A cross-encoder can then score the original query together with each finalist. Measure recall before reranking and precision afterward. A reranker cannot promote a document absent from its candidate set.
 
+<Lab id="fusion" />
+
 ## Summary
 
 Separate candidate coverage, rank fusion and final pairwise scoring in both implementation and evaluation.
