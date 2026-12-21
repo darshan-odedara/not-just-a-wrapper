@@ -29,7 +29,7 @@ const { lab, open = false } = Astro.props;
         {lab.lessons.map((l) => (
           <li>
             <a class="text-link" href={l.url + '#lab-' + lab.id}>{l.title}</a>{' '}
-            <span class="id">{l.id}</span>
+            <span class="id">{l.displayId}</span>
           </li>
         ))}
       </ul>

@@ -1,10 +1,11 @@
 ---
 import Base from '../layouts/Base.astro';
 import Dashboard from '../components/learning/Dashboard';
-import { curriculum, lessonUrl } from '../lib/curriculum';
+import { curriculum, lessonUrl, displayId } from '../lib/curriculum';
 const { entries } = await curriculum();
 const items = entries.map((e) => ({
   id: e.data.lessonId,
+  displayId: displayId(e.data.lessonId),
   title: e.data.title,
   url: lessonUrl(e.data.domainId, e.data.slug),
 }));

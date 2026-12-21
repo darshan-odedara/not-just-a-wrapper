@@ -3,10 +3,23 @@ import { experiments } from '../components/visualizations/experiments';
 import { traces } from '../components/visualizations/traces';
 import manifest from '../data/curriculum.json';
 
-export const modules = manifest;
+// Display numbers follow the manifest. Stable lesson IDs remain the storage and fixture keys.
+export const modules = manifest.map((module) => ({
+  ...module,
+  lessons: module.lessons.map((lesson, index) => ({
+    ...lesson,
+    displayId: module.id + '.' + String(index + 1).padStart(2, '0'),
+  })),
+}));
 export const allSeeds = modules.flatMap((module) =>
   module.lessons.map((lesson) => ({ ...lesson, domainId: module.id })),
 );
+const displayIds = new Map(allSeeds.map((seed) => [seed.id, seed.displayId]));
+export function displayId(id: string) {
+  const value = displayIds.get(id);
+  if (!value) throw new Error('Unknown lesson ID ' + id);
+  return value;
+}
 export const lessonUrl = (domain: string, slug: string) =>
   '/learn/' + domain.toLowerCase() + '/' + slug + '/';
 export async function curriculum() {

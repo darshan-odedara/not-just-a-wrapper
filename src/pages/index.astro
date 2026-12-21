@@ -9,7 +9,7 @@ const { byId } = await curriculum();
 const items = modules.flatMap((m) =>
   m.lessons
     .filter((l) => byId.has(l.id))
-    .map((l) => ({ id: l.id, title: l.title, url: lessonUrl(m.id, l.slug), module: m.id })),
+    .map((l) => ({ id: l.id, displayId: l.displayId, title: l.title, url: lessonUrl(m.id, l.slug), module: m.id })),
 );
 
 // One request's life, told in six stages: one per module group.

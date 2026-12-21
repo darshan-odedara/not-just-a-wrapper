@@ -4,6 +4,7 @@ import { rankResults, type SearchEntry } from '../src/lib/search.ts';
 
 const entry = (id: string, title: string, module: string, body = ''): SearchEntry => ({
   id,
+  displayId: (id.startsWith('D9') ? 'M09.' : 'M07.') + id.split('.')[1],
   title,
   domain: 'M' + id.slice(1, 2).padStart(2, '0'),
   module,
@@ -28,5 +29,6 @@ test('title matches outrank body and module matches', () => {
 
 test('lesson ids are searchable and an empty query returns nothing', () => {
   assert.equal(rankResults(index, 'd4.01')[0].id, 'D4.01');
+  assert.equal(rankResults(index, 'm07.01')[0].id, 'D4.01');
   assert.deepEqual(rankResults(index, '   '), []);
 });

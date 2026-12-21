@@ -1,5 +1,6 @@
 export type SearchEntry = {
   id: string;
+  displayId: string;
   title: string;
   domain: string;
   module: string;
@@ -22,6 +23,7 @@ export function rankResults(index: SearchEntry[], query: string) {
     const fields = [
       [title, 10],
       [item.id.toLowerCase(), 12],
+      [item.displayId.toLowerCase(), 12],
       [(item.domain + ' ' + item.module).toLowerCase(), 6],
       [item.terms.toLowerCase(), 4],
       [item.body.toLowerCase(), 1],

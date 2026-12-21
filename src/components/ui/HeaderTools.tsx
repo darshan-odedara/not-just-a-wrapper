@@ -97,7 +97,7 @@ export default function HeaderTools() {
                 autoFocus
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search 88 lessons, concepts, or IDs (e.g. D1.01)…"
+                placeholder="Search 88 lessons, concepts, or IDs (e.g. M01.01)…"
                 aria-label="Search lessons"
               />
               <button className="icon-button shrink-0" aria-label="Close search" onClick={closeSearch}>
@@ -118,7 +118,7 @@ export default function HeaderTools() {
               {index.length > 0 && terms.length === 0 && (
                 <p className="muted text-xs py-5 text-center">
                   Type a keyword like <span className="mono">attention</span>,{' '}
-                  <span className="mono">idempotency</span>, or <span className="mono">D6.01</span>.
+                  <span className="mono">idempotency</span>, or <span className="mono">M06.01</span>.
                 </p>
               )}
               {index.length > 0 &&
@@ -133,7 +133,7 @@ export default function HeaderTools() {
                         <div className="min-w-0">
                           <div className="font-medium text-sm truncate">{item.title}</div>
                           <div className="muted text-xs mt-0.5 truncate">
-                            <span className="mono">{item.domain}</span> {item.module}
+                            <span className="mono">{item.displayId}</span> {item.module}
                           </div>
                         </div>
                         <ArrowUpRight size={15} className="muted shrink-0" />

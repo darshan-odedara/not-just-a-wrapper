@@ -1,6 +1,6 @@
 import { experiments } from '../components/visualizations/experiments';
 import { traces } from '../components/visualizations/traces';
-import { curriculum, lessonUrl, allSeeds } from './curriculum';
+import { curriculum, lessonUrl, allSeeds, displayId } from './curriculum';
 import { groupOf, type GroupId } from './groups';
 import type { LabInfo } from './lab-types';
 import { info as models } from './lab-info/models';
@@ -19,7 +19,7 @@ export type LabEntry = LabInfo & {
   kind: 'lab' | 'case';
   module: string;
   group: GroupId;
-  lessons: { id: string; title: string; url: string }[];
+  lessons: { displayId: string; title: string; url: string }[];
 };
 
 export const labInfo: Record<string, LabInfo> = {
@@ -79,7 +79,7 @@ export async function labCatalog(): Promise<LabEntry[]> {
   const catalog = new Map<string, LabEntry>();
   for (const { data } of sorted) {
     const lesson = {
-      id: data.lessonId,
+      displayId: displayId(data.lessonId),
       title: data.title,
       url: lessonUrl(data.domainId, data.slug),
     };

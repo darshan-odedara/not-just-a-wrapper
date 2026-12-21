@@ -14,7 +14,7 @@ import {
 import { boxel } from '../../lib/boxel';
 import SyncPanel from './SyncPanel';
 import { syncEnabled } from '../../lib/storage/sync';
-type Item = { id: string; title: string; url: string; module?: string };
+type Item = { id: string; displayId: string; title: string; url: string; module?: string };
 export default function LearningDashboard({
   items,
   mode = 'overview',
@@ -51,7 +51,11 @@ export default function LearningDashboard({
   }, []);
   const completed = data.filter((r) => r.status === 'completed').length;
   const mastered = data.filter((r) => r.bestScore >= 80 && r.labStatus === 'passed').length;
-  const recent = [...data].sort((a, b) => b.lastVisitedAt.localeCompare(a.lastVisitedAt))[0];
+  const recent = data
+    .filter((row) => row.status !== 'not_started')
+    .sort((a, b) =>
+      (b.lastStudiedAt ?? b.lastVisitedAt).localeCompare(a.lastStudiedAt ?? a.lastVisitedAt),
+    )[0];
   const lastIndex = items.findIndex((item) => item.id === recent?.lessonId);
   const remaining = [...items.slice(lastIndex + 1), ...items.slice(0, lastIndex + 1)];
   const next =
@@ -286,7 +290,7 @@ export default function LearningDashboard({
       </div>
       {next && (
         <div className="well">
-          <span className="id">{next.id}</span>
+          <span className="id">{next.displayId}</span>
           <strong className="block" style={{ fontSize: 'var(--text-lg)', lineHeight: 1.3 }}>
             {next.title}
           </strong>
