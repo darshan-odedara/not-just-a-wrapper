@@ -13,15 +13,54 @@ quiz: [{"question":"What should a release pin?","options":["Code, model/config a
 lab: {"task":"Build CI pipeline that blocks failing tests and eval regressions.","acceptance":["Pin versions and simulate rollback."],"solution":"Define build/test/eval stages, immutable artifact metadata, canary gate and rollback decision with fake traffic."}
 references: [{"title":"Release Engineering","url":"https://sre.google/sre-book/release-engineering/","author":"Google SRE","type":"Primary source","version":"2016","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- Release a versioned manifest. Model ID, prompt, tool schema, policy, index snapshot and grader version move together.
+- CI runs code and contract tests plus eval gates. A canary compared with a concurrent control decides promotion.
+- Rollback restores a compatible set of artifacts but cannot reverse effects already made. Reconcile those separately.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="One release, from manifest to rollback"
+  nodes={[
+    { id: "manifest", label: "Manifest", sub: "pins every artifact", col: 0, row: 0 },
+    { id: "contract", label: "Contract tests", sub: "replay fixtures", col: 1, row: 0 },
+    { id: "eval", label: "Eval gate", sub: "declared criteria", col: 2, row: 0 },
+    { id: "canary", label: "Canary", sub: "bounded traffic", col: 3, row: 0 },
+    { id: "check", label: "Promote check", sub: "policy failures?", col: 3, row: 1 },
+    { id: "promote", label: "Promote", sub: "expand traffic", col: 2, row: 1 },
+    { id: "rollback", label: "Roll back", sub: "whole manifest", col: 3, row: 2 },
+    { id: "reconcile", label: "Reconcile", sub: "effect ledger", col: 2, row: 2 }
+  ]}
+  edges={[
+    { from: "manifest", to: "contract" },
+    { from: "contract", to: "eval" },
+    { from: "eval", to: "canary" },
+    { from: "canary", to: "check" },
+    { from: "check", to: "promote", label: "criteria met" },
+    { from: "check", to: "rollback", label: "policy failure" },
+    { from: "rollback", to: "reconcile" }
+  ]}
+  steps={[
+    { title: "Package a release manifest", text: "The release changes the prompt, tool schema and retrieval index. The manifest pins the model ID, prompt revision, schema version, policy revision, index snapshot and grader version.", nodes: ["manifest"] },
+    { title: "Run contract tests", text: "Replay compatibility fixtures before deployment. They catch a new prompt that invalidates a tool schema still used by older workers.", nodes: ["contract"], edges: ["manifest>contract"] },
+    { title: "Pass the eval gate", text: "Continuous integration blocks failing tests and eval regressions against criteria declared in advance.", nodes: ["eval"], edges: ["contract>eval"] },
+    { title: "Start a canary", text: "The canary receives a bounded fraction of traffic and is compared with a concurrent control, with release guardrails monitored.", nodes: ["canary"], edges: ["eval>canary"] },
+    { title: "Check before promoting", text: "A severe policy failure blocks promotion even when mean quality improves.", nodes: ["check"], edges: ["canary>check"] },
+    { title: "Promote when the criteria hold", text: "With no policy failure and the declared criteria met, the release expands beyond the canary.", nodes: ["promote"], edges: ["check>promote"] },
+    { title: "Roll back the whole manifest", text: "Rolling back the prompt alone would leave the previous prompt reading the new schema. Roll back the set, and keep the prior index and compatible readers available.", nodes: ["rollback"], edges: ["check>rollback"] },
+    { title: "Reconcile effects already made", text: "A code rollback cannot reverse tickets already created. Reconcile the effect ledger and assign compensating actions separately.", nodes: ["reconcile"], edges: ["rollback>reconcile"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Canary rollout.** Progressive deployment to a small traffic subset with monitored criteria.
-
-Version model and tokenizer configuration, prompts, tool schemas, evaluation data, runtime code and infrastructure. Continuous integration runs code and contract tests plus eval gates. Deployment uses reproducible artifacts and declared rollout criteria. Canary provides evidence before expansion.
+Version model and tokenizer configuration, prompts, tool schemas, evaluation data, runtime code and infrastructure. Continuous integration runs code and contract tests plus eval gates. Deployment uses reproducible artifacts and declared rollout criteria. A <Term>canary rollout</Term> provides evidence before expansion.
 
 ## Mechanism and worked example
 
@@ -35,9 +74,25 @@ Record artifact digests and dependency lockfiles, maintain rollback paths, isola
 
 A release changes the prompt, tool schema and retrieval index. Rolling back the prompt alone leaves the previous prompt reading a new schema. Package the model ID, prompt revision, schema version, policy revision, index snapshot and grader version in a release manifest.
 
-Replay compatibility fixtures before deployment. A canary receives a bounded fraction of traffic and is compared with a concurrent control. Block promotion on a severe policy failure even when mean quality improves. Keep the prior index and compatible readers available during the rollback window.
+<Stack
+  title="One release manifest, six pinned parts"
+  layers={[
+    { label: "Model", value: "model ID" },
+    { label: "Prompt", value: "prompt revision" },
+    { label: "Tool schema", value: "schema version", note: "Older workers may still read the previous one." },
+    { label: "Policy", value: "policy revision" },
+    { label: "Retrieval index", value: "index snapshot", note: "Keep the prior snapshot for the rollback window." },
+    { label: "Grader", value: "grader version" }
+  ]}
+/>
+
+Replay compatibility <Term term="Fixture">fixtures</Term> before deployment. A canary receives a bounded fraction of traffic and is compared with a concurrent control. Block promotion on a severe policy failure even when mean quality improves. Keep the prior index and compatible readers available during the rollback window.
 
 A code rollback cannot reverse tickets already created. Reconcile the effect ledger and assign compensating actions separately. Test rollback with an in-flight task pinned to the previous workflow revision.
+
+<Callout kind="pitfall" title="Rollback does not undo effects">
+Reverting code leaves behind the tickets and other effects the bad release already made. Reconcile them from the effect ledger as a separate step.
+</Callout>
 
 ## Gate a versioned release manifest
 
@@ -63,6 +118,16 @@ assert can_promote(m, False, 0) == (False, "schema_mismatch")
 <Lab id="case" lesson="D7.10" />
 
 <Lab id="release" />
+
+<Cheatsheet
+  rows={[
+    ["Older workers fail after a prompt release", "Run contract tests on tool schemas before deployment and keep old and new execution compatible during rollout."],
+    ["Rollback leaves a mix of old and new artifacts", "Roll back the whole release manifest, not one artifact."],
+    ["Retries of in-flight runs pick up new logic", "Persist the run configuration version so retries and replay select supported logic."],
+    ["Mean quality improved but a policy case failed", "Block promotion on any severe policy failure."],
+    ["Tickets created by the bad release remain", "Reconcile the effect ledger and assign compensating actions separately."]
+  ]}
+/>
 
 ## Summary
 

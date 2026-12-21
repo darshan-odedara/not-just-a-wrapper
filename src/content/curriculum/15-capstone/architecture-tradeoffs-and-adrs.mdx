@@ -13,19 +13,74 @@ quiz: [{"question":"What determines steady-state average work in progress?","opt
 lab: {"task":"Write ADRs and capacity model for capstone.","acceptance":["Compare failure domains, latency, cost and operational overhead."],"solution":"Use workload rates and service times, estimate concurrency and deployment needs, then document uncertainty and recovery paths."}
 references: [{"title":"Service Level Objectives","url":"https://sre.google/sre-book/service-level-objectives/","author":"Google SRE","type":"Primary source","version":"2016","verifiedAt":"2026-12-19","status":"verified"},{"title":"Harness design for long-running apps","url":"https://www.anthropic.com/research/harness-design-long-running-apps","author":"Anthropic","type":"Primary source","version":"2026-03-24","verifiedAt":"2026-12-19","status":"verified"},{"title":"Horizontal Pod Autoscaling","url":"https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/","author":"Kubernetes","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- Hosted or self-managed, synchronous or durable, workflow or agent: each choice depends on workload, security boundaries, skills, reliability targets and support costs.
+- Little’s law turns arrival rate and time in system into average work in progress. It is a steady-state mean, not a burst guarantee or a core count.
+- An ADR records the selected design, the rejected alternative, the failure domain, the operating cost and a threshold for revisiting it.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Deciding how to serve a 90-second report"
+  nodes={[
+    { id: "job", label: "Report job", sub: "90 s at median", col: 0, row: 0 },
+    { id: "client", label: "Client", sub: "stops at 30 s", col: 1, row: 0 },
+    { id: "sync", label: "Synchronous", sub: "client gives up", col: 2, row: 0 },
+    { id: "durable", label: "Durable run", sub: "ack + run ID", col: 1, row: 1 },
+    { id: "duties", label: "New duties", sub: "state, idempotency", col: 2, row: 1 },
+    { id: "resident", label: "Resident jobs", sub: "about 240", col: 3, row: 1 },
+    { id: "workers", label: "Size workers", sub: "measured demand", col: 3, row: 2 },
+    { id: "adr", label: "Write the ADR", sub: "revisit threshold", col: 2, row: 2 },
+    { id: "test", label: "Test reconnect", sub: "worker continues", col: 1, row: 2 }
+  ]}
+  edges={[
+    { from: "job", to: "client" },
+    { from: "client", to: "sync", label: "wait" },
+    { from: "client", to: "durable", label: "acknowledge" },
+    { from: "durable", to: "duties" },
+    { from: "duties", to: "resident" },
+    { from: "resident", to: "workers" },
+    { from: "workers", to: "adr" },
+    { from: "adr", to: "test" }
+  ]}
+  steps={[
+    { title: "A long report meets a short wait", text: "A report takes 90 seconds at the median, but the client stops waiting after 30.", nodes: ["job", "client"], edges: ["job>client"] },
+    { title: "A synchronous response fails", text: "The client gives up before a typical report is ready. Increasing a server timeout alone cannot change that client behavior.", nodes: ["sync"], edges: ["client>sync"] },
+    { title: "Acknowledge with a run ID", text: "The alternative responds immediately with a durable run ID, and the work continues behind it.", nodes: ["durable"], edges: ["client>durable"] },
+    { title: "Accept the new duties", text: "The durable design needs state storage, idempotent submission, status retrieval, cancellation and retention.", nodes: ["duties"], edges: ["durable>duties"] },
+    { title: "Count resident jobs", text: "At two jobs per second and a mean residence time of 120 seconds, Little’s law gives about 240 jobs in the system on average, queued and waiting ones included.", nodes: ["resident"], edges: ["duties>resident"] },
+    { title: "Size active workers separately", text: "240 resident jobs is not an estimate of CPU cores. Size workers from measured service demand, and separate time spent waiting for approvals.", nodes: ["workers"], edges: ["resident>workers"] },
+    { title: "Record the decision", text: "The ADR names the selected design, the rejected alternative, the failure domain, the operating cost and an observable threshold for revisiting it.", nodes: ["adr"], edges: ["workers>adr"] },
+    { title: "Test a reconnect", text: "Disconnect the client while the worker keeps running, then reconnect with the run ID. The run must still be there.", nodes: ["test"], edges: ["adr>test"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Failure domain.** A set of components that may fail together or share a common dependency.
-
 Choose hosted versus self-managed model execution, synchronous versus durable processing and deterministic control versus dynamic agents. Tradeoffs depend on workload, security boundaries, skills, reliability targets and support costs. Capacity planning uses arrival rates and resource demand rather than request count alone.
+
+Compare the options by their <Term term="Failure domain">failure domains</Term>, the sets of components that may fail together or share a common dependency, as well as by latency, cost and operational overhead.
 
 ## Mechanism and worked example
 
 A workload averages 2 requests/sec with 5 seconds of active service time; under steady-state assumptions about 10 requests are active on average. A single worker with concurrency 2 cannot meet that demand by itself. Add capacity for burst and tail behavior; model token throughput, queue waiting and dependency quotas must also be considered.
+
+<Flow
+  title="From arrival rate to capacity"
+  direction="row"
+  steps={[
+    { label: "Arrival rate", note: "2 requests per second on average." },
+    { label: "Service time", note: "5 seconds of active work each." },
+    { label: "Mean active", note: "2 × 5 = about 10. One worker with concurrency 2 is not enough." },
+    { label: "Add headroom", note: "Burst, tail, token throughput, queue waiting and quotas." }
+  ]}
+  highlight={2}
+/>
 
 ## Failure modes and production relevance
 
@@ -33,7 +88,7 @@ Record failure domains, recovery behavior and operational ownership. Include exp
 
 ## Runnable Python fixture
 
-Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture. As a <Term>fixture</Term>, its inputs are fixed, so the result repeats on every run.
 
 ```python
 def mean_active_jobs(arrivals_per_second, mean_time_seconds):
@@ -47,11 +102,33 @@ assert mean_active_jobs(2, 5) == 10
 
 A report takes 90 seconds at the median while the client stops waiting after 30. Increasing a server timeout alone cannot change that client behavior. Compare a synchronous response with immediate acknowledgment plus a durable run ID. The second design requires state storage, idempotent submission, status retrieval, cancellation and retention.
 
+<Compare
+  title="Two ways to serve a long report"
+  columns={[
+    { title: "Synchronous response", points: ["The report needs 90 s at the median", "The client stops waiting at 30 s", "A longer server timeout cannot change the client"], verdict: "Fails the client's deadline", tone: "bad" },
+    { title: "Acknowledge + durable run ID", points: ["Responds immediately with a run ID", "Needs state, idempotent submission, status, cancellation and retention", "The client can reconnect while the worker continues"], verdict: "Meets the deadline, at an operating cost", tone: "good" }
+  ]}
+/>
+
 At two jobs per second and mean residence time 120 seconds, a stable system contains about 240 jobs on average by Little’s law. That count includes queued and waiting jobs. It is not a direct estimate of CPU cores. Size active workers using measured service demand and separate time spent waiting for approvals.
+
+<Callout kind="pitfall" title="Resident jobs are not workers">
+Little’s law counts every job in the system, including queued ones and those waiting for approval. It is not an estimate of CPU cores, so size active workers from measured service demand.
+</Callout>
 
 Record the selected design, rejected alternative, failure domain, operating cost and observable threshold for revisiting it. Test a client reconnect while the worker continues.
 
 <Lab id="case" lesson="M15.X01" />
+
+<Cheatsheet
+  rows={[
+    ["Clients time out on long reports even after the server timeout was raised", "Acknowledge immediately with a durable run ID, and let the client retrieve status."],
+    ["Worker count was sized from the resident job count", "Size active workers from measured service demand. Little’s law also counts queued and waiting jobs."],
+    ["Capacity matches the average but queues build up", "Add capacity for burst and tail behavior, and model token throughput, queue waiting and dependency quotas."],
+    ["Nobody knows what fails together or who recovers it", "Record failure domains, recovery behavior and operational ownership in the ADR."],
+    ["An old decision no longer fits the system", "Revisit the ADR when usage, provider contracts or data residency requirements change."]
+  ]}
+/>
 
 ## Summary
 

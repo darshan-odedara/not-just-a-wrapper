@@ -13,19 +13,71 @@ quiz: [{"question":"What is the purpose of an example?","options":["Clarify patt
 lab: {"task":"Design a structured extraction prompt and test ten ambiguous/adversarial fixtures.","acceptance":["Report schema and semantic accuracy separately.","Include missing fields and injection-like text as input data."],"solution":"Define a JSON schema plus written evidence rules; label fixtures and compare prompt revisions with a fixed test set. Add a business-rule validator."}
 references: [{"title":"Effective context engineering for AI agents","url":"https://www.anthropic.com/research/effective-context-engineering-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2025-09-29","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
+
+<KeyIdeas>
+
+- A clear instruction states the output, the domain rules and what to do when required information is missing.
+- Set the decision rule before writing the prompt, then pin it down with examples that vary one cue at a time.
+- Prompts do not enforce anything. Parsers, validators and application code check the output and hold the access rules.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Making “extract the delivery date” testable"
+  nodes={[
+    { id: "vague", label: "Vague task", sub: "“delivery date”", col: 0, row: 0 },
+    { id: "rule", label: "Decision rule", sub: "explicit event only", col: 1, row: 0 },
+    { id: "contract", label: "Output contract", sub: "date or status", col: 2, row: 0 },
+    { id: "examples", label: "Examples", sub: "same date, new verb", col: 3, row: 0 },
+    { id: "model", label: "Model output", sub: "value + phrase", col: 3, row: 1 },
+    { id: "parser", label: "Parser check", sub: "date + quote", col: 2, row: 1 },
+    { id: "suite", label: "Regression suite", sub: "fixed fixtures", col: 1, row: 1 }
+  ]}
+  edges={[
+    { from: "vague", to: "rule" },
+    { from: "rule", to: "contract" },
+    { from: "contract", to: "examples" },
+    { from: "examples", to: "model" },
+    { from: "model", to: "parser" },
+    { from: "parser", to: "suite" },
+    { from: "suite", to: "rule", label: "a case fails" }
+  ]}
+  steps={[
+    { title: "Start from a vague task", text: "“Extract the delivery date” leaves questions open. Does the order date qualify? May the model infer a year? How should two conflicting carrier messages be represented?", nodes: ["vague"] },
+    { title: "Set the decision rule first", text: "Before writing the prompt, decide: return a date only for an explicit delivery event with a full calendar date.", nodes: ["rule"], edges: ["vague>rule"] },
+    { title: "Write the output contract", text: "The answer is a date, missing for estimates, or conflict when two actual delivery dates disagree. The model also copies the supporting phrase.", nodes: ["contract"], edges: ["rule>contract"] },
+    { title: "Add examples that vary one cue", text: "“Ordered on May 3, 2026” and “Expected May 3, 2026” both yield missing. “Delivered May 3, 2026” yields 2026-05-03. Only the verb changes.", nodes: ["examples"], edges: ["contract>examples"] },
+    { title: "The model returns a value and a phrase", text: "For each input the model answers in the declared shape: a date or a status, plus the phrase it relied on.", nodes: ["model"], edges: ["examples>model"] },
+    { title: "A parser checks the answer", text: "Code checks that the date is a real calendar date and that the quoted text occurs in the input. The prompt asked; the parser verifies.", nodes: ["parser"], edges: ["model>parser"] },
+    { title: "Keep the cases as a regression suite", text: "The examples become a fixed test set, with missing fields and injection-like text included as input data. Report schema and semantic accuracy separately.", nodes: ["suite"], edges: ["parser>suite"] },
+    { title: "Revise one rule at a time", text: "When a case fails, revise the rule it exposes and rerun the same suite. Changing many variables at once hides which change mattered.", nodes: ["suite", "rule"], edges: ["suite>rule"] }
+  ]}
+/>
 
 ## Intuition and definitions
 
 A prompt is an interface presented to a probabilistic model. A clear task states the requested output, domain constraints and behavior when required information is missing. A long set of vague demands can conflict and increase errors. Concrete examples help define the intended boundary cases.
 
-**Output contract.** Explicit shape and semantics an application expects.
+Write those expectations down as an <Term>output contract</Term>: the explicit shape and meaning of what the application expects back.
 
 ## Mechanism
 
 Begin with the task and target audience. Define inputs and outputs, include domain rules, provide a few representative examples and specify abstention or clarification behavior. Use a structured output feature where appropriate. Check the provider's message-role and precedence semantics. Delimiters make evidence more legible; authorization remains in application code.
+
+<Flow
+  title="Building an instruction, in order"
+  steps={[
+    { label: "Task and audience", note: "What is being asked, and for whom." },
+    { label: "Inputs and outputs", note: "The shape the application expects back." },
+    { label: "Domain rules", note: "The constraints the answer must respect." },
+    { label: "A few examples", note: "Representative cases, including boundaries." },
+    { label: "Missing or unclear input", note: "Declared abstention or clarification behavior." }
+  ]}
+  highlight={4}
+/>
 
 ## Worked engineering example
 
@@ -35,13 +87,25 @@ For invoice extraction, ask for invoice_id as a string, currency as an ISO code 
 
 Do not rely on prompts to enforce access control or secrets. Version instructions, include fixtures for rare output cases, use deterministic validators and avoid changing too many variables at once when debugging. A prompt that passes demonstration examples can still fail when inputs shift.
 
+<Compare
+  title="What the prompt does, and what code must do"
+  columns={[
+    { title: "Prompt", points: ["States the task and output shape", "Clarifies patterns and edge cases with examples", "Delimiters make evidence more legible"], verdict: "Guides behavior, enforces nothing" },
+    { title: "Application code", points: ["Holds access control and secrets", "Validates output with deterministic checks", "Treats memo text as input data, not orders"], verdict: "Where the real boundaries live", tone: "good" }
+  ]}
+/>
+
 ## Turn a vague instruction into testable behavior
 
 “Extract the delivery date” leaves several questions unanswered. Does the order date qualify? May the model infer a year? How should two conflicting carrier messages be represented? Set a decision rule before writing the prompt.
 
-Try this contract. Return a date only for an explicit delivery event with a full calendar date. Copy the supporting phrase. Return missing for estimates, and conflict when two actual delivery dates disagree. A parser checks the calendar date and verifies that the quoted text occurs in the input.
+Try this contract. Return a date only for an explicit delivery event with a full calendar date. Copy the supporting phrase. Return missing for estimates, and conflict when two actual delivery dates disagree. A parser checks the calendar date and verifies that the quoted text occurs in the input. The copied phrase records the <Term>provenance</Term> of each date, so anyone can see where it came from.
 
 Use three examples with the same date but different verbs. “Ordered on May 3, 2026” and “Expected May 3, 2026” both yield missing. “Delivered May 3, 2026” yields 2026-05-03. Vary one cue at a time so the next failure tells you which rule to revise.
+
+<Callout kind="tip" title="Change one cue per example">
+Examples that differ in only one word, here the verb, tell you exactly which rule a failure breaks. Examples that differ in many ways leave you guessing.
+</Callout>
 
 ## Turn examples into a regression suite
 
@@ -64,6 +128,16 @@ assert extract("Delivered May 3, 2026. Delivered May 4, 2026") == "conflict"
 ```
 
 <Lab id="case" lesson="D2.02" />
+
+<Cheatsheet
+  rows={[
+    ["The model invents a value for a missing field", "Declare null or missing behavior in the contract and add fixtures with missing fields."],
+    ["An estimate comes back as a delivery date", "State the decision rule and add an example such as “Expected May 3, 2026” yielding missing."],
+    ["A memo in the input changes what the model returns", "Keep it as input data in your fixtures and enforce access and validity in code, not delimiters."],
+    ["The quoted supporting phrase is not in the input", "Have a parser verify that the quoted text occurs in the input and reject the answer if not."],
+    ["A prompt edit fixes one case and breaks others", "Rerun the fixed regression suite and change one variable at a time."]
+  ]}
+/>
 
 ## Summary
 

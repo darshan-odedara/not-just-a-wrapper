@@ -161,7 +161,9 @@ test('retrieval scoring excludes empty matches and unauthorized evidence', async
   await expect(page.getByText('No matching records')).toBeVisible();
   await page.goto('/learn/m04/sparse-retrieval/');
   const before = await page.getByText(/Doc 4:/).innerText();
-  await page.getByRole('slider', { name: /Occurrences/ }).press('ArrowRight');
+  const occurrences = page.getByRole('slider', { name: /Occurrences/ });
+  await expect(occurrences).toBeEnabled();
+  await occurrences.press('ArrowRight');
   await expect(page.getByText(/Doc 4:/)).not.toHaveText(before);
 });
 

@@ -13,13 +13,57 @@ quiz: [{"question":"What is a good comparison fixture?","options":["Same task, m
 lab: {"task":"Implement the same task in two frameworks and raw Python.","acceptance":["Pin dependency versions and compare state, tools, durability and deployment."],"solution":"Use a typed tool and fixed fake model; inspect traces and restart tests under identical fixtures."}
 references: [{"title":"langchain-ai/langgraph / libs/langgraph/langgraph/graph/state.py","url":"https://github.com/langchain-ai/langgraph/blob/a17c5dc0f228aeec0306ff935080b1a8479b1ea2/libs/langgraph/langgraph/graph/state.py#L135","author":"langchain-ai","type":"Source code","version":"a17c5dc0f228","verifiedAt":"2026-12-19","status":"verified"},{"title":"openai/openai-agents-python / src/agents/run.py","url":"https://github.com/openai/openai-agents-python/blob/c671013a51ed61c3ac7610aa0680d46f45ab6ff8/src/agents/run.py#L287","author":"openai","type":"Source code","version":"c671013a51ed","verifiedAt":"2026-12-19","status":"verified"},{"title":"anthropics/claude-agent-sdk-python / src/claude_agent_sdk/query.py","url":"https://github.com/anthropics/claude-agent-sdk-python/blob/a1ee24436e8d3e16ef8ae070d48df18142621372/src/claude_agent_sdk/query.py#L11","author":"anthropics","type":"Source code","version":"a1ee24436e8d","verifiedAt":"2026-12-19","status":"verified"},{"title":"pydantic/pydantic-ai / pydantic_ai_slim/pydantic_ai/agent/__init__.py","url":"https://github.com/pydantic/pydantic-ai/blob/673c8b24bda051be5b0c27bf9dbbdcfb6d20b6c7/pydantic_ai_slim/pydantic_ai/agent/__init__.py#L302","author":"pydantic","type":"Source code","version":"673c8b24bda0","verifiedAt":"2026-12-19","status":"verified"},{"title":"google/adk-python / src/google/adk/runners.py","url":"https://github.com/google/adk-python/blob/0a39bd4e642f0cb7ba9eca7706fb624653e002a5/src/google/adk/runners.py#L228","author":"google","type":"Source code","version":"0a39bd4e642f","verifiedAt":"2026-12-19","status":"verified"},{"title":"huggingface/smolagents / src/smolagents/agents.py","url":"https://github.com/huggingface/smolagents/blob/d355a138eab746ac4604670146e8c90f251ce6ab/src/smolagents/agents.py#L268","author":"huggingface","type":"Source code","version":"d355a138eab7","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- Frameworks package messages, tools, state and handoffs differently, and they evolve. Compare pinned releases, not category labels.
+- Run one fixed task with a deterministic fake model through raw Python and two frameworks, using the same success and failure fixtures.
+- Recovery is proven by a restart test against persisted state, not by a class name or a polished demo.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="One restart test, run against each framework"
+  nodes={[
+    { id: "pin", label: "Pin versions", sub: "exact revisions", col: 0, row: 0 },
+    { id: "fixture", label: "Fixed fixture", sub: "fake model + tool", col: 1, row: 0 },
+    { id: "read", label: "Propose read", sub: "inventory: 3", col: 2, row: 0 },
+    { id: "interrupt", label: "Interrupt", sub: "after the read", col: 3, row: 0 },
+    { id: "restart", label: "Fresh process", sub: "only the run ID", col: 3, row: 1 },
+    { id: "check", label: "Recovered?", sub: "observation saved", col: 2, row: 1 },
+    { id: "answer", label: "Final answer", sub: "Available: 3", col: 1, row: 1 },
+    { id: "compare", label: "Compare", sub: "across frameworks", col: 0, row: 1 },
+    { id: "repeat", label: "Repeats read", sub: "recovery unproven", col: 2, row: 2 }
+  ]}
+  edges={[
+    { from: "pin", to: "fixture" },
+    { from: "fixture", to: "read", label: "first response" },
+    { from: "read", to: "interrupt" },
+    { from: "interrupt", to: "restart" },
+    { from: "restart", to: "check" },
+    { from: "check", to: "answer", label: "reads = 1" },
+    { from: "check", to: "repeat", label: "observation lost" },
+    { from: "answer", to: "compare" }
+  ]}
+  steps={[
+    { title: "Pin the versions", text: "These projects evolve, and their APIs and behavior change. Compare pinned releases, such as the revisions linked in this lesson's references.", nodes: ["pin"] },
+    { title: "Fix one task and its fixtures", text: "Use the same task, a deterministic fake model and the same failure cases in raw Python and two frameworks. The tool is a fake inventory lookup that returns three units.", nodes: ["fixture"], edges: ["pin>fixture"] },
+    { title: "The first response proposes a read", text: "The model proposes the inventory read, and the tool observes three units. The second response must include that observation.", nodes: ["read"], edges: ["fixture>read"] },
+    { title: "Interrupt after the read", text: "Stop the run after the read and before the final answer. This is the boundary the recovery test probes.", nodes: ["interrupt"], edges: ["read>interrupt"] },
+    { title: "Restart with only the run ID", text: "A fresh process receives the run ID and nothing else. Anything it needs has to come from persisted state.", nodes: ["restart"], edges: ["interrupt>restart"] },
+    { title: "Check what was recovered", text: "If the observation was persisted, the run can continue without repeating the read.", nodes: ["check"], edges: ["restart>check"] },
+    { title: "Finish without a second read", text: "The answer is “Available: 3” and the read count is still 1. The recovery contract holds.", nodes: ["answer"], edges: ["check>answer"] },
+    { title: "A repeated read means recovery is unproven", text: "A helper class in the source only marks where to look. Until this restart test passes, recovery remains unproven.", nodes: ["repeat"], edges: ["check>repeat"] },
+    { title: "Compare on the same evidence", text: "For each implementation, record observed state, recovery, permission checks and hosting responsibilities, plus unsupported requirements and adapter costs.", nodes: ["compare"], edges: ["answer>compare"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Execution framework.** A library/runtime exposing abstractions to implement agent or workflow behavior.
+An <Term>execution framework</Term> is a library or runtime exposing abstractions to implement agent or workflow behavior.
 
 LangGraph emphasizes stateful graph execution; OpenAI Agents SDK provides agent, tool and handoff abstractions; Claude Agent SDK exposes coding-agent capabilities; PydanticAI uses typed Python interfaces; ADK supports agent development and orchestration; smolagents offers lightweight tool and code-driven agents. These projects evolve, so compare pinned releases rather than relying on category labels.
 
@@ -30,6 +74,19 @@ Choose one task using a deterministic fake model when supported. Trace where mes
 ## Failure modes and production relevance
 
 Frameworks can save integration work but conceal retry semantics or make observability harder if defaults are opaque. Select based on operational constraints, testability and maintenance rather than feature count. Document unsupported requirements and adapter costs.
+
+<Compare
+  title="What a framework changes, and how to choose"
+  columns={[
+    { title: "What it can save", points: ["Integration work", "Abstractions for agent or workflow behavior"], verdict: "Real, but not a selection rule" },
+    { title: "What it can hide", points: ["Retry semantics", "Observability, when defaults are opaque", "Adapter costs for unsupported requirements"], verdict: "Test it before you rely on it" },
+    { title: "What to select on", points: ["Operational constraints", "Testability", "Maintenance"], verdict: "Not feature count", tone: "good" }
+  ]}
+/>
+
+<Callout kind="pitfall" title="A library name proves nothing">
+Durability is shown by recovery tests against persisted state, not by a library name or a polished demo.
+</Callout>
 
 ## Read six execution interfaces against one contract
 
@@ -46,7 +103,7 @@ For each implementation, interrupt after the read and before the final answer. R
 
 ## Test a framework recovery contract
 
-Represent a minimal read-then-answer run with a fake inventory lookup and verify that a fresh process can recover without repeating the read.
+Represent a minimal read-then-answer run with a fake inventory lookup and verify that a fresh process can recover without repeating the read. The <Term>invariant</Term> under test: an interruption after the read must not make the read run again.
 
 ```python
 def run_with_checkpoint(store, run_id, interrupt_after_read=False):
@@ -69,6 +126,16 @@ status, final = run_with_checkpoint(store, "r1")
 assert status == "completed" and final["reads"] == 1
 assert final["answer"] == "Available: 3"
 ```
+
+<Cheatsheet
+  rows={[
+    ["Behavior changed after a dependency update", "Pin framework versions and rerun the same fixtures before adopting a new release."],
+    ["Retries happen that nobody configured", "Test the framework's retry semantics directly instead of trusting opaque defaults."],
+    ["A restarted run repeats a completed read", "Interrupt after the read and check that a fresh process recovers the observation from the run ID alone."],
+    ["A typed result passes validation but is wrong", "Add a test where the output is valid by type but violates a business rule."],
+    ["The framework was chosen from a feature list", "Select on operational constraints, testability and maintenance, and document adapter costs."]
+  ]}
+/>
 
 ## Summary
 

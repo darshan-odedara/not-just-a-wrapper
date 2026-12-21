@@ -13,19 +13,68 @@ quiz: [{"question":"What should autonomy selection depend on?","options":["Measu
 lab: {"task":"Write an ADR and benchmark a workflow against a bounded agent.","acceptance":["Record actual task success, cost and policy outcomes."],"solution":"Compare identical tasks, evaluate constraints, write a decision with rejected alternatives and evidence."}
 references: [{"title":"Building effective agents","url":"https://www.anthropic.com/research/building-effective-agents","author":"Anthropic","type":"Primary source","version":"2024-12-19","verifiedAt":"2026-12-19","status":"verified"},{"title":"Harness design for long-running apps","url":"https://www.anthropic.com/research/harness-design-long-running-apps","author":"Anthropic","type":"Primary source","version":"2026-03-24","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- Choose the smallest adequate autonomy. First check whether a deterministic workflow or a simple model call meets the requirement.
+- Compare designs on identical cases by incremental resolutions and what they cost, not by overall accuracy.
+- Price a hybrid by replaying the cases it actually routes, and record the decision and its reconsideration trigger in an ADR.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Pricing a workflow, an agent and a hybrid"
+  nodes={[
+    { id: "cases", label: "1,000 cases", sub: "same task fixture", col: 0, row: 0 },
+    { id: "wf", label: "Workflow first", sub: "760 solved at 0.01", col: 1, row: 0 },
+    { id: "rest", label: "240 unresolved", sub: "escalated", col: 2, row: 0 },
+    { id: "agent", label: "Agent on 240", sub: "0.04 each, 9.60", col: 3, row: 0 },
+    { id: "replay", label: "Replay subset", sub: "not overall rate", col: 3, row: 1 },
+    { id: "extra", label: "Add hidden costs", sub: "review, duplicates", col: 2, row: 1 },
+    { id: "adr", label: "Write the ADR", sub: "decision + trigger", col: 1, row: 1 },
+    { id: "alone", label: "Agent alone", sub: "850 solved at 0.04", col: 0, row: 1 }
+  ]}
+  edges={[
+    { from: "cases", to: "wf" },
+    { from: "wf", to: "rest", label: "not resolved" },
+    { from: "rest", to: "agent" },
+    { from: "agent", to: "replay" },
+    { from: "replay", to: "extra" },
+    { from: "extra", to: "adr" },
+    { from: "cases", to: "alone", label: "baseline" }
+  ]}
+  steps={[
+    { title: "Use one set of cases", text: "Run every design on the same 1,000 cases, so the outcomes are comparable.", nodes: ["cases"] },
+    { title: "Price the workflow", text: "A deterministic workflow resolves 760 of the 1,000 at 0.01 each, 10 in total.", nodes: ["wf"], edges: ["cases>wf"] },
+    { title: "Price the agent alone", text: "An agent resolves 850 at 0.04 each, 40 in total. The extra 90 resolutions cost 30 more, about 0.33 per incremental resolution.", nodes: ["alone"], edges: ["cases>alone"] },
+    { title: "Route only what the workflow misses", text: "A hybrid runs the workflow first and escalates only the 240 cases it did not resolve.", nodes: ["rest"], edges: ["wf>rest"] },
+    { title: "Price the hybrid", text: "Sending 240 cases to the agent at 0.04 adds 9.60. If that path resolves the same 90, total cost is 10 + 9.60 = 19.60.", nodes: ["agent"], edges: ["rest>agent"] },
+    { title: "Replay, do not multiply", text: "An agent that succeeds on easy tasks may fail on exactly the cases the workflow escalates. Replay the unresolved subset instead of applying the agent's overall accuracy.", nodes: ["replay"], edges: ["agent>replay"] },
+    { title: "Add the costs the estimate hides", text: "Include human review costs, duplicate effects and escalation delays.", nodes: ["extra"], edges: ["replay>extra"] },
+    { title: "Record the decision", text: "Write the decision with its alternatives and evidence, plus a trigger to reconsider, such as rising unresolved volume or declining safety on a critical slice.", nodes: ["adr"], edges: ["extra>adr"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Architecture decision record.** A concise record of a consequential decision, context, alternatives and evidence.
+Review a proposed agent architecture against task uncertainty, available tools, action impact, runtime durability, latency, cost, data policy, evaluation and operations. Consider whether a deterministic workflow or simple model call can meet the requirement. Record tradeoffs using comparable <Term>fixture</Term> outcomes.
 
-Review a proposed agent architecture against task uncertainty, available tools, action impact, runtime durability, latency, cost, data policy, evaluation and operations. Consider whether a deterministic workflow or simple model call can meet the requirement. Record tradeoffs using comparable fixture outcomes.
+The review ends in an <Term>architecture decision record</Term> (ADR): a concise record of the decision, its context, the alternatives and the evidence.
 
 ## Mechanism and worked example
 
 A fixed workflow solves 85 of 100 tasks at lower cost, while a dynamic agent solves 90 but makes two unauthorized action proposals that the host blocks. The architecture review examines which tasks require flexibility, whether increased latency/cost is acceptable, and whether policy controls and evaluation evidence support deployment.
+
+<Compare
+  title="Five more solved tasks, at what price?"
+  columns={[
+    { title: "Fixed workflow", points: ["Solves 85 of 100 tasks", "Lower cost", "Smaller autonomy and scope"], verdict: "Enough if the missed tasks do not need flexibility" },
+    { title: "Dynamic agent", points: ["Solves 90 of 100 tasks", "Higher latency and cost", "Made two unauthorized proposals, blocked by the host"], verdict: "Needs policy controls and evaluation evidence" }
+  ]}
+/>
 
 ## Failure modes and production relevance
 
@@ -36,6 +85,10 @@ Select the smallest adequate autonomy and scope, require task acceptance and rea
 A deterministic workflow resolves 760 of 1,000 cases at 0.01 each. An agent resolves 850 at 0.04 each. The additional 90 resolutions cost 30 extra units, about 0.33 per incremental resolution. A hybrid sends only the 240 unresolved cases to the agent. If that path resolves the same 90, total cost becomes 10 + 9.60 = 19.60.
 
 The hybrid estimate depends on actual routing. An agent that succeeds on easy tasks may fail on exactly those cases the workflow escalates. Replay the unresolved subset rather than multiplying by overall agent accuracy. Include human review costs, duplicate effects and escalation delays.
+
+<Callout kind="pitfall" title="Overall accuracy does not transfer to the routed cases">
+The 240 escalated cases are the ones the workflow found hard. Measure the agent on that subset, not on all 1,000, before trusting the hybrid estimate.
+</Callout>
 
 Document the decision and the trigger to reconsider it, such as rising unresolved volume or declining safety on a critical slice.
 
@@ -56,6 +109,16 @@ assert round(hybrid_cost, 2) == 19.6
 ```
 
 <Lab id="case" lesson="D4.10" />
+
+<Cheatsheet
+  rows={[
+    ["The hybrid resolves less than the estimate promised", "Replay the unresolved subset through the agent instead of multiplying by its overall accuracy."],
+    ["An agent was chosen because its overall score was higher", "Compare incremental resolutions and the cost per extra resolution on identical fixture cases."],
+    ["The agent proposes actions it is not authorized to take", "Keep host policy checks, count blocked proposals in the review and require evaluation evidence before deployment."],
+    ["Real costs exceed the design estimate", "Include human review costs, duplicate effects and escalation delays in the comparison."],
+    ["Nobody remembers why this design was chosen", "Write an ADR with context, rejected alternatives, evidence and a trigger to reconsider."]
+  ]}
+/>
 
 ## Summary
 

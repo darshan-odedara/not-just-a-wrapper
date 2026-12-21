@@ -13,13 +13,55 @@ quiz: [{"question":"What makes source study reproducible?","options":["Pinned co
 lab: {"task":"Write a comparative source report for all five repositories.","acceptance":["Include immutable commit IDs and file/function links for each path."],"solution":"Use git checkout at a chosen commit, follow call graphs and verify observed events with fixture tests; compare concrete interfaces and recovery behavior."}
 references: [{"title":"openai/codex / codex-rs/core/src/tools/router.rs","url":"https://github.com/openai/codex/blob/8aedba0c4f5e0f52abb8e49388d9cc8b1f84ec1e/codex-rs/core/src/tools/router.rs#L106","author":"openai","type":"Source code","version":"8aedba0c4f5e","verifiedAt":"2026-12-19","status":"verified"},{"title":"OpenHands/OpenHands / src/hooks/query/use-workspace-session.ts","url":"https://github.com/OpenHands/OpenHands/blob/ef8cc0d4707a153ca2a7eb3a642c6682bac441ae/src/hooks/query/use-workspace-session.ts#L46","author":"OpenHands","type":"Source code","version":"ef8cc0d4707a","verifiedAt":"2026-12-19","status":"verified"},{"title":"anomalyco/opencode / packages/core/src/session/prompt.ts","url":"https://github.com/anomalyco/opencode/blob/7b6028ad2931825226c77bc2c5ab694b04c68808/packages/core/src/session/prompt.ts#L34","author":"anomalyco","type":"Source code","version":"7b6028ad2931","verifiedAt":"2026-12-19","status":"verified"},{"title":"cline/cline / apps/cli/src/session/session.ts","url":"https://github.com/cline/cline/blob/9989d14323e87ca176c90916100e9437751b9129/apps/cli/src/session/session.ts#L29","author":"cline","type":"Source code","version":"9989d14323e8","verifiedAt":"2026-12-19","status":"verified"},{"title":"Aider-AI/aider / aider/coders/base_coder.py","url":"https://github.com/Aider-AI/aider/blob/5dc9490bb35f9729ef2c95d00a19ccd30c26339c/aider/coders/base_coder.py#L88","author":"Aider-AI","type":"Source code","version":"5dc9490bb35f","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- A source trace follows one request through real code at a pinned commit, so every claim points to an exact revision, symbol and file.
+- Trace the same read-only task through each system: command input, session setup, model request, tool routing, executor, result and state, display.
+- Code at one revision proves only what it shows. A claim such as durable recovery needs a restart trace and an independent workspace diff.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Tracing one read-only request"
+  nodes={[
+    { id: "pin", label: "Pin commit", sub: "one per repository", col: 0, row: 0 },
+    { id: "input", label: "Command input", sub: "read a project file", col: 1, row: 0 },
+    { id: "session", label: "Session init", sub: "follow the ID", col: 2, row: 0 },
+    { id: "model", label: "Model request", sub: "context + adapter", col: 3, row: 0 },
+    { id: "route", label: "Tool routing", sub: "proposals arrive", col: 3, row: 1 },
+    { id: "exec", label: "Executor", sub: "policy boundary", col: 2, row: 1 },
+    { id: "result", label: "Result + state", sub: "recovery state", col: 1, row: 1 },
+    { id: "display", label: "Display", sub: "what the user sees", col: 0, row: 1 }
+  ]}
+  edges={[
+    { from: "pin", to: "input", label: "revision" },
+    { from: "input", to: "session" },
+    { from: "session", to: "model" },
+    { from: "model", to: "route" },
+    { from: "route", to: "exec" },
+    { from: "exec", to: "result" },
+    { from: "result", to: "display" }
+  ]}
+  steps={[
+    { title: "Pin each repository", text: "Codex, OpenHands, OpenCode, Cline and Aider keep evolving, so each study starts from a pinned Git commit. Every later note points at that revision.", nodes: ["pin"] },
+    { title: "Find where the request enters", text: "Begin with a read-only request to inspect a project file. For each step, record the symbol, its input, its returned value and the next unresolved call.", nodes: ["input"], edges: ["pin>input"] },
+    { title: "Follow session initialization", text: "Cline's CLI session module, for example, creates a core instance and delegates session operations. Follow the session ID into the core before drawing conclusions about storage.", nodes: ["session"], edges: ["input>session"] },
+    { title: "Find how the model request is built", text: "Record how context and the model adapter are assembled. OpenCode separates prepare and materialize, so trace where attachments enter the request and which data still needs a permission check.", nodes: ["model"], edges: ["session>model"] },
+    { title: "Locate tool routing", text: "Find where tool proposals are received. Codex's ToolRouter shows the tool name and parallel-call eligibility, but a concurrency decision alone cannot establish authorization.", nodes: ["route"], edges: ["model>route"] },
+    { title: "Find the policy boundary", text: "Identify which boundary enforces execution policy. In OpenHands, the workspace client view establishes connection state, and execution policy belongs to a separate runtime boundary.", nodes: ["exec"], edges: ["route>exec"] },
+    { title: "Follow the result into state", text: "Locate recovery state, error handling and tests. Do not infer durable execution merely from a persisted transcript.", nodes: ["result"], edges: ["exec>result"] },
+    { title: "End at the display", text: "Finish where the user sees the result. Run a local synthetic fixture when possible, so observed events confirm the path you read.", nodes: ["display"], edges: ["result>display"] },
+    { title: "Claim recovery only with evidence", text: "A UI session surviving a restart tells you little about a pending write. Mark recovery verified only after a restart trace and an independent workspace diff.", nodes: ["result", "display"], edges: ["result>display"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Source trace.** A documented execution path through actual versioned code and runtime events.
+A <Term>source trace</Term> is a documented execution path through actual versioned code and runtime events.
 
 Compare Codex, OpenHands, OpenCode, Cline and Aider by tracing public repositories. Their entry points, interfaces and feature sets evolve; use a pinned Git commit for each study. Record where the request enters, how context and model adapters are built, where tool proposals are received and which boundary enforces execution policy.
 
@@ -30,6 +72,10 @@ Trace a simple read-only task across each system: command input→session initia
 ## Failure modes and production relevance
 
 Do not infer durable execution merely from a persisted transcript. Locate recovery state, error handling and tests. Record architectural tradeoffs, verified code locations and known unknowns. Improve one feature in your own harness using measured behavior.
+
+<Callout kind="pitfall" title="A saved transcript is not durable execution">
+A transcript that survives a restart says nothing about a write that was pending when the process died. Find the recovery state and the tests that exercise it.
+</Callout>
 
 ## Read implementation evidence at five pinned revisions
 
@@ -47,6 +93,14 @@ For each repository, record the revision, symbol, input, returned value and next
 
 Record what a pinned snapshot establishes versus what still requires a restart test.
 
+<Compare
+  title="Two kinds of evidence"
+  columns={[
+    { title: "Code at a pinned revision", points: ["Where the request enters", "Which symbol dispatches tool calls", "Which data still needs a permission check"], verdict: "Local to one revision and one boundary" },
+    { title: "Runtime evidence", points: ["A restart trace", "An independent workspace diff", "Observed events from a fixture test"], verdict: "Required before claiming recovery" }
+  ]}
+/>
+
 ```python
 evidence = {
     "codex": {"symbol": "ToolRouter", "proves_dispatch": True, "proves_restart": False},
@@ -59,6 +113,18 @@ def can_claim_recovery(record, restart_test_passed):
 assert not can_claim_recovery(evidence["openhands"], False)
 assert can_claim_recovery(evidence["openhands"], True)
 ```
+
+The function encodes an <Term>invariant</Term> for the whole report: no record may claim recovery unless its snapshot proves restart behavior or a restart test has passed.
+
+<Cheatsheet
+  rows={[
+    ["Nobody can find the code a report cites", "Pin a Git commit per repository and link exact files and functions at that revision."],
+    ["The trace jumps from the UI to storage", "Follow the session ID into the core and record the next unresolved call instead of guessing."],
+    ["A report says the tool router enforces permissions", "Keep dispatch and authorization apart. A concurrency decision alone cannot establish authorization, so find the policy boundary."],
+    ["A report claims durable recovery from a saved transcript", "Require a restart trace and an independent workspace diff before marking recovery verified."],
+    ["Notes mix code facts with guesses", "Record verified code locations, tradeoffs and known unknowns separately."]
+  ]}
+/>
 
 ## Summary
 

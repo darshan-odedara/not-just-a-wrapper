@@ -13,19 +13,71 @@ quiz: [{"question":"Is summarization lossless by default?","options":["No","Yes"
 lab: {"task":"Compact a long synthetic trace and verify ten critical facts remain unchanged.","acceptance":["Retain identifiers and pending tasks precisely.","Measure compression ratio and mark unresolved facts."],"solution":"Create a JSON handoff structure and deterministic fact matcher. Regenerate summaries with a fixed schema and verify required IDs, state values and constraints against the original trace."}
 references: [{"title":"Effective context engineering for AI agents","url":"https://www.anthropic.com/research/effective-context-engineering-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2025-09-29","verifiedAt":"2026-12-19","status":"verified"},{"title":"MemGPT: Towards LLMs as Operating Systems","url":"https://arxiv.org/abs/2310.08560v2","author":"Packer et al.","type":"Primary source","version":"v2","verifiedAt":"2026-12-19","status":"verified","publishedAt":"12 Oct 2023"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
+
+<KeyIdeas>
+
+- A summary is lossy. It can drop facts, change wording and add claims, so it never replaces durable state.
+- Keep exact identifiers and open decisions in structured ledger fields, and let prose explain why they matter.
+- Before resuming, check every critical field against the authoritative records, then test that the next step runs from the compacted view.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Compacting run R-7 without losing it"
+  nodes={[
+    { id: "transcript", label: "Transcript", sub: "20,000 tokens", col: 0, row: 0 },
+    { id: "threshold", label: "Threshold hit", sub: "time to compact", col: 1, row: 0 },
+    { id: "ledger", label: "Task ledger", sub: "exact IDs + state", col: 2, row: 0 },
+    { id: "logs", label: "Shrink logs", sub: "reference + fault", col: 3, row: 0 },
+    { id: "summary", label: "Summarize", sub: "why it matters", col: 3, row: 1 },
+    { id: "verify", label: "Verify fields", sub: "Git + approvals", col: 2, row: 1 },
+    { id: "resume", label: "Resume", sub: "compact view only", col: 1, row: 1 },
+    { id: "fresh", label: "Fresh read", sub: "fix the field", col: 2, row: 2 }
+  ]}
+  edges={[
+    { from: "transcript", to: "threshold" },
+    { from: "threshold", to: "ledger" },
+    { from: "ledger", to: "logs" },
+    { from: "logs", to: "summary" },
+    { from: "summary", to: "verify" },
+    { from: "verify", to: "resume", label: "match" },
+    { from: "verify", to: "fresh", label: "mismatch" },
+    { from: "fresh", to: "resume" }
+  ]}
+  steps={[
+    { title: "The transcript keeps growing", text: "A 20,000-token transcript holds run_id R-7, branch feature/a, a failed test, a pending approval and ten repeated logs.", nodes: ["transcript"] },
+    { title: "Compact only at the threshold", text: "Conversational material is summarized only when a context threshold is reached. Recent unresolved exchanges are preserved as they are.", nodes: ["threshold"], edges: ["transcript>threshold"] },
+    { title: "Write the task ledger", text: "Structured fields hold the exact values: run R-7, branch feature/a, the failed test, approval pending, plus objectives, constraints and evidence references.", nodes: ["ledger"], edges: ["threshold>ledger"] },
+    { title: "Shrink the repeated logs", text: "The ten repeated logs become a reference and a concise fault description. The full detail stays retrievable from the source artifact.", nodes: ["logs"], edges: ["ledger>logs"] },
+    { title: "Summarize the prose", text: "Prose explains why the failure matters, next to the fields, not instead of them. “Tests mostly pass” alone could not resume the deployment safely.", nodes: ["summary"], edges: ["logs>summary"] },
+    { title: "Verify against the real records", text: "Before building the next request, compare the branch with Git and the approval state with the approval table.", nodes: ["verify"], edges: ["summary>verify"] },
+    { title: "Fix a mismatch with a fresh read", text: "If the handoff says approval granted but the table says pending, that field fails the check. Current state comes from a fresh read, never from the summary.", nodes: ["fresh"], edges: ["verify>fresh"] },
+    { title: "Resume from the compacted view", text: "Run the next step from only the compacted view. Perfect field recall can still hide a missing dependency between tasks.", nodes: ["resume"], edges: ["verify>resume", "fresh>resume"] }
+  ]}
+/>
 
 ## Intuition and definitions
 
 Long conversations accumulate redundant tool output, decisions and attempts. A compact representation makes room for future work, but summarization can drop information, alter wording and introduce inaccurate claims. The durable state and source artifacts should remain available independently.
 
-**Compaction.** Reducing a growing context into a smaller representation plus retained state.
+<Term>Compaction</Term> reduces a growing context into a smaller representation plus retained state. Only part of that result is a summary.
 
 ## Mechanism
 
 Keep a structured task ledger with objectives, completed items, pending work, constraints, exact artifact IDs and evidence references. Preserve recent unresolved exchanges. Summarize conversational material only when a context threshold is reached. Check critical fields against the authoritative records before constructing the next request.
+
+<Stack
+  title="What a compacted context is made of"
+  layers={[
+    { label: "Summary", value: "lossy prose", note: "Older conversation, condensed. Can omit or distort facts." },
+    { label: "Recent exchanges", value: "verbatim", note: "Unresolved turns are kept as they were." },
+    { label: "Task ledger", value: "exact fields", note: "Objectives, pending work, constraints, artifact IDs, evidence references." },
+    { label: "Durable records", value: "authoritative", note: "Git, the approval table, stored artifacts. Checked before each resume." }
+  ]}
+/>
 
 ## Worked engineering example
 
@@ -33,7 +85,11 @@ Imagine a 20,000-token transcript containing run_id R-7, branch feature/a, a fai
 
 ## Failure modes and production relevance
 
-Treat summaries as data with provenance and versioning. Do not compact away an unresolved decision or replace the environment's true state. Use retrieval for old artifact details, keep checksums and periodically compare summary fields with stored facts. Never reconstruct a missing remote-effect result by guesswork.
+Treat summaries as data with <Term>provenance</Term> and versioning. Do not compact away an unresolved decision or replace the environment's true state. Use retrieval for old artifact details, keep checksums and periodically compare summary fields with stored facts. Never reconstruct a missing remote-effect result by guesswork.
+
+<Callout kind="pitfall" title="A summary is not state">
+If the summary and the environment disagree, the environment wins. Never fill in a missing result of a remote action by guessing; read it again from the source.
+</Callout>
 
 ## Runnable Python fixture
 
@@ -57,11 +113,29 @@ assert verify_handoff(snapshot, handoff, snapshot.keys()) == ["approval"]
 
 A worker has run 17 tests, 16 passed, and payment export remains blocked pending approval A17. A fluent summary saying “tests mostly passed and export was requested” drops both the exact failed test and the authorization state. A resumed worker could rerun the wrong suite or assume approval.
 
+<Compare
+  title="Two handoffs for the same run"
+  columns={[
+    { title: "Fluent summary", points: ["“Tests mostly passed”", "“Export was requested”", "No failed test ID, no approval state"], verdict: "Reads well, cannot be resumed", tone: "bad" },
+    { title: "Ledger plus prose", points: ["16 of 17 tests passed, failed test ID kept", "Export blocked pending approval A17", "Prose says why the failure matters"], verdict: "Every field can be checked", tone: "good" }
+  ]}
+/>
+
 Keep an immutable result reference, failed test ID, decision ID and current state in structured fields. Let prose describe why the failure matters. Validate the handoff by resolving the references and comparing status to the ledger. An approval received after the summary was written must come from a fresh read.
 
 Measure the fraction of required fields recovered exactly, then run the next step from only the compacted view. Perfect field recall can still hide a missing dependency between tasks.
 
 <Lab id="compact" />
+
+<Cheatsheet
+  rows={[
+    ["A resumed worker assumes an approval that never happened", "Keep approval state in a structured field and confirm it with a fresh read of the approval table."],
+    ["A resumed worker reruns the wrong tests", "Store the exact failed test ID, not a phrase like “tests mostly passed”."],
+    ["A handoff field no longer matches reality", "Compare summary fields with the ledger, Git and stored facts before the next request."],
+    ["Old log details are needed after compaction", "Replace bulky logs with references and retrieve the details from the source artifact."],
+    ["Every field matches but the next step still fails", "Run a resumption test from only the compacted view to expose missing dependencies."]
+  ]}
+/>
 
 ## Summary
 

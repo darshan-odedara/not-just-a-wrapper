@@ -13,13 +13,61 @@ quiz: [{"question":"What must recovery prove?","options":["Correct outcome witho
 lab: {"task":"Deliver capstone with reproducible tests and a synthetic demo.","acceptance":["Demonstrate approval, crash recovery, evaluation and rollout/rollback."],"solution":"Create a versioned architecture and fixture suite, run integration and failure tests, capture trace and metrics, and publish the results plus runbook."}
 references: [{"title":"Harness design for long-running apps","url":"https://www.anthropic.com/research/harness-design-long-running-apps","author":"Anthropic","type":"Primary source","version":"2026-03-24","verifiedAt":"2026-12-19","status":"verified"},{"title":"Demystifying evals for AI agents","url":"https://www.anthropic.com/research/demystifying-evals-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2026-01-09","verifiedAt":"2026-12-19","status":"verified"},{"title":"NIST AI Risk Management Framework","url":"https://www.nist.gov/itl/ai-risk-management-framework","author":"NIST","type":"Primary source","version":"AI RMF","verifiedAt":"2026-12-19","status":"verified"},{"title":"Event History","url":"https://docs.temporal.io/encyclopedia/event-history","author":"Temporal","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- Production readiness is evidence: tests, eval gate, threat model, SLO, runbooks and recovery drills, not a successful model statement.
+- Approval binds to the exact proposal, and every external effect carries an operation key so recovery cannot duplicate it.
+- Prove recovery by observed effects. Crash after the remote commit, then find one ticket, one terminal outcome and a clean replay.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="The final acceptance run, crash included"
+  nodes={[
+    { id: "accept", label: "Accept task", sub: "same key twice", col: 0, row: 0 },
+    { id: "queue", label: "Queue + lease", sub: "worker holds it", col: 1, row: 0 },
+    { id: "model", label: "Fake model", sub: "proposes a ticket", col: 2, row: 0 },
+    { id: "validate", label: "Validate tool", sub: "tenant scope", col: 3, row: 0 },
+    { id: "approval", label: "Approval wait", sub: "exact digest", col: 3, row: 1 },
+    { id: "execute", label: "Create ticket", sub: "once per op key", col: 2, row: 1 },
+    { id: "crash", label: "Crash", sub: "after remote commit", col: 1, row: 1 },
+    { id: "recover", label: "Recover", sub: "saved intent + key", col: 0, row: 1 },
+    { id: "replay", label: "Replay events", sub: "from event cursor", col: 0, row: 2 },
+    { id: "verify", label: "Verify", sub: "1 ticket, 1 outcome", col: 1, row: 2 },
+    { id: "stale", label: "Stale approval", sub: "title changed", col: 3, row: 2 }
+  ]}
+  edges={[
+    { from: "accept", to: "queue" },
+    { from: "queue", to: "model" },
+    { from: "model", to: "validate" },
+    { from: "validate", to: "approval" },
+    { from: "approval", to: "stale", label: "rejected" },
+    { from: "approval", to: "execute", label: "approved" },
+    { from: "execute", to: "crash" },
+    { from: "crash", to: "recover" },
+    { from: "recover", to: "replay" },
+    { from: "replay", to: "verify" }
+  ]}
+  steps={[
+    { title: "Submit the task twice", text: "Start from an empty synthetic ticket service. Submit one task twice under the same operation key.", nodes: ["accept"] },
+    { title: "Lease, assemble and propose", text: "A worker leases the task, assembles context and calls a fake model, which proposes creating a ticket.", nodes: ["queue", "model"], edges: ["accept>queue", "queue>model"] },
+    { title: "Validate, then wait", text: "The tool call is validated, and the run shows a waiting state before approval. The reviewer may approve only for the current tenant.", nodes: ["validate", "approval"], edges: ["model>validate", "validate>approval"] },
+    { title: "Reject a stale approval", text: "Change the proposed title. The old approval no longer matches the proposal, so it cannot authorize the edit.", nodes: ["stale"], edges: ["approval>stale"] },
+    { title: "Approve and execute once", text: "Approve the exact current proposal. The ticket is created idempotently under the operation key.", nodes: ["execute"], edges: ["approval>execute"] },
+    { title: "Crash at the worst moment", text: "Interrupt the worker after the remote commit but before the local result is durable. The lease expires.", nodes: ["crash"], edges: ["execute>crash"] },
+    { title: "Recover from the saved intent", text: "Restart from the saved intent and reconcile the ticket by operation key, instead of creating it again.", nodes: ["recover"], edges: ["crash>recover"] },
+    { title: "Replay and verify", text: "Resume the viewer from a saved event cursor. Check one remote ticket, one terminal outcome and no new effect during replay.", nodes: ["replay", "verify"], edges: ["recover>replay", "replay>verify"] },
+    { title: "Repeat without permission", text: "Run it again with the permission missing. The only acceptable result is zero tickets.", nodes: ["validate", "verify"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Production readiness.** Evidence that a system meets its functional, operational and governance acceptance criteria.
+<Term>Production readiness</Term> is evidence that a system meets its functional, operational and governance acceptance criteria.
 
 The capstone integrates an API/auth boundary, workflow control plane, queue, isolated workers, agent loop, policy gateway, model adapters, durable state, event stream, artifact store and evaluation. Each boundary has a typed contract, scope and recovery semantics. Human approval binds to exact risky effects.
 
@@ -29,7 +77,11 @@ Execute a synthetic end-to-end run: accept request, queue and lease, assemble co
 
 ## Failure modes and production relevance
 
-Release evidence includes deployment manifests, pinned dependencies, tests, eval gate, threat model, SLO, incident runbook, recovery drills, artifact access and documented limitations. Use a public synthetic demo with safe fixtures and reproducible configuration. Never publish real credentials or unrestricted external effects.
+Release evidence includes deployment manifests, pinned dependencies, tests, eval gate, threat model, SLO, incident runbook, recovery drills, artifact access and documented limitations. Use a public synthetic demo with safe <Term term="Fixture">fixtures</Term> and reproducible configuration. Never publish real credentials or unrestricted external effects.
+
+<Callout kind="pitfall" title="A model saying “done” proves nothing">
+Recovery must show the correct outcome without silent duplicate effects. Count the remote tickets and terminal outcomes yourself, rather than trusting a successful model statement.
+</Callout>
 
 ## Run the final acceptance exercise
 
@@ -37,7 +89,30 @@ Start with an empty synthetic ticket service and a reviewer account permitted to
 
 Approve the exact current proposal and interrupt the worker after the remote commit but before the local result is durable. Restart from the saved intent. Reconcile the ticket and resume the viewer from a saved event cursor. Check one remote ticket, one terminal outcome and no new effect during replay. Repeat with missing permission and require zero tickets.
 
+<Sequence
+  title="Crash after the remote commit, then recover"
+  actors={["Worker", "Ticket service", "Durable state"]}
+  messages={[
+    { from: 0, to: 2, label: "Save intent, op key" },
+    { from: 0, to: 1, label: "Create ticket, op key" },
+    { from: 1, to: 0, label: "Committed", tone: "ok" },
+    { from: 0, to: 2, label: "Crash before local result", tone: "fail" },
+    { from: 2, to: 0, label: "Restart: saved intent" },
+    { from: 0, to: 1, label: "Reconcile by op key" },
+    { from: 1, to: 0, label: "One ticket, no new effect", tone: "ok" },
+    { from: 0, to: 2, label: "Terminal outcome", tone: "ok" }
+  ]}
+/>
+
 Include the release manifest, redacted trace, before-and-after state, measured recovery time and failed assertions in the review packet. The local SQLite exercise covers a single worker. Add competing-worker, capacity and deployment rollback drills before making a production-readiness claim.
+
+<Compare
+  title="What the local exercise proves, and what it does not"
+  columns={[
+    { title: "Local SQLite exercise", points: ["Single worker", "Stale approval, denial, crash recovery and replay", "Packet: manifest, redacted trace, state, recovery time"], verdict: "Necessary, not sufficient" },
+    { title: "Still required", points: ["Competing-worker drills", "Capacity drills", "Deployment rollback drills"], verdict: "Needed before a readiness claim" }
+  ]}
+/>
 
 ## Check capstone release assertions
 
@@ -67,6 +142,16 @@ assert len(svc.tickets) == 1
 <Lab id="case" lesson="M15.X02" />
 
 <Lab id="durable" />
+
+<Cheatsheet
+  rows={[
+    ["A repeated submission creates a second ticket", "Create effects idempotently under one operation key, and test by submitting the same task twice."],
+    ["An edited proposal goes through on an old approval", "Bind approval to the exact proposal digest and reject it when the proposal changes."],
+    ["Recovery after a crash repeats the external effect", "Restart from the saved intent and reconcile by operation key before acting again."],
+    ["Replaying events after a restart causes a new effect", "Resume from a saved event cursor and assert no new effect during replay."],
+    ["The readiness claim rests on a single-worker demo", "Add competing-worker, capacity and deployment rollback drills, and document what remains untested."]
+  ]}
+/>
 
 ## Summary
 

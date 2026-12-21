@@ -13,19 +13,65 @@ quiz: [{"question":"What should be deterministic in replay?","options":["Workflo
 lab: {"task":"Implement durable workflow with an idempotent activity.","acceptance":["Replay preserved history without duplicating effects."],"solution":"Use a fake activity service with unique keys, record activity result events and reconstruct the orchestrator from history after a simulated restart."}
 references: [{"title":"Temporal Workflow","url":"https://docs.temporal.io/workflows","author":"Temporal","type":"Primary source","version":"Rolling documentation","verifiedAt":"2026-12-19","status":"verified"},{"title":"Transactional outbox pattern","url":"https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html","author":"AWS","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"},{"title":"Transactions","url":"https://www.postgresql.org/docs/19/tutorial-transactions.html","author":"PostgreSQL","type":"Technical documentation","version":"19","status":"verified","verifiedAt":"2026-12-19"},{"title":"Activities","url":"https://docs.temporal.io/activities","author":"Temporal","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"},{"title":"Event History","url":"https://docs.temporal.io/encyclopedia/event-history","author":"Temporal","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- Workflow code orchestrates and replays from recorded history. Network calls and other variable work belong in activities.
+- A transactional outbox writes the state change and the pending event in one transaction, so publication intent is never lost.
+- Delivery can still repeat. Give each event a stable ID and keep operation keys across retries, so consumers and remote services can deduplicate.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Approving a run through an outbox"
+  nodes={[
+    { id: "worker", label: "Worker", sub: "approves the run", col: 0, row: 0 },
+    { id: "tx", label: "One transaction", sub: "status + outbox row", col: 1, row: 0 },
+    { id: "relay", label: "Relay", sub: "reads committed", col: 2, row: 0 },
+    { id: "queue", label: "Queue", sub: "evt-1 published", col: 3, row: 0 },
+    { id: "mark", label: "Mark delivered", sub: "outbox row removed", col: 2, row: 1 },
+    { id: "consumer", label: "Consumer", sub: "checks event ID", col: 3, row: 1 }
+  ]}
+  edges={[
+    { from: "worker", to: "tx" },
+    { from: "tx", to: "relay", label: "committed row" },
+    { from: "relay", to: "queue", label: "publish" },
+    { from: "relay", to: "mark" },
+    { from: "queue", to: "consumer", label: "may repeat" }
+  ]}
+  steps={[
+    { title: "A worker approves a run", text: "The run moves from pending to approved, and a queue message must follow. Commit then publish, and a crash in between leaves approved work invisible. Publish then commit, and a consumer may start work whose approval rolls back.", nodes: ["worker"] },
+    { title: "Commit state and outbox together", text: "The status change and an outbox row for run.approved, with the stable ID evt-1, go into one database transaction. Either both exist or neither does.", nodes: ["tx"], edges: ["worker>tx"] },
+    { title: "The relay reads committed rows", text: "A separate relay reads only committed outbox rows, so it never publishes an approval that rolled back.", nodes: ["relay"], edges: ["tx>relay"] },
+    { title: "Publish the event", text: "The relay publishes evt-1 to the queue.", nodes: ["queue"], edges: ["relay>queue"] },
+    { title: "A crash before marking", text: "If the relay crashes after publishing but before marking delivery, the row is still in the outbox. The next pass publishes evt-1 a second time.", nodes: ["relay", "queue"], edges: ["relay>queue"] },
+    { title: "Mark the row delivered", text: "On the pass that completes, the relay marks delivery and the outbox is empty.", nodes: ["mark"], edges: ["relay>mark"] },
+    { title: "The consumer deduplicates", text: "The consumer stores each event ID alongside its own state update in a local transaction. The first evt-1 is processed. The second is recognized as a duplicate.", nodes: ["consumer"], edges: ["queue>consumer"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Activity.** An externally executed operation whose result is recorded by a workflow engine.
-
-A workflow engine such as Temporal can reconstruct workflow state using deterministic execution and recorded event history. Workflow code orchestrates; external I/O belongs in activities whose scheduled results are recorded. Retries can occur at activity boundaries.
+A workflow engine such as Temporal can reconstruct workflow state using deterministic execution and recorded event history. Workflow code orchestrates; external I/O belongs in <Term term="Activity">activities</Term> whose scheduled results are recorded. Retries can occur at activity boundaries.
 
 ## Mechanism and worked example
 
 A workflow requests charge invoice I-7, records the planned activity and later captures its result. A crash after scheduling permits replay of the workflow history without rescheduling the effect as a new intent. The activity may still execute more than once, so use an operation key at the remote boundary.
+
+<Flow
+  title="Charging invoice I-7 across a crash"
+  steps={[
+    { label: "Request the charge", note: "The workflow requests charge invoice I-7 and records the planned activity." },
+    { label: "Crash after scheduling", note: "The process stops before the result is captured." },
+    { label: "Replay the history", note: "Past decisions are rebuilt from recorded events. The charge is not scheduled again as a new intent." },
+    { label: "Retry at the activity boundary", note: "The activity may still run more than once, so it keeps the same operation key." },
+    { label: "Capture the result", note: "The workflow records the activity’s result in its history." }
+  ]}
+  highlight={2}
+/>
 
 ## Failure modes and production relevance
 
@@ -35,7 +81,22 @@ In a relational design, transactional outbox writes business state and a pending
 
 A worker updates a run to approved and then publishes a queue message. A crash between these operations leaves approved work invisible. Publishing first reverses the failure. A consumer might start work whose approval transaction rolls back.
 
+<Compare
+  title="Three ways to record a state change and publish it"
+  columns={[
+    { title: "Commit, then publish", points: ["A crash can fall between the two", "The run is approved but no message goes out"], verdict: "Approved work stays invisible", tone: "bad" },
+    { title: "Publish, then commit", points: ["The message goes out first", "The approval transaction can still roll back"], verdict: "A consumer may start unapproved work", tone: "bad" },
+    { title: "Transactional outbox", points: ["State and outbox row commit together", "A relay publishes committed rows", "Repeats are possible, so consumers deduplicate"], verdict: "Publication intent is never lost", tone: "good" }
+  ]}
+/>
+
 Write the state transition and an outbox row in one database transaction. A relay reads committed rows, publishes each message and marks delivery. A crash after publishing but before marking can duplicate the message. Give each event a stable ID. The consumer can store that ID alongside its own state update in a local transaction.
+
+The <Term>invariant</Term> this protects: a committed state change always has its outbox row, and a rolled-back change never does.
+
+<Callout kind="pitfall" title="An outbox is not exactly-once delivery">
+A crash after publishing but before marking delivery sends the same message twice. Give every event a stable ID and let the consumer deduplicate.
+</Callout>
 
 In a history-based workflow, replay reconstructs past decisions from recorded outcomes. Put network calls and other variable work behind activities. Preserve the operation identity across activity retries because the history store cannot atomically commit a remote service’s effect.
 
@@ -71,6 +132,16 @@ assert db["outbox"] == []
 ```
 
 <Lab id="case" lesson="D7.03" />
+
+<Cheatsheet
+  rows={[
+    ["Approved runs never start", "Write the status change and an outbox row in one transaction, and let a relay publish committed rows."],
+    ["Workers start runs whose approval rolled back", "Never publish before the commit. Publish only from committed outbox rows."],
+    ["The same event is processed twice", "Give each event a stable ID and store it with the consumer’s state update in a local transaction."],
+    ["A remote operation runs twice after a retry", "Keep the same operation key across activity retries so the remote boundary can recognize it."],
+    ["Replay breaks after a workflow code change", "Version workflow code and handle replay compatibility when logic changes."]
+  ]}
+/>
 
 ## Summary
 

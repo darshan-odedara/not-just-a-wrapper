@@ -13,13 +13,54 @@ quiz: [{"question":"What advertises an agent's capabilities?","options":["Agent 
 lab: {"task":"Build a mock interoperable task service on a pinned A2A fixture.","acceptance":["Represent task state, messages and artifacts separately.","Test unsupported capability, cancellation and duplicate messages."],"solution":"Pin a supported interface revision, implement typed task records and deterministic status transitions, validate permissions and write contract tests."}
 references: [{"title":"A2A specification","url":"https://a2a-protocol.org/v1.0.0/specification/","author":"A2A project","type":"Primary source","version":"v1.0.0","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- A2A lets agents exchange tasks across service boundaries. An Agent Card advertises capabilities, interfaces and skills, while MCP exposes context and tools to an application.
+- A reply is either a direct message or a task with its own ID, status and artifacts. Working means underway, not done.
+- Treat updates as state to reconcile: answer follow-ups on the same task, tolerate duplicate snapshots and treat cancellation as a request.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Task T-6, from request to report"
+  nodes={[
+    { id: "card", label: "Agent Card", sub: "check streaming", col: 0, row: 0 },
+    { id: "m1", label: "Message M1", sub: "request a report", col: 1, row: 0 },
+    { id: "task", label: "Task T-6", sub: "working", col: 2, row: 0 },
+    { id: "input", label: "Input required", sub: "which dates?", col: 3, row: 0 },
+    { id: "cancel", label: "Cancel request", sub: "may be rejected", col: 0, row: 1 },
+    { id: "done", label: "Completed", sub: "confirmed state", col: 1, row: 1 },
+    { id: "artifact", label: "Artifact A-2", sub: "tracked separately", col: 2, row: 1 },
+    { id: "m2", label: "Message M2", sub: "same task + context", col: 3, row: 1 }
+  ]}
+  edges={[
+    { from: "card", to: "m1", label: "compatible" },
+    { from: "m1", to: "task", label: "task ID" },
+    { from: "task", to: "input" },
+    { from: "input", to: "m2", label: "dates" },
+    { from: "m2", to: "artifact" },
+    { from: "artifact", to: "done" },
+    { from: "cancel", to: "done", label: "completion wins" }
+  ]}
+  steps={[
+    { title: "Read the Agent Card", text: "Select a compatible interface and check whether the agent supports streaming. A client that requires streaming stops here, before dispatch, if the capability is missing.", nodes: ["card"] },
+    { title: "Send M1 and keep the task ID", text: "Message M1 asks for a report. The agent returns task T-6. Persist the task ID and its context ID.", nodes: ["m1", "task"], edges: ["card>m1", "m1>task"] },
+    { title: "Working is not a report", text: "A working state confirms that work is underway. It provides no report yet.", nodes: ["task"] },
+    { title: "Input required interrupts", text: "The agent asks which dates to include. Treat input required as an interruption of the same task.", nodes: ["input"], edges: ["task>input"] },
+    { title: "Answer on the same task", text: "Send M2 with the dates on the same task and context. Creating an independent task here could produce two reports.", nodes: ["m2"], edges: ["input>m2"] },
+    { title: "Track the artifact on its own", text: "Track artifact A-2 apart from progress messages. Distinct updates can share a status, so never discard an artifact chunk just because the state still says working.", nodes: ["artifact"], edges: ["m2>artifact"] },
+    { title: "Complete and reconcile", text: "On reconnect, reconcile against the current task. A repeated completed snapshot leaves the artifact count unchanged.", nodes: ["done"], edges: ["artifact>done"] },
+    { title: "Cancellation is a request", text: "If completion wins the race, the service can reject the cancellation. Display the confirmed state and keep the artifact under the application's retention policy.", nodes: ["cancel", "done"], edges: ["cancel>done"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**A2A.** Agent2Agent protocol for interoperable agent task exchange.
+<Term>A2A</Term> (Agent2Agent) is a protocol for interoperable agent task exchange.
 
 A2A supports communication between agents operating across service boundaries. An Agent Card advertises capabilities, interfaces and skills. A task can involve initial messages, status, follow-up input and resulting artifacts. A2A complements MCP, which exposes context and tools to an application.
 
@@ -27,9 +68,21 @@ A2A supports communication between agents operating across service boundaries. A
 
 A client discovers an agent interface and validates its protocol version, authentication requirements and supported modes. It sends a message; the receiving agent may return a direct response or a task that continues asynchronously. Track task IDs, status transitions and artifact IDs. Depending on the negotiated interface, poll, stream or receive status notifications.
 
+<Compare
+  title="Two kinds of reply"
+  columns={[
+    { title: "Direct message", points: ["One response to the message", "No task ID to track"], verdict: "Nothing left to follow" },
+    { title: "Task", points: ["Task ID, context ID and status transitions", "Can pause for follow-up input", "Produces artifacts tracked by their own IDs", "Poll, stream or receive notifications, as the interface allows"], verdict: "Follow it until a terminal or interrupted state" }
+  ]}
+/>
+
 ## Worked example and failure modes
 
 A research service receives a request for a report, returns task T-6 in working state, requests clarification, then completes with artifact A-2. A client must distinguish pending work from an actual completed artifact, honor cancellation and tolerate duplicate status messages. Preserve origin, scope and version of results.
+
+<Callout kind="pitfall" title="A second task doubles the work">
+When the agent asks for more input, answer on the same task and context. An independent new task can produce two reports.
+</Callout>
 
 ## Following a task across calls
 
@@ -42,9 +95,19 @@ The [A2A 1.0 specification](https://a2a-protocol.org/v1.0.0/specification/) dist
 
 Cancellation is a request. If completion wins the race, the service can reject cancellation. Display the confirmed state and retain the artifact according to the application's retention policy.
 
+<Sequence
+  title="Cancellation loses the race"
+  actors={["Client", "Agent"]}
+  messages={[
+    { from: 0, to: 1, label: "Cancel task T-6" },
+    { from: 1, to: 0, label: "Completed, artifact A-2", tone: "ok" },
+    { from: 1, to: 0, label: "Cancellation rejected", tone: "fail" }
+  ]}
+/>
+
 ## Production practice
 
-Pin a supported interface revision, implement typed task records and deterministic status transitions, validate permissions and write contract tests.
+Pin a supported interface revision, implement typed task records and deterministic status transitions, validate permissions and write <Term term="Contract">contract</Term> tests.
 
 ## Reduce task updates
 
@@ -67,6 +130,16 @@ assert project([("canceled", None)]) == ("canceled", set())
 ```
 
 <Lab id="a2a" />
+
+<Cheatsheet
+  rows={[
+    ["The client shows a report that does not exist yet", "Treat working as progress only, and wait for an actual artifact."],
+    ["One request produced two reports", "Send follow-up input on the same task and context, never as a new task."],
+    ["The artifact count jumps after a reconnect", "Reconcile against the current task. A repeated snapshot must not add artifacts."],
+    ["Artifact chunks go missing while work continues", "Never discard a chunk because the status still says working."],
+    ["A canceled task turns out to have completed", "Treat cancellation as a request, and display the confirmed state."]
+  ]}
+/>
 
 ## Summary
 

@@ -13,19 +13,78 @@ quiz: [{"question":"What is a supervisor's role?","options":["Coordinate tasks a
 lab: {"task":"Build a reviewer/implementer pair and compare a single-agent baseline.","acceptance":["Use objective tests, scoped inputs and bounded revision."],"solution":"Provide typed findings, isolate artifact ownership and evaluate the final fixture rather than accepting agreement."}
 references: [{"title":"Building effective agents","url":"https://www.anthropic.com/research/building-effective-agents","author":"Anthropic","type":"Primary source","version":"2024-12-19","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- A supervisor gives each worker a scoped task and owns the one merge step.
+- Workers can share the same blind spots, so agreement is not evidence. Judge the result with objective tests against a single-agent baseline.
+- Assign disjoint ownership before parallel work, and send short briefs with an artifact reference instead of full transcripts.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Two workers, one document"
+  nodes={[
+    { id: "doc", label: "Document", sub: "revision 7", col: 0, row: 0 },
+    { id: "coord", label: "Supervisor", sub: "assigns sections", col: 0, row: 1 },
+    { id: "w1", label: "Worker 1", sub: "cost section", col: 1, row: 0 },
+    { id: "w2", label: "Worker 2", sub: "risk section", col: 1, row: 2 },
+    { id: "merge", label: "Merge", sub: "check base revision", col: 2, row: 1 },
+    { id: "owner", label: "Section owner", sub: "summary conflict", col: 2, row: 2 },
+    { id: "publish", label: "Publish", sub: "revision 8", col: 3, row: 1 }
+  ]}
+  edges={[
+    { from: "doc", to: "coord" },
+    { from: "coord", to: "w1", label: "brief" },
+    { from: "coord", to: "w2", label: "brief" },
+    { from: "w1", to: "merge", label: "change + base" },
+    { from: "w2", to: "merge", label: "change + base" },
+    { from: "merge", to: "publish", label: "no overlap" },
+    { from: "merge", to: "owner", label: "same section" }
+  ]}
+  steps={[
+    { title: "One document, two tasks", text: "The document is at revision 7. One worker should update the cost section, and another the risk section.", nodes: ["doc"] },
+    { title: "Assign disjoint ownership", text: "The supervisor gives each worker an explicit role, a bounded input and its own section. Owning separate sections is what stops one write from erasing another.", nodes: ["coord"], edges: ["doc>coord"] },
+    { title: "Send a brief, not the transcript", text: "Sending a 4,000-token transcript to each of three workers would duplicate 12,000 input tokens before any work. Measure a 500-token brief per worker plus a shared artifact reference instead.", nodes: ["w1", "w2"], edges: ["coord>w1", "coord>w2"] },
+    { title: "Return proposals, not documents", text: "Each worker returns its proposed change together with the base revision it read, 7. If each saved the whole document, the second write could erase the first.", nodes: ["w1", "w2", "merge"], edges: ["w1>merge", "w2>merge"] },
+    { title: "Merge and verify", text: "The supervisor rejects any proposal built on a stale revision, merges the non-overlapping changes and verifies shared totals.", nodes: ["merge"] },
+    { title: "Publish one revision", text: "The merged result becomes revision 8, published once by the supervisor.", nodes: ["publish"], edges: ["merge>publish"] },
+    { title: "Send conflicts to an owner", text: "If both workers had changed the executive summary, the merge would stop on that conflict and send it to a designated owner.", nodes: ["owner"], edges: ["merge>owner"] },
+    { title: "Keep the worker artifacts", text: "Preserving each worker's proposal means a failed merge does not need to rerun both models. The final document is judged by objective tests, not by worker agreement.", nodes: ["w1", "w2", "merge"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Supervisor.** A coordinator that assigns tasks and merges worker results.
+A <Term>supervisor</Term> is a coordinator that assigns tasks and merges worker results.
 
 Multi-agent designs can use supervisor-worker, handoff or peer collaboration. Each worker needs an explicit role, bounded input, output contract and resource ownership. More workers create extra communication, latency and potentially correlated errors.
 
 ## Mechanism and worked example
 
 An implementer edits a local fixture; a reviewer checks the diff and tests and returns structured findings. The coordinator verifies findings against the source and applies a limited revision cycle. Two independent workers may both inherit the same model's blind spots; agreement is insufficient evidence of correctness.
+
+<Sequence
+  title="An implementer and reviewer under one coordinator"
+  actors={["Coordinator", "Implementer", "Reviewer", "Tests"]}
+  messages={[
+    { from: 0, to: 1, label: "Edit the local fixture" },
+    { from: 1, to: 0, label: "Diff" },
+    { from: 0, to: 2, label: "Diff and tests" },
+    { from: 2, to: 0, label: "Structured findings" },
+    { from: 0, to: 1, label: "Findings verified against source" },
+    { from: 1, to: 0, label: "Revised diff (bounded cycle)" },
+    { from: 0, to: 3, label: "Run objective tests" },
+    { from: 3, to: 0, label: "Pass", tone: "ok" }
+  ]}
+/>
+
+<Callout kind="pitfall" title="Agreement is not evidence">
+Two workers can inherit the same model's blind spots and agree on a wrong answer. Grade the final artifact with objective tests and compare against a single-agent baseline.
+</Callout>
 
 ## Failure modes and production relevance
 
@@ -41,7 +100,7 @@ Count communication cost too. Three workers each receiving a 4,000-token transcr
 
 ## Merge disjoint section edits safely
 
-Reject stale base revisions and conflicting edits to the same section while allowing nonoverlapping updates.
+Reject stale base revisions and conflicting edits to the same section while allowing nonoverlapping updates. The <Term>invariant</Term> to protect is that no accepted edit is silently lost in the merge.
 
 ```python
 def merge_edits(base_rev, doc, proposals):
@@ -68,6 +127,16 @@ else:
 ```
 
 <Lab id="case" lesson="D4.06" />
+
+<Cheatsheet
+  rows={[
+    ["One worker's edits vanish after another saves", "Assign disjoint sections and merge proposed changes instead of saving whole documents."],
+    ["A change made against an old revision gets merged", "Have workers return their base revision, and reject stale ones."],
+    ["Both workers agree but the result is wrong", "Grade the final artifact with objective tests and a single-agent baseline."],
+    ["Input token costs grow with every added worker", "Send a short task brief and a shared artifact reference instead of the full transcript."],
+    ["A failed merge means rerunning every worker", "Preserve worker artifacts so the merge can be retried without rerunning the models."]
+  ]}
+/>
 
 ## Summary
 

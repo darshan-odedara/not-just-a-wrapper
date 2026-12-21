@@ -13,9 +13,53 @@ quiz: [{"question":"What should an adapter do with unsupported features?","optio
 lab: {"task":"Implement fake and two provider adapters over one contract.","acceptance":["Test unsupported features, usage and terminal states.","Add a fallback policy with explicit reasons."],"solution":"Define immutable request and response dataclasses, typed event unions, capability flags and error categories. Build fixture adapters and contract tests first. Only then wire provider calls behind the same interface."}
 references: [{"title":"OpenAI function calling","url":"https://developers.openai.com/api/docs/guides/function-calling","author":"OpenAI","type":"Primary source","version":"Responses API, rolling","verifiedAt":"2026-12-19","status":"verified"},{"title":"Messages API","url":"https://platform.claude.com/docs/en/api/messages","author":"Anthropic","type":"Primary source","version":"API reference, rolling","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
+
+<KeyIdeas>
+
+- An adapter maps one typed internal contract onto each provider's protocol, without discarding meaningful guarantees.
+- Choose a route by tested capabilities and policy. If no route can honor a requirement, reject the request before sending data.
+- Fall back only for transient failures, never by dropping a constraint, and keep unknown usage unknown.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Routing a request that needs tools and a schema"
+  nodes={[
+    { id: "req", label: "Request", sub: "tools + schema", col: 0, row: 0 },
+    { id: "caps", label: "Capabilities", sub: "tested per version", col: 1, row: 0 },
+    { id: "policy", label: "Policy", sub: "region, data rules", col: 2, row: 0 },
+    { id: "route", label: "Route", sub: "selects “full”", col: 3, row: 0 },
+    { id: "adapter", label: "Adapter", sub: "provider protocol", col: 3, row: 1 },
+    { id: "normal", label: "Normalize", sub: "items, stop, usage", col: 2, row: 1 },
+    { id: "result", label: "Typed result", sub: "same for any route", col: 1, row: 1 },
+    { id: "reject", label: "Reject", sub: "before sending", col: 0, row: 1 },
+    { id: "fallback", label: "Fallback", sub: "transient errors", col: 3, row: 2 }
+  ]}
+  edges={[
+    { from: "req", to: "caps" },
+    { from: "caps", to: "policy" },
+    { from: "policy", to: "route" },
+    { from: "route", to: "adapter" },
+    { from: "adapter", to: "normal" },
+    { from: "normal", to: "result" },
+    { from: "caps", to: "reject", label: "no match" },
+    { from: "adapter", to: "fallback", label: "capacity error" }
+  ]}
+  steps={[
+    { title: "Classify the requirements", text: "A workflow needs schema-constrained tool proposals. The caller says so with requires_tools and requires_structured_output, plus any input modalities.", nodes: ["req"] },
+    { title: "Match tested capabilities", text: "The gateway looks for a route whose tested capabilities satisfy every requirement. Capabilities may vary by model version or API mode. The “fake” candidate has a schema but no tools, so it is skipped.", nodes: ["caps"], edges: ["req>caps"] },
+    { title: "Reject when nothing fits", text: "If no route matches, reject before sending data. A workflow that needs schema-constrained tool proposals cannot silently accept free text.", nodes: ["reject"], edges: ["caps>reject"] },
+    { title: "Check policy too", text: "Deployment, region and data policy are checked alongside model capability.", nodes: ["policy"], edges: ["caps>policy"] },
+    { title: "Pick the route", text: "The “full” candidate supports both tools and a schema, so the request goes there.", nodes: ["route"], edges: ["policy>route"] },
+    { title: "The adapter speaks the provider's protocol", text: "It maps internal messages, tool definitions and the model ID to the provider's request shape, and returns an async iterator over normalized events that supports cancellation.", nodes: ["adapter"], edges: ["route>adapter"] },
+    { title: "Normalize what comes back", text: "Build a list of content items, a stop category and optional usage. Keep the original stop label for diagnostics. A missing usage count stays unknown, not zero.", nodes: ["normal"], edges: ["adapter>normal"] },
+    { title: "Downstream sees one contract", text: "Callers get the same typed result from any route. The raw event type and provider IDs stay in trace metadata, subject to redaction.", nodes: ["result"], edges: ["normal>result"] },
+    { title: "Fall back only for transient failures", text: "A temporary capacity error may permit a secondary provider if policy allows. A rejected schema is a contract mismatch, and a fallback that drops it can introduce regressions.", nodes: ["fallback"], edges: ["adapter>fallback"] }
+  ]}
+/>
 
 ## Why isolate the provider
 
@@ -25,9 +69,17 @@ Define internal types for system instruction, user message, assistant response, 
 
 ## Negotiating capability
 
-The caller can specify requires_structured_output, requires_tools and input modalities. The gateway resolves a model route whose tested capabilities satisfy the requirements. Capabilities may vary by model version or API mode.
+The caller can specify requires_structured_output, requires_tools and input modalities. The gateway resolves a model route whose tested <Term term="Capability">capabilities</Term> satisfy the requirements. Capabilities may vary by model version or API mode.
 
 If a primary route fails because of a temporary capacity error, a policy might permit a secondary provider. If a route rejects a required schema, that is a contract mismatch rather than a generic transient failure. A fallback that drops an output constraint can introduce security and quality regressions.
+
+<Compare
+  title="Two failures that need different responses"
+  columns={[
+    { title: "Temporary capacity error", points: ["The route is briefly unable to serve", "A policy might permit a secondary provider", "The secondary must still meet every requirement"], verdict: "A transient failure" },
+    { title: "Required schema rejected", points: ["The route cannot honor the contract", "Dropping the constraint risks security and quality"], verdict: "A contract mismatch, not a transient error" }
+  ]}
+/>
 
 ## Worked example
 
@@ -50,7 +102,7 @@ assert select([Candidate("fake", False, True),
                Candidate("full", True, True)], True, True).name == "full"
 ```
 
-A practical adapter returns an async iterator over normalized events and supports cancellation. The raw event type and provider IDs should remain available in trace metadata, subject to redaction.
+A practical <Term>adapter</Term> returns an async iterator over normalized events and supports cancellation. The raw event type and provider IDs should remain available in trace metadata, subject to redaction.
 
 ## Contract tests
 
@@ -60,11 +112,34 @@ Create deterministic fixtures for a successful text response, tool proposal, mal
 
 Suppose one endpoint supplies separate text and tool events while another returns a single final object. Define a normalized result with a list of content items, a stop category and optional usage. Preserve the original stop label for diagnostics. A missing usage count stays unknown. Treating it as zero makes an outage in usage reporting look like a cost improvement.
 
+<Compare
+  title="Two endpoint shapes, one normalized result"
+  columns={[
+    { title: "Endpoint one", points: ["Separate text events", "Separate tool events"], verdict: "Many events per response" },
+    { title: "Endpoint two", points: ["A single final object"], verdict: "One event per response" },
+    { title: "Normalized result", points: ["A list of content items", "A stop category, plus the original label", "Optional usage, unknown when missing"], verdict: "What every caller sees", tone: "good" }
+  ]}
+/>
+
+<Callout kind="pitfall" title="Missing usage is not zero">
+When a provider omits a usage count, store it as unknown. Recording zero makes an outage in usage reporting look like a cost improvement.
+</Callout>
+
 Classify requirements before selecting a provider. A progress display may accept one final text event. A workflow requiring schema-constrained tool proposals cannot silently accept free text. Reject that route before sending data. Check deployment, region and data policy alongside model capability.
 
 Record a provider-independent test trace for a tool request followed by a final answer. Assert the same correlation between proposal and observation after normalization, allowing different event counts. Add a missing-final-event fixture. Both adapters should surface an incomplete result, even if some text was received.
 
 <Lab id="case" lesson="D5.02" />
+
+<Cheatsheet
+  rows={[
+    ["A fallback model returns free text instead of the schema", "Negotiate capabilities before routing, and reject a route that cannot honor a required feature before sending data."],
+    ["Cost dashboards show a sudden drop", "Check for missing usage counts recorded as zero. Keep unknown usage unknown."],
+    ["A schema rejection triggers retries on other providers", "Classify it as a contract mismatch, not a transient failure. Only capacity-type errors may fall back."],
+    ["Two adapters handle the same scenario differently", "Run the same semantic contract tests on both: text, tool proposal, malformed output, refusal, timeout and partial stream."],
+    ["Partial text is reported as a successful answer", "Add a missing-final-event fixture and require every adapter to surface an incomplete result."]
+  ]}
+/>
 
 ## Summary
 

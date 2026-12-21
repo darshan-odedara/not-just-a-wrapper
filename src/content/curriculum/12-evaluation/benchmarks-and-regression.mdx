@@ -13,15 +13,62 @@ quiz: [{"question":"What makes benchmark results comparable?","options":["Same t
 lab: {"task":"Build a small public-repo benchmark and release gate.","acceptance":["Pin source commits, dependencies and grader versions."],"solution":"Select holdout tasks, reproduce environment, record results under baseline and candidate, and fail gate on a declared regression rule."}
 references: [{"title":"SWE-bench","url":"https://arxiv.org/abs/2310.06770v3","author":"Jimenez et al.","type":"Primary source","version":"v3","verifiedAt":"2026-12-19","status":"verified","publishedAt":"10 Oct 2023"},{"title":"GAIA","url":"https://arxiv.org/abs/2311.12983v1","author":"Mialon et al.","type":"Primary source","version":"v1","verifiedAt":"2026-12-19","status":"verified","publishedAt":"21 Nov 2023"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- A benchmark is versioned tasks, environments and graders. Change any of them and the scores stop being comparable.
+- Publish the denominator. Setup failures count as failures in the end-to-end rate.
+- Reserve a private holdout that resembles production for release decisions. Tuning against a public leaderboard turns it into development data.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Two systems, one pinned task set"
+  nodes={[
+    { id: "tasks", label: "100 tasks", sub: "private holdout", col: 0, row: 0 },
+    { id: "env", label: "Pinned env", sub: "revision, image", col: 1, row: 0 },
+    { id: "a", label: "System A", sub: "70 of 100 solved", col: 2, row: 0 },
+    { id: "arate", label: "A rates", sub: "70% and 70%", col: 3, row: 0 },
+    { id: "b", label: "System B", sub: "10 setup failures", col: 2, row: 1 },
+    { id: "batt", label: "B attempted", sub: "68 / 90 = 75.6%", col: 3, row: 1 },
+    { id: "be2e", label: "B end-to-end", sub: "68 / 100 = 68%", col: 1, row: 1 },
+    { id: "report", label: "Report both", sub: "and each exclusion", col: 0, row: 1 }
+  ]}
+  edges={[
+    { from: "tasks", to: "env" },
+    { from: "env", to: "a" },
+    { from: "env", to: "b" },
+    { from: "a", to: "arate" },
+    { from: "b", to: "batt" },
+    { from: "b", to: "be2e" },
+    { from: "be2e", to: "report" }
+  ]}
+  steps={[
+    { title: "Start from a private task set", text: "The suite has 100 tasks that resemble production traffic. It was not used for prompt or harness tuning, and it is reserved for release decisions.", nodes: ["tasks"] },
+    { title: "Pin the environment", text: "Pin the repository revision, dependency image, test command and timeout. Both systems get the same budgets and environment.", nodes: ["env"], edges: ["tasks>env"] },
+    { title: "Run system A", text: "System A solves 70 of the 100 tasks.", nodes: ["a"], edges: ["env>a"] },
+    { title: "A's two rates agree", text: "A attempted every task, so its attempted rate and its end-to-end rate are both 70%.", nodes: ["arate"], edges: ["a>arate"] },
+    { title: "Run system B", text: "System B hits ten environment setup failures and solves 68 of the 90 tasks it attempted. Missing dependencies can look like model errors.", nodes: ["b"], edges: ["env>b"] },
+    { title: "B's attempted rate looks better", text: "Counting only attempted tasks, B scores 68/90 = 75.6%, ahead of A.", nodes: ["batt"], edges: ["b>batt"] },
+    { title: "B's end-to-end rate is lower", text: "When unavailable tasks count as failures, B scores 68/100 = 68%, behind A.", nodes: ["be2e"], edges: ["b>be2e"] },
+    { title: "Publish both, with reasons", text: "Both quantities matter. Report the denominator and the reason for each exclusion, instead of silently dropping setup failures.", nodes: ["report"], edges: ["be2e>report"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Benchmark.** Versioned tasks, environments and graders enabling repeated comparative evaluation.
+SWE-bench evaluates issue-resolution tasks in software repositories; GAIA targets general assistant problem solving involving practical information and tools. Public <Term term="Benchmark">benchmark</Term> scores can help compare methods but depend on task subset, model, harness, environment, grader and contamination. A production task-specific benchmark is usually needed.
 
-SWE-bench evaluates issue-resolution tasks in software repositories; GAIA targets general assistant problem solving involving practical information and tools. Public benchmark scores can help compare methods but depend on task subset, model, harness, environment, grader and contamination. A production task-specific benchmark is usually needed.
+<Compare
+  title="Two kinds of task set, two jobs"
+  columns={[
+    { title: "Public benchmark", points: ["Helps compare methods", "Score depends on subset, harness, environment and grader", "Repeated tuning against it turns it into development data"], verdict: "Context for comparing methods" },
+    { title: "Private task suite", points: ["Resembles production traffic", "Not used for prompt or harness tuning", "Reserved for release decisions"], verdict: "The basis for release decisions", tone: "good" }
+  ]}
+/>
 
 ## Mechanism and worked example
 
@@ -29,13 +76,29 @@ Run a selected repository task at an immutable commit with pinned dependencies a
 
 ## Failure modes and production relevance
 
-Avoid contamination by separating validation and held-out set, monitoring model updates and including fresh realistic fixtures. Pin infrastructure and isolate tasks, since missing dependencies can look like model errors. Regression gates should identify severe regressions even when averages improve.
+Avoid contamination by separating validation and held-out set, monitoring model updates and including fresh realistic <Term term="Fixture">fixtures</Term>. Pin infrastructure and isolate tasks, since missing dependencies can look like model errors. Regression gates should identify severe regressions even when averages improve.
+
+<Callout kind="pitfall" title="A tuned holdout is no longer a holdout">
+Repeated prompt tuning against a test set turns it into development data. Keep the release holdout separate from validation, and refresh it with realistic new fixtures.
+</Callout>
 
 ## Compare the same tasks under the same environment
 
 System A solves 70 of 100 tasks. B solves 68 of 90 attempted tasks after ten setup failures. B’s attempted success rate is 75.6%, but its end-to-end success is 68% when unavailable tasks count as failures. Both quantities matter. Publish the denominator and the reason for each exclusion.
 
 Pin the repository revision, dependency image, test command and timeout. For a coding task verify the initial failure and run unaffected tests after the patch. For an assistant task preserve the allowed tools and source snapshot where possible. Changing web content can invalidate the reference answer.
+
+<Flow
+  title="Running one coding task fairly"
+  direction="row"
+  steps={[
+    { label: "Pin the environment", note: "Revision, dependency image, test command, timeout." },
+    { label: "Verify the initial failure", note: "The task really is broken before the patch." },
+    { label: "Apply the patch", note: "Same budgets for baseline and candidate." },
+    { label: "Run unaffected tests too", note: "The fix must not break anything else." }
+  ]}
+  highlight={1}
+/>
 
 Keep a private task set that resembles production traffic and reserve it for release decisions. Repeated prompt tuning against a public leaderboard turns it into development data.
 
@@ -54,6 +117,16 @@ assert (b_attempted, b_e2e) == (0.756, 0.68)
 ```
 
 <Lab id="case" lesson="D8.05" />
+
+<Cheatsheet
+  rows={[
+    ["A candidate looks better only on attempted tasks", "Report end-to-end success with setup failures counted, plus the reason for each exclusion."],
+    ["Model errors turn out to be missing dependencies", "Pin the repository revision, dependency image, test command and timeout, and isolate tasks."],
+    ["Holdout scores keep creeping up", "Stop tuning against it. Separate validation from the held-out set and add fresh realistic fixtures."],
+    ["An assistant task's reference answer stops matching", "Preserve the allowed tools and source snapshot. Changing web content can invalidate the reference."],
+    ["The average improves but a severe case broke", "Make the regression gate flag severe regressions even when averages improve."]
+  ]}
+/>
 
 ## Summary
 

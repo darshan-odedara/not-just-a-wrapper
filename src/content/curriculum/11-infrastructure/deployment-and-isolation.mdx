@@ -13,13 +13,53 @@ quiz: [{"question":"What manages long-lived replicated Pods?","options":["Deploy
 lab: {"task":"Deploy a mock runtime locally with limits, health checks and a controlled rollout.","acceptance":["Verify readiness, termination and denied network or filesystem access."],"solution":"Build pinned images and local manifests; apply least privilege, health probes and limits; simulate a worker termination."}
 references: [{"title":"Deployments","url":"https://kubernetes.io/docs/concepts/workloads/controllers/deployment/","author":"Kubernetes","type":"Primary source","version":"v1.38 docs","verifiedAt":"2026-12-19","status":"verified"},{"title":"Network Policies","url":"https://kubernetes.io/docs/concepts/services-networking/network-policies/","author":"Kubernetes","type":"Primary source","version":"v1.38 docs","verifiedAt":"2026-12-19","status":"verified"},{"title":"Horizontal Pod Autoscaling","url":"https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/","author":"Kubernetes","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"},{"title":"Resource constraints","url":"https://docs.docker.com/engine/containers/resource_constraints/","author":"Docker","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- Long-lived deployments suit queue consumers; finite jobs suit bounded batch work.
+- Capacity planning covers the time to replace a worker and the spare capacity needed to drain the backlog it leaves behind.
+- Isolate workers from control services with egress limits, nonprivileged identities, read-only mounts and resource limits, and test that each is enforced.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Losing one of three workers"
+  nodes={[
+    { id: "arrive", label: "Arrivals", sub: "6 jobs per second", col: 0, row: 0 },
+    { id: "queue", label: "Queue", sub: "age is the signal", col: 1, row: 0 },
+    { id: "pool", label: "Worker pool", sub: "3 × 2 jobs/s", col: 2, row: 0 },
+    { id: "lost", label: "Worker lost", sub: "4 jobs/s served", col: 3, row: 0 },
+    { id: "replace", label: "Replacement", sub: "45 s to start", col: 3, row: 1 },
+    { id: "backlog", label: "Backlog", sub: "2/s × 45 s = 90", col: 2, row: 1 },
+    { id: "fourth", label: "Fourth worker", sub: "2 jobs/s spare", col: 1, row: 1 },
+    { id: "drain", label: "Drained", sub: "45 s more", col: 0, row: 1 }
+  ]}
+  edges={[
+    { from: "arrive", to: "queue" },
+    { from: "queue", to: "pool" },
+    { from: "pool", to: "lost", label: "one fails" },
+    { from: "lost", to: "replace" },
+    { from: "replace", to: "backlog", label: "meanwhile" },
+    { from: "backlog", to: "fourth", label: "scale on age" },
+    { from: "fourth", to: "drain", label: "90 ÷ 2/s" }
+  ]}
+  steps={[
+    { title: "Six jobs a second", text: "Jobs arrive at six per second. Each worker completes two per second.", nodes: ["arrive", "queue"], edges: ["arrive>queue"] },
+    { title: "Three workers, no spare", text: "Three workers match the mean arrival rate exactly. There is no spare capacity.", nodes: ["pool"], edges: ["queue>pool"] },
+    { title: "Lose one worker", text: "Two workers serve four jobs a second, so the queue grows by two jobs every second.", nodes: ["lost"], edges: ["pool>lost"] },
+    { title: "Wait for the replacement", text: "The replacement takes 45 seconds to start. A readiness probe keeps traffic off it until it is ready.", nodes: ["replace"], edges: ["lost>replace"] },
+    { title: "90 jobs pile up", text: "Two jobs a second for 45 seconds leaves a backlog of 90. Back at three workers, growth stops, but at this arrival rate the backlog never drains.", nodes: ["backlog"], edges: ["replace>backlog"] },
+    { title: "Add a fourth worker", text: "A fourth healthy worker gives two jobs a second of spare capacity. Scale on queue age and service time, not CPU alone.", nodes: ["fourth"], edges: ["backlog>fourth"] },
+    { title: "Drain the backlog", text: "90 jobs at two spare jobs a second clear in another 45 seconds.", nodes: ["drain"], edges: ["fourth>drain"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Deployment.** Versioned runtime configuration and execution resources running a workload.
+A <Term>deployment</Term> is versioned runtime configuration and execution resources running a workload.
 
 Container images package application dependencies. Kubernetes deployments maintain long-running replica sets; jobs suit bounded batch tasks. Resource requests inform scheduling, limits constrain supported resources and probes report health. Secrets need appropriate delivery and access controls. Network policies constrain allowed traffic when enforced by the cluster's network plugin.
 
@@ -31,17 +71,32 @@ A runtime with workers processing two jobs each needs 10 concurrent slots for a 
 
 Separate worker trust domains from control services. Apply egress restrictions, nonprivileged identities, read-only mounts and resource limits. Test graceful termination, rolling deployment and recovery. Begin with local reproducible deployments.
 
+<Stack
+  title="Isolation around one worker"
+  layers={[
+    { label: "Trust domain", value: "separate from control services", note: "Workers do not share a trust domain with the services that control them." },
+    { label: "Network", value: "egress restricted", note: "Network policies only apply when the cluster’s network plugin enforces them." },
+    { label: "Identity", value: "nonprivileged", note: "The worker runs without privileged rights." },
+    { label: "Filesystem", value: "read-only mounts", note: "Mounted paths cannot be written." },
+    { label: "Resources", value: "requests and limits", note: "Requests inform scheduling; limits constrain supported resources." }
+  ]}
+/>
+
 ## Size a worker pool for startup delay
 
 Six jobs arrive each second. Each worker completes two per second. Three workers match the mean with no spare capacity. Losing one grows the queue by two per second. If replacement takes 45 seconds, 90 jobs accumulate. Returning to three workers stops growth but cannot drain the backlog at that arrival rate.
 
 A fourth healthy worker provides two jobs per second of spare capacity, clearing the backlog in another 45 seconds. Scale on queue age and service time alongside resource utilization. A worker waiting on a provider can have low CPU while its queue grows.
 
+<Callout kind="pitfall" title="Low CPU is not spare capacity">
+A worker waiting on a provider uses little CPU while its queue grows. Scale on queue age and service time alongside resource utilization.
+</Callout>
+
 Use a long-lived deployment for queue consumers or finite jobs for bounded work. Drain consumers before termination, retain unacknowledged work for recovery and test that the deployed network policy is actually enforced.
 
 ## Size a worker pool for recovery
 
-Calculate backlog growth during worker replacement and the drain time with spare capacity.
+Calculate backlog growth during worker replacement and the drain time with spare capacity. The <Term>fixture</Term> fixes the arrival rate, the rate per worker and the replacement time, so the arithmetic can be asserted.
 
 ```python
 arrival_per_s = 6
@@ -57,6 +112,16 @@ assert drain_s == 45.0
 ```
 
 <Lab id="case" lesson="D7.06" />
+
+<Cheatsheet
+  rows={[
+    ["The queue keeps growing after a failed worker is replaced", "Add spare capacity. Back at the mean rate, the backlog cannot drain."],
+    ["Autoscaling does not react while jobs pile up", "Scale on queue age and service time, not CPU alone."],
+    ["Traffic reaches a pod that is still starting", "Add a readiness probe so traffic is routed only once the pod is ready."],
+    ["Work disappears during a rollout", "Drain consumers before termination and retain unacknowledged work for recovery."],
+    ["A worker reaches hosts it should not", "Apply egress network policies and test that the cluster actually enforces them."]
+  ]}
+/>
 
 ## Summary
 

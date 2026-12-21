@@ -13,21 +13,70 @@ quiz: [{"question":"What changes during ordinary inference?","options":["Model w
 lab: {"task":"Compare candidate models for invoice extraction, repository coding and document retrieval on a small labeled dataset.","acceptance":["Choose an appropriate model family for each task.","Record candidate versions, latency, output quality and deployment constraints.","Use at least five representative fixtures per task and justify your choice."],"solution":"Use a structured generator for invoices, a coding-capable generator with a sandboxed test loop for code, and an embedding encoder plus ranking evaluation for retrieval. Measure exact field accuracy, test pass rate and recall@k, respectively. Apply latency and licensing constraints before comparing quality."}
 references: [{"title":"Transformer architectures","url":"https://huggingface.co/learn/llm-course/chapter1/6","author":"Hugging Face","type":"Course","version":"Online edition","verifiedAt":"2026-12-19","status":"verified"},{"title":"Model Cards","url":"https://huggingface.co/docs/hub/model-cards","author":"Hugging Face","type":"Documentation","version":"Online edition","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- A foundation model is a learned numerical function. Training changes its parameters. Ordinary inference keeps them fixed and only the activations change.
+- Application state, such as messages, permissions and prior actions, lives outside the model, in your system.
+- Choose the model family by its output contract, and prove fit with a task-specific evaluation, not parameter count or training loss.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="From training data to a served request"
+  nodes={[
+    { id: "data", label: "Data", sub: "select, filter", col: 0, row: 0 },
+    { id: "pretrain", label: "Pretrain", sub: "predict next token", col: 1, row: 0 },
+    { id: "post", label: "Post-train", sub: "instructions, prefs", col: 2, row: 0 },
+    { id: "eval", label: "Evaluate", sub: "accuracy, latency", col: 3, row: 0 },
+    { id: "package", label: "Package", sub: "weights + tokenizer", col: 3, row: 1 },
+    { id: "infer", label: "Inference", sub: "weights fixed", col: 2, row: 1 },
+    { id: "app", label: "Application", sub: "state + auth", col: 1, row: 1 }
+  ]}
+  edges={[
+    { from: "data", to: "pretrain" },
+    { from: "pretrain", to: "post" },
+    { from: "post", to: "eval" },
+    { from: "eval", to: "package" },
+    { from: "package", to: "infer" },
+    { from: "app", to: "infer", label: "fresh context" }
+  ]}
+  steps={[
+    { title: "Collect and prepare data", text: "Large datasets are selected, filtered and tokenized. Data quality, language coverage and duplication all affect what the model can later do.", nodes: ["data"] },
+    { title: "Pretrain on the next token", text: "For the row “A parcel arrived”, the model predicts “parcel” from “A”, then “arrived” from “A parcel”. A mask hides later tokens, so both positions train together.", nodes: ["pretrain"], edges: ["data>pretrain"] },
+    { title: "Lower the loss", text: "Assigning the target probability 0.25 costs about 1.386 units of loss. Raising it to 0.5 cuts the loss to 0.693. Gradient descent adjusts shared parameters to lower the average over many examples.", nodes: ["pretrain"] },
+    { title: "Post-train for behavior", text: "Instruction examples and preference or reward-based optimization adapt the model for conversations, tools or other tasks. This is what separates an instruction-tuned model from a base model.", nodes: ["post"], edges: ["pretrain>post"] },
+    { title: "Evaluate before release", text: "Measure accuracy, robustness, safety, memory and latency. A lower training loss alone does not establish performance on new inputs.", nodes: ["eval"], edges: ["post>eval"] },
+    { title: "Package or host", text: "Publish the tokenizer, model configuration and license, or deploy the model behind a managed API.", nodes: ["package"], edges: ["eval>package"] },
+    { title: "Serve a request", text: "Your application and inference server serialize messages, tokenize them, run the network and sample tokens. Activations change with each input. The weights ordinarily stay fixed.", nodes: ["infer"], edges: ["package>infer"] },
+    { title: "Keep state outside the model", text: "Messages, permissions, prior actions and artifacts live in the application, which supplies a fresh context on every call. Changing the model is a release that needs regression measurements.", nodes: ["app", "infer"], edges: ["app>infer"] }
+  ]}
+/>
+
 ## From a program to a learned function
 
-A conventional backend function follows rules written in source code. A foundation model is a numerical function whose parameters were learned from data. For language generation, its input is a sequence of token IDs and its output is a distribution over the next token. The model never receives an HTTP request in that mathematical form. Your application and inference server serialize messages, tokenize them, run the network, sample tokens and return a response.
+A conventional backend function follows rules written in source code. A foundation model is a numerical function whose <Term>parameters</Term> were learned from data. For language generation, its input is a sequence of token IDs and its output is a distribution over the next token. The model never receives an HTTP request in that mathematical form. Your application and <Term>inference</Term> server serialize messages, tokenize them, run the network, sample tokens and return a response.
 
 The parameters are numbers arranged in tensors (multidimensional arrays). The architecture specifies how these arrays interact. Activations are intermediate values produced for a particular input. Application state includes messages, permissions, prior actions and artifacts stored outside the model.
+
+<Stack
+  title="What one request touches, from outside in"
+  layers={[
+    { label: "Application state", value: "messages, permissions", note: "Prior actions and artifacts too. Stored outside the model." },
+    { label: "Token IDs", value: "[ID, ID, ID, …]", note: "The serialized, tokenized input the network actually receives." },
+    { label: "Activations", value: "per input", note: "Intermediate values computed for this request only." },
+    { label: "Parameters", value: "learned tensors", note: "Fixed during ordinary inference." }
+  ]}
+/>
 
 ## How a model acquires capabilities
 
 1. **Collect and prepare data.** Select, filter and tokenize large datasets. Data quality, language coverage and duplication affect capabilities.
 2. **Pretrain.** For a causal language model, predict each next token given preceding tokens. Cross-entropy penalizes low probability assigned to the actual token. Gradient descent adjusts parameters to reduce average loss.
-3. **Post-train.** Supervised instruction examples and preference or reward-based optimization can improve behavior for conversations, tools or other tasks. Training objectives vary by model.
+3. **Post-train.** In <Term>post-training</Term>, supervised instruction examples and preference or reward-based optimization can improve behavior for conversations, tools or other tasks. Training objectives vary by model.
 4. **Evaluate and package.** Measure accuracy, robustness, safety, memory requirements and latency. Publish the tokenizer, model configuration and license or deploy a managed API.
 5. **Infer.** Supply a fresh context, execute the learned function and sample or otherwise decode outputs. Ordinarily the weights stay fixed.
 
@@ -48,6 +97,18 @@ These categories overlap. An instruction model can be multimodal and support rea
 An invoice service has 100 labeled invoices. Model A extracts 93 correctly in 850 ms and B extracts 89 in 300 ms. If the service requires at least 90% exact extraction accuracy, B is infeasible under this experiment. A still needs an uncertainty estimate and holdout tests before deployment. An embedding model would be better used to retrieve similar invoices than to generate the structured extraction.
 
 Hosted inference reduces maintenance of GPU workers and serving software. Open-weight deployment can offer more control over infrastructure and weights, while exposing you to GPU, throughput, model licensing and patching decisions. Check licenses for both weights and applicable code. Open weights do not automatically carry unrestricted commercial permissions.
+
+<Compare
+  title="Two ways to deploy a model"
+  columns={[
+    { title: "Hosted inference", points: ["Called through a managed API", "Less GPU worker maintenance", "Less serving software to maintain"], verdict: "Less to operate" },
+    { title: "Open-weight deployment", points: ["More control over infrastructure and weights", "You own GPU, throughput and patching decisions", "Weights and code licenses both apply"], verdict: "More control, more decisions" }
+  ]}
+/>
+
+<Callout kind="pitfall" title="Open weights are not a license">
+Open weights do not automatically carry unrestricted commercial permissions. Check the license for the weights and for any applicable code before deploying.
+</Callout>
 
 ## Production relevance
 
@@ -79,6 +140,16 @@ print(round(loss([0.25, 0.5]), 4))
 ```
 
 <Lab id="lifecycle" />
+
+<Cheatsheet
+  rows={[
+    ["The model continues your prompt instead of following it", "You may be calling a base model. Use an instruction-tuned model with its own chat template."],
+    ["Training loss fell but real inputs still fail", "Evaluate on representative held-out inputs. A lower training loss alone does not establish task accuracy."],
+    ["The fastest candidate misses the accuracy floor", "Treat it as infeasible. Apply the hard requirement first, as with model B at 89 of 100 invoices."],
+    ["Behavior changed after a model upgrade", "Treat the change as a release. Version model, tokenizer, prompt configuration and evaluation data together and rerun regressions."],
+    ["A ticket classifier scores well but fails on new customers", "Hold out entire customers to catch a model that memorized customer names as category shortcuts."]
+  ]}
+/>
 
 ## Summary
 

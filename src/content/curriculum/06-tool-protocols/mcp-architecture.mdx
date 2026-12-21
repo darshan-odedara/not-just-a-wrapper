@@ -13,13 +13,54 @@ quiz: [{"question":"What does an MCP server expose?","options":["Tools, resource
 lab: {"task":"Build a local read-only MCP server and client using a pinned revision or clearly labeled mock protocol fixture.","acceptance":["Discover and invoke a single read-only tool.","Record exact protocol and SDK version and reject incompatible requests."],"solution":"Use the official schema and local sample server for the selected revision. Keep a fake server fixture for contract tests and deny unsupported or unauthorized requests."}
 references: [{"title":"MCP specification","url":"https://modelcontextprotocol.io/specification/2026-07-28","author":"MCP project","type":"Primary source","version":"2026-07-28","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- A host runs one client connection per server. Servers expose tools, resources and prompts, and the host decides what the model sees and what runs.
+- Pin a protocol revision. In 2026-07-28, every request carries its version and capabilities; older revisions negotiate them once with initialize.
+- A tool name is not an identity. Route by server and tool together, and authorize each server separately.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Two servers, one tool name"
+  nodes={[
+    { id: "model", label: "Model", sub: "proposes a choice", col: 0, row: 0 },
+    { id: "host", label: "Host", sub: "policy + mapping", col: 1, row: 0 },
+    { id: "calc", label: "Calendar client", sub: "calendar grant", col: 2, row: 0 },
+    { id: "cals", label: "Calendar server", sub: "search: meetings", col: 3, row: 0 },
+    { id: "result", label: "Labeled results", sub: "tagged by source", col: 0, row: 1 },
+    { id: "deny", label: "Denied", sub: "no document grant", col: 1, row: 1 },
+    { id: "docc", label: "Document client", sub: "separate check", col: 2, row: 1 },
+    { id: "docs", label: "Document server", sub: "search: reports", col: 3, row: 1 }
+  ]}
+  edges={[
+    { from: "model", to: "host", label: "proposal" },
+    { from: "host", to: "calc", label: "calendar search" },
+    { from: "calc", to: "cals" },
+    { from: "host", to: "docc", label: "file lookup" },
+    { from: "docc", to: "docs" },
+    { from: "host", to: "deny" },
+    { from: "host", to: "result" }
+  ]}
+  steps={[
+    { title: "One host, two servers", text: "A desktop host connects to a calendar server and a document server. It keeps one client connection per server.", nodes: ["host", "calc", "docc"] },
+    { title: "Both advertise search", text: "Discovery returns a tool named search from each server. A bare name cannot tell a calendar search from a document search, so the host maps each displayed choice to its owning server.", nodes: ["cals", "docs", "host"] },
+    { title: "The model proposes, the host decides", text: "The model sees the discovered choices and proposes one. Execution and policy stay in the trusted host and server.", nodes: ["model", "host"], edges: ["model>host"] },
+    { title: "Route by server and tool", text: "The host resolves the choice to (calendar, search), checks it against the calendar-scoped grant and forwards it through the calendar client.", nodes: ["calc", "cals"], edges: ["host>calc", "calc>cals"] },
+    { title: "A calendar entry mentions a file", text: "Resolving that file takes a separate document authorization check. A successful calendar read confers no document access.", nodes: ["host", "docc"], edges: ["host>docc"] },
+    { title: "No grant, no call", text: "With only the calendar grant, a call to (documents, search) is denied, as in the fixture below.", nodes: ["deny"], edges: ["host>deny"] },
+    { title: "With its own grant, the call goes through", text: "If the document check passes, the request travels through the document client to its own server.", nodes: ["docc", "docs"], edges: ["docc>docs"] },
+    { title: "Keep results labeled", text: "Returned content stays labeled by source when the host composes the next model request.", nodes: ["result"], edges: ["host>result"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**MCP.** Model Context Protocol, a standardized interface between applications and context/tool servers.
+<Term>MCP</Term> (Model Context Protocol) is a standardized interface between applications and context and tool servers.
 
 MCP lets a host manage access to external capabilities through clients that communicate with servers. Servers can expose tools, resources and prompts. The host integrates discovered capabilities into its model and user interfaces, manages identity and permission policy, and invokes approved requests.
 
@@ -27,13 +68,21 @@ MCP lets a host manage access to external capabilities through clients that comm
 
 The current revision, 2026-07-28, differs materially from the 2025-11-25 and earlier handshake-based revisions. Modern requests carry protocol version, client information and capabilities as metadata on each request. Legacy clients establish these via initialize and a later initialized notification. Select a pinned protocol revision before implementing.
 
+<Compare
+  title="Where version and capabilities travel"
+  columns={[
+    { title: "Modern revision (2026-07-28)", points: ["Protocol version, client information and capabilities ride as metadata on each request", "No separate handshake step"], verdict: "Context travels with every request" },
+    { title: "Legacy revisions (2025-11-25 and earlier)", points: ["An initialize request establishes session capabilities", "A later initialized notification completes the handshake"], verdict: "Context is set once per session" }
+  ]}
+/>
+
 ## Worked example and failure modes
 
 An IDE host can connect to a read-only project documentation server and a separate issue-tracker server. The host's client checks version compatibility and capability metadata, discovers tools, validates a lookup request and forwards it to the selected server. The model receives results, while execution and policy remain in the trusted host and server.
 
 ## Production practice
 
-Use the official schema and local sample server for the selected revision. Keep a fake server fixture for contract tests and deny unsupported or unauthorized requests.
+Use the official schema and local sample server for the selected revision. Keep a fake server fixture for <Term term="Contract">contract</Term> tests and deny unsupported or unauthorized requests.
 
 ## Draw the ownership boundary
 
@@ -42,6 +91,21 @@ A desktop host connects to a calendar server and a document server. Both adverti
 Give the calendar client a calendar-scoped grant. When a calendar entry mentions a file, resolve the file through a separate document authorization check. A successful calendar read confers no document access. Keep returned content labeled by source when composing the next model request.
 
 Trace discovery, selection and invocation separately. In the modern revision, request metadata identifies the caller’s protocol context. In a legacy connection, initialization establishes session capabilities. Neither mechanism expresses the end user's approval for an individual write.
+
+<Flow
+  title="Three stages to trace separately"
+  direction="row"
+  steps={[
+    { label: "Discovery", note: "Each server lists its tools. Keep the owning server with every name." },
+    { label: "Selection", note: "The model proposes a displayed choice. The host maps it to a server and tool." },
+    { label: "Invocation", note: "The host checks that server's grant, then forwards the request." }
+  ]}
+  highlight={2}
+/>
+
+<Callout kind="pitfall" title="Version metadata is not approval">
+Request metadata, or a legacy initialization, says which protocol context a caller uses. Neither one approves an individual write for the end user.
+</Callout>
 
 ## Resolve duplicate tool names
 
@@ -64,6 +128,16 @@ assert invoke("documents", "search", grants) == "denied"
 ```
 
 <Lab id="protocol" />
+
+<Cheatsheet
+  rows={[
+    ["A call reaches the wrong server's search", "Route by the server and tool pair, and map each displayed choice to its owning server."],
+    ["A calendar grant opens documents", "Resolve files mentioned in calendar entries through a separate document authorization check."],
+    ["Client and server disagree on the handshake", "Pin one revision: 2026-07-28 uses per-request metadata, older revisions use initialize."],
+    ["The model cannot tell where content came from", "Keep returned content labeled by source when composing the next model request."],
+    ["Unsupported requests reach a server", "Deny unsupported or unauthorized requests, and run contract tests against a fake server fixture."]
+  ]}
+/>
 
 ## Summary
 

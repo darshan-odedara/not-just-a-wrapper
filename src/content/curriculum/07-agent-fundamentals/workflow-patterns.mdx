@@ -13,13 +13,53 @@ quiz: [{"question":"What defines a join?","options":["A transition combining bra
 lab: {"task":"Implement sequential, conditional and parallel nodes with fake asynchronous functions.","acceptance":["Verify join semantics, cancellation and exception propagation."],"solution":"Represent node dependencies and require successful prerequisites before scheduling; use an explicit failure policy and concurrency bound."}
 references: [{"title":"Building effective agents","url":"https://www.anthropic.com/research/building-effective-agents","author":"Anthropic","type":"Primary source","version":"2024-12-19","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- Five patterns recur: prompt chaining, routing, parallelization, orchestrator-worker and evaluator-optimizer loops.
+- Running independent branches in parallel cuts latency to the slowest branch, but a join still waits for every result it requires.
+- The join contract decides whether a partial result is meaningful. A missing value gets an explicit status, never a made-up zero.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="A checkout quote through a parallel join"
+  nodes={[
+    { id: "router", label: "Router", sub: "100 ms", col: 0, row: 1 },
+    { id: "inventory", label: "Inventory", sub: "400 ms check", col: 1, row: 0 },
+    { id: "price", label: "Price", sub: "700 ms check", col: 1, row: 2 },
+    { id: "join", label: "Join", sub: "requires both", col: 2, row: 1 },
+    { id: "avail", label: "Availability", sub: "inventory alone", col: 3, row: 0 },
+    { id: "format", label: "Formatter", sub: "150 ms", col: 3, row: 1 },
+    { id: "timeout", label: "Timeout", sub: "price missing", col: 3, row: 2 }
+  ]}
+  edges={[
+    { from: "router", to: "inventory" },
+    { from: "router", to: "price" },
+    { from: "inventory", to: "join" },
+    { from: "price", to: "join" },
+    { from: "join", to: "format", label: "both arrived" },
+    { from: "join", to: "avail", label: "partial ok" },
+    { from: "join", to: "timeout", label: "price > 500 ms" }
+  ]}
+  steps={[
+    { title: "The router picks the path", text: "A router takes 100 ms and launches the reads a checkout quote needs.", nodes: ["router"] },
+    { title: "Launch two independent reads", text: "The inventory check (400 ms) and the price check (700 ms) do not depend on each other, so they run in parallel under a bounded concurrency limit.", nodes: ["inventory", "price"], edges: ["router>inventory", "router>price"] },
+    { title: "The join waits for both", text: "A join combines the outcomes of several branches. This one requires both results, so it waits for the slower 700 ms price check.", nodes: ["join"], edges: ["inventory>join", "price>join"] },
+    { title: "Format the quote", text: "The formatter takes 150 ms. The critical path is 100 + 700 + 150 = 950 ms before overhead, against 1,350 ms if every step ran in sequence.", nodes: ["format"], edges: ["join>format"] },
+    { title: "Give the price branch a deadline", text: "Now the price branch must finish within 500 ms. It needs 700 ms, so it ends with an explicit timeout status and price listed as missing.", nodes: ["price", "timeout"], edges: ["join>timeout"] },
+    { title: "Partial can be fine for availability", text: "Inventory alone may be enough to answer an availability question. A checkout quote is not, so its join contract requires both branches.", nodes: ["avail"], edges: ["join>avail"] },
+    { title: "Never fake the missing value", text: "Keep success, timeout and cancellation as separate states. Encoding the missing price as zero would produce a quote that looks valid and is wrong.", nodes: ["timeout"] },
+    { title: "Count each branch once", text: "Store each branch result immutably under its branch ID, so a redelivered result cannot satisfy the join twice. Tracing outstanding dependencies tells a slow branch from a lost callback.", nodes: ["join"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Join.** A transition combining outcomes from multiple branches.
+A <Term>join</Term> is a transition combining outcomes from multiple branches.
 
 Prompt chaining passes one step's result to the next. Routing selects one specialized path. Parallelization executes independent steps together. An orchestrator-worker pattern assigns tasks to specialized processors. Evaluator-optimizer loops check a result and request bounded improvements.
 
@@ -31,13 +71,25 @@ A graph with extraction and policy lookup in parallel can join only after both p
 
 Parallel branches need bounded concurrency and independent writes or deterministic merges. Evaluator loops need objective acceptance criteria, max iterations and a baseline; a model judge may disagree with actual business rules.
 
+<Callout kind="pitfall" title="An evaluator loop needs a stopping rule">
+Without objective acceptance criteria and a maximum number of iterations, an evaluator loop may never terminate. Keep a baseline too, because a model judge can disagree with the actual business rules.
+</Callout>
+
 ## Calculate the critical path of a join
 
 A router takes 100 ms, then launches a 400 ms inventory check and a 700 ms price check. A final formatter takes 150 ms. Sequential execution takes 1,350 ms. With parallel reads and a join that requires both, the critical path is 100 + 700 + 150 = 950 ms before overhead.
 
+<Compare
+  title="Same four steps, two schedules"
+  columns={[
+    { title: "Sequential", points: ["Router: 100 ms", "Inventory 400 ms, then price 700 ms", "Formatter: 150 ms"], verdict: "1,350 ms in total" },
+    { title: "Parallel reads with a join", points: ["Router: 100 ms", "Inventory and price together: the slower takes 700 ms", "Formatter: 150 ms"], verdict: "950 ms before overhead", tone: "good" }
+  ]}
+/>
+
 Now give the price branch a 500 ms deadline. Returning inventory alone may be acceptable for availability, but a checkout quote requires both branches. Encode that difference in the join contract. Preserve separate success, timeout and cancellation states. Never encode missing price as zero.
 
-Use an immutable branch result keyed by branch ID so redelivery does not satisfy the join twice. Trace the join’s outstanding dependencies to distinguish a slow branch from a lost callback.
+Use an immutable branch result keyed by branch ID so redelivery does not satisfy the join twice. That makes “each branch counts once” an <Term>invariant</Term> of the join. Trace the join’s outstanding dependencies to distinguish a slow branch from a lost callback.
 
 ## Compute the join critical path
 
@@ -62,6 +114,16 @@ assert join_quote(100, 400, 700, 150, 500)["status"] == "timeout"
 <Lab id="case" lesson="D4.03" />
 
 <Lab id="workflow" lesson="D4.03" />
+
+<Cheatsheet
+  rows={[
+    ["The parallel version is no faster", "Check dependencies. Only independent, latency-bound branches gain from running together."],
+    ["A quote shows a price of zero", "Return an explicit timeout status that lists the missing branch, never a fabricated zero."],
+    ["A join completes twice after a redelivery", "Key immutable branch results by branch ID so a repeat cannot satisfy the join again."],
+    ["A run sits at the join and nobody knows why", "Trace outstanding dependencies to tell a slow branch from a lost callback."],
+    ["The evaluator loop keeps asking for improvements", "Set objective acceptance criteria and a maximum iteration count, and compare with a baseline."]
+  ]}
+/>
 
 ## Summary
 

@@ -13,15 +13,54 @@ quiz: [{"question":"Why pair tasks?","options":["Control task-difficulty differe
 lab: {"task":"Build a paired regression gate.","acceptance":["Test cases where aggregate success improves but severe errors worsen."],"solution":"Store task-level baseline/candidate outcomes and severity; compute paired deltas, uncertainty and declared threshold checks."}
 references: [{"title":"Demystifying evals for AI agents","url":"https://www.anthropic.com/research/demystifying-evals-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2026-01-09","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- Run baseline and candidate on the same tasks, changing nothing but the intended treatment.
+- Only the disagreements inform the direction of a difference. Report the uncertainty they leave, not just the net gain.
+- Declare thresholds and severe-failure rules before seeing candidate results, and judge severe regressions separately.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Deciding on 100 paired tasks"
+  nodes={[
+    { id: "gate", label: "Declare gate", sub: "before any result", col: 0, row: 0 },
+    { id: "run", label: "Run pairs", sub: "100 matched tasks", col: 1, row: 0 },
+    { id: "disc", label: "Disagreements", sub: "14 for, 6 against", col: 2, row: 0 },
+    { id: "score", label: "Score pairs", sub: "+1, −1 or 0", col: 3, row: 0 },
+    { id: "agree", label: "Agreements", sub: "70 pass, 10 fail", col: 1, row: 1 },
+    { id: "effect", label: "Paired effect", sub: "mean +0.08", col: 3, row: 1 },
+    { id: "interval", label: "Interval", sub: "−0.007 to 0.167", col: 3, row: 2 },
+    { id: "decide", label: "Decide", sub: "apply the gate", col: 2, row: 2 }
+  ]}
+  edges={[
+    { from: "gate", to: "run" },
+    { from: "run", to: "disc" },
+    { from: "run", to: "agree" },
+    { from: "disc", to: "score" },
+    { from: "score", to: "effect" },
+    { from: "effect", to: "interval" },
+    { from: "interval", to: "decide" }
+  ]}
+  steps={[
+    { title: "Declare the gate first", text: "Before looking at candidate results, write down the tolerated regression and the severe-failure rules, for example no security regressions and a bounded p95 or cost increase.", nodes: ["gate"] },
+    { title: "Run both systems on the same tasks", text: "Baseline and candidate each run the same 100 tasks under the same model, environment and budgets, except for the intended treatment.", nodes: ["run"], edges: ["gate>run"] },
+    { title: "Agreements carry no direction", text: "Both systems pass 70 tasks and both fail ten. These 80 pairs say nothing about which system is better.", nodes: ["agree"], edges: ["run>agree"] },
+    { title: "Count the disagreements", text: "The candidate alone passes 14 tasks and the baseline alone passes six. Success moves from 76% to 84%, but only these 20 pairs inform the direction.", nodes: ["disc"], edges: ["run>disc"] },
+    { title: "Score each pair", text: "Give each pair +1 where only the candidate passes, −1 where only the baseline passes and zero otherwise.", nodes: ["score"], edges: ["disc>score"] },
+    { title: "Estimate the paired effect", text: "The mean of the scores is 0.08. The sample variance is (20 − 100 × 0.08²)/99 ≈ 0.196, so the standard error is about 0.044.", nodes: ["effect"], edges: ["score>effect"] },
+    { title: "Read the interval", text: "A rough normal interval spans about −0.007 to 0.167. The gain is promising but still includes plausible small losses.", nodes: ["interval"], edges: ["effect>interval"] },
+    { title: "Apply the declared gate", text: "Decide against the rules written in step one. Severe regressions are judged separately against hard criteria, never averaged into the mean.", nodes: ["decide"], edges: ["interval>decide"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Paired comparison.** An experiment applying two configurations to the same task units.
-
-A paired design reduces variation due to task difficulty. Run baseline and candidate on matched task fixtures under the same model, environment and budgets except the intended treatment. Randomize order where feasible and predefine primary and secondary metrics.
+A <Term term="Paired comparison">paired design</Term> reduces variation due to task difficulty. Run baseline and candidate on matched task <Term term="Fixture">fixtures</Term> under the same model, environment and budgets except the intended treatment. Randomize order where feasible and predefine primary and secondary metrics.
 
 ## Mechanism and worked example
 
@@ -30,6 +69,18 @@ In 100 paired tasks, candidate improves 18 and regresses 10, yielding net +8 per
 ## Failure modes and production relevance
 
 Avoid choosing success criteria only after seeing results. A release gate can require no security regressions, acceptable quality uncertainty and bounded p95/cost increase. Report sample composition, leakage checks and limitations.
+
+<Compare
+  title="Two ways to treat a severe regression"
+  columns={[
+    { title: "Average it in", points: ["Folded into the mean success rate", "A net gain can hide it", "Rare categories disappear in the aggregate"], verdict: "Severe failures go unseen", tone: "bad" },
+    { title: "Hard criterion", points: ["Evaluated separately from the mean", "For example: no security regressions", "Fails the gate even when aggregate success improves"], verdict: "Severe failures stay visible", tone: "good" }
+  ]}
+/>
+
+<Callout kind="pitfall" title="Thresholds chosen after the results">
+A threshold picked after seeing the candidate's numbers can be set to ensure a pass. Define gate thresholds before examining candidate results.
+</Callout>
 
 ## Runnable Python fixture
 
@@ -58,6 +109,16 @@ When tasks share a customer or repository, resample whole independent groups. Pr
 <Lab id="case" lesson="M12.X01" />
 
 <Lab id="stats" />
+
+<Cheatsheet
+  rows={[
+    ["The candidate wins on average but a security case broke", "Evaluate severe regressions separately against hard criteria instead of averaging them in."],
+    ["The gate threshold moved after results came in", "Declare primary metrics, tolerated regression and severe-failure rules before looking at candidate results."],
+    ["A net gain of a few points may be noise", "Estimate the paired difference from the discordant pairs with a task-level bootstrap or a suitable paired test."],
+    ["The interval is too narrow for related tasks", "When tasks share a customer or repository, resample whole independent groups."],
+    ["A rare but important category looks fine overall", "Stratify the results so rare categories are visible on their own."]
+  ]}
+/>
 
 ## Summary
 

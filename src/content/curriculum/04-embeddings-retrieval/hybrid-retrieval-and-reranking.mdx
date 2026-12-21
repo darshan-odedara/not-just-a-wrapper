@@ -13,27 +13,77 @@ quiz: [{"question":"What does RRF combine?","options":["Ranks from multiple list
 lab: {"task":"Compare sparse, dense and hybrid ranks on labeled queries.","acceptance":["Calculate RRF with one-based ranks.","Measure candidate recall and final rank quality."],"solution":"Create two rank lists per query, deduplicate IDs, accumulate reciprocal terms in a dictionary, sort and rerank the top candidates. Compare all three modes against labels."}
 references: [{"title":"Reciprocal rank fusion","url":"https://www.elastic.co/docs/reference/elasticsearch/rest-apis/reciprocal-rank-fusion","author":"Elastic","type":"Primary source","version":"Online reference","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
+
+<KeyIdeas>
+
+- Sparse retrieval catches exact terms and dense retrieval catches related meaning. Hybrid retrieval collects candidates from both.
+- RRF fuses lists by rank, not raw score, so incompatible BM25 and cosine scales do not matter. A missing result adds zero.
+- A reranker only reorders the candidates it receives. Measure recall before reranking and precision after.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Fusing two lists, then reranking"
+  nodes={[
+    { id: "q", label: "Query", sub: "same access scope", col: 0, row: 0 },
+    { id: "lex", label: "Lexical list", sub: "A, then B", col: 1, row: 0 },
+    { id: "dense", label: "Dense list", sub: "C, then B", col: 1, row: 1 },
+    { id: "merge", label: "Dedupe by ID", sub: "A, B, C", col: 2, row: 0 },
+    { id: "rrf", label: "Fuse by rank", sub: "B: 2/62 wins", col: 3, row: 0 },
+    { id: "rerank", label: "Cross-encoder", sub: "query + finalist", col: 3, row: 1 },
+    { id: "out", label: "Final ranking", sub: "with citations", col: 2, row: 1 }
+  ]}
+  edges={[
+    { from: "q", to: "lex" },
+    { from: "q", to: "dense" },
+    { from: "lex", to: "merge" },
+    { from: "dense", to: "merge" },
+    { from: "merge", to: "rrf" },
+    { from: "rrf", to: "rerank", label: "bounded set" },
+    { from: "rerank", to: "out" }
+  ]}
+  steps={[
+    { title: "Send one query to both indexes", text: "Collect top-k candidates from the lexical and the dense index, under the same access constraints for both.", nodes: ["q"] },
+    { title: "The lexical list", text: "Sparse retrieval matches exact terms. Its list here is A, then B.", nodes: ["lex"], edges: ["q>lex"] },
+    { title: "The dense list", text: "Dense retrieval captures related meaning when the wording differs. Its list is C, then B.", nodes: ["dense"], edges: ["q>dense"] },
+    { title: "Deduplicate by stable ID", text: "Merge the lists by stable document or passage ID. If the indexes cut chunks differently, decide whether to combine evidence at document level first.", nodes: ["merge"], edges: ["lex>merge", "dense>merge"] },
+    { title: "Fuse by reciprocal rank", text: "With constant 60 and ranks starting at one, A and C each get 1/61. B is second in both lists, so it gets 2/62 ≈ 0.0323 and wins.", nodes: ["rrf"], edges: ["merge>rrf"] },
+    { title: "Absent means zero", text: "A is missing from the dense list, so that list adds nothing for it. Assigning a made-up third place would reward a result the system never saw.", nodes: ["rrf", "dense"] },
+    { title: "Rerank a bounded set", text: "A cross-encoder scores the original query together with each finalist. It is expensive, so give it a bounded number of candidates.", nodes: ["rerank"], edges: ["rrf>rerank"] },
+    { title: "Measure each stage", text: "Measure recall before reranking and precision or NDCG after. A reranker cannot promote a document that never reached its candidates.", nodes: ["out"], edges: ["rerank>out"] }
+  ]}
+/>
 
 ## Intuition and definitions
 
 Sparse retrieval handles exact terms; dense retrieval captures related meaning when wording differs. Hybrid retrieval combines evidence from both. Reranking then applies a stronger scoring model to a small candidate set.
 
-**RRF.** Reciprocal rank fusion, a method of combining ranked result lists.
-
 ## Mechanism
 
-Collect top-k candidates from lexical and dense indexes under the same access constraints. Merge by stable document or passage IDs. RRF assigns each result sum(1/(k+rank)) across lists using ranks starting at one. Missing results contribute zero. A cross-encoder receives a query-document pair and estimates relevance jointly; it is expensive enough to use over fewer candidates.
+Collect top-k candidates from lexical and dense indexes under the same access constraints. Merge by stable document or passage IDs. <Term>RRF</Term> assigns each result sum(1/(k+rank)) across lists using ranks starting at one. Missing results contribute zero. A cross-encoder receives a query-document pair and estimates relevance jointly; it is expensive enough to use over fewer candidates.
 
 ## Worked engineering example
 
 With k=60, passage P ranked 1 and 5 gets 1/61+1/65≈0.03178. Passage Q ranked 2 on only one list gets 1/62≈0.01613. P wins by combined support. Raw BM25 and cosine magnitudes are not directly comparable, while RRF uses their order.
 
+<Compare
+  title="Two ways to merge a lexical and a dense list"
+  columns={[
+    { title: "Add raw scores", points: ["BM25 scores and cosine similarities sit on different scales", "Their magnitudes are not directly comparable"], verdict: "Mixes incompatible numbers", tone: "bad" },
+    { title: "Reciprocal rank fusion", points: ["Uses each list's order, with ranks starting at one", "P at ranks 1 and 5: 1/61 + 1/65 ≈ 0.03178", "Q at rank 2 in one list: 1/62 ≈ 0.01613"], verdict: "Combined support wins", tone: "good" }
+  ]}
+/>
+
 ## Failure modes and production relevance
 
-Reranking cannot recover passages absent from the candidate set. Measure retrieval recall before reranking and final NDCG or task success. Deduplicate overlapping chunks, preserve citations and set a bounded candidate count to control latency.
+Reranking cannot recover passages absent from the candidate set. Measure retrieval recall before reranking and final NDCG or task success. Deduplicate overlapping chunks, preserve citations and set a bounded candidate count to control latency. Carry each candidate's stable ID and <Term>provenance</Term> through fusion and reranking, so the final passages can still be cited.
+
+<Callout kind="pitfall" title="Reranking cannot rescue a miss">
+A reranker scores only the candidates it is given. If the right passage never reached the candidate set, fix and measure retrieval recall first.
+</Callout>
 
 ## Runnable Python fixture
 
@@ -60,6 +110,16 @@ A lexical list contains A then B. A dense list contains C then B. With constant 
 Deduplicate by a stable document or passage ID before fusion. If the two indexes use different chunk boundaries, decide whether to combine evidence at document level first. A cross-encoder can then score the original query together with each finalist. Measure recall before reranking and precision afterward. A reranker cannot promote a document absent from its candidate set.
 
 <Lab id="fusion" />
+
+<Cheatsheet
+  rows={[
+    ["The fused order looks arbitrary", "Raw BM25 and cosine magnitudes are not comparable. Fuse by rank with RRF, with ranks starting at one."],
+    ["The right passage never appears, even after reranking", "Reranking cannot recover absent candidates. Measure candidate recall and fix retrieval first."],
+    ["The same passage appears twice in the results", "Deduplicate by stable document or passage ID before fusion."],
+    ["A result missing from one list still scores from it", "Missing results contribute zero. Never assign a made-up rank."],
+    ["Reranking makes latency spike", "Set a bounded candidate count for the cross-encoder."]
+  ]}
+/>
 
 ## Summary
 

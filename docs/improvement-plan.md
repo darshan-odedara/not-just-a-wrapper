@@ -129,5 +129,5 @@ This plan comes from testing the live site on desktop (1358 px) and mobile (390 
    - `<Callout kind="pitfall" | "tip" | "note">` is a short aside.
    - `<Cheatsheet rows />` maps symptoms to fixes and goes just before the Summary.
    - `<Term>BPE</Term>` shows the lesson's glossary definition on hover, focus or tap. Use `term="…"` when the visible word differs from the glossary entry.
-4. **Content rollout, one module per session:** walkthroughs, figures, cheat-sheets, and replacing the case labs.
+4. **Content rollout, one module per session:** walkthroughs, figures, cheat-sheets, and replacing the case labs. *Explainers done for all 88 lessons, December 2026. `tests/explainers.test.ts` checks them on every `npm test`. Replacing the 35 generic case labs with visual labs is still open.*
 5. **Later:** B4 id display, B5 progress rule, then login and sync once hosting access is decided.

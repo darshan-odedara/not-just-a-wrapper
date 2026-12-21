@@ -13,13 +13,53 @@ quiz: [{"question":"What is a safe default when required authorization is missin
 lab: {"task":"Implement a policy engine for read/write/network actions.","acceptance":["Deny absent scopes, cross-tenant resources and unapproved effects."],"solution":"Evaluate typed action records against a scoped allowlist, check approval hash where required and use a fake executor to assert denials."}
 references: [{"title":"Harness engineering","url":"https://openai.com/index/harness-engineering/","author":"OpenAI","type":"Primary source","version":"2026-02-11","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- A registry advertises capabilities. A policy engine decides whether this identity may perform this exact action on this resource, and it defaults to deny.
+- Effective authority is the intersection of user, task and runtime grants. An approval can satisfy a review rule but cannot create missing authority.
+- Check policy on every execution path, including retries, resumed work and alternate tools, and prove each denial by the executor's zero call count.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Two proposals, one policy engine"
+  nodes={[
+    { id: "model", label: "Model", sub: "proposes actions", col: 0, row: 0 },
+    { id: "action", label: "Typed action", sub: "caller, tenant, op", col: 1, row: 0 },
+    { id: "engine", label: "Policy engine", sub: "default deny", col: 2, row: 0 },
+    { id: "exec", label: "Executor", sub: "authorized only", col: 3, row: 0 },
+    { id: "grants", label: "Grants", sub: "user, task, runtime", col: 1, row: 1 },
+    { id: "deny", label: "Denied", sub: "bounded error", col: 2, row: 1 },
+    { id: "approval", label: "Approval", sub: "bound to digest", col: 3, row: 1 }
+  ]}
+  edges={[
+    { from: "model", to: "action", label: "proposal" },
+    { from: "action", to: "engine" },
+    { from: "grants", to: "engine", label: "intersection" },
+    { from: "engine", to: "exec", label: "allow" },
+    { from: "engine", to: "deny", label: "deny" },
+    { from: "engine", to: "approval", label: "needs approval" },
+    { from: "approval", to: "exec", label: "rechecked" }
+  ]}
+  steps={[
+    { title: "The model proposes two actions", text: "A user asks to read docs/A and to write config/system. The model can propose either. Proposing is not permission.", nodes: ["model"] },
+    { title: "Build a typed action", text: "Each proposal becomes a typed action: trusted caller ID, tenant, task scope, tool name, operation, canonical resource, validated arguments, effect class and run ID. The tool schema parses arguments but grants nothing.", nodes: ["action"], edges: ["model>action"] },
+    { title: "Intersect the grants", text: "Effective authority is the intersection of the user's, the task's and the runtime's grants. This user's policy permits reading docs/A and grants no write scope.", nodes: ["grants", "engine"], edges: ["grants>engine"] },
+    { title: "The read is allowed", text: "For the read of docs/A, the engine returns allow with the applicable rule and reason, and the executor runs it.", nodes: ["engine", "exec"], edges: ["action>engine", "engine>exec"] },
+    { title: "The write is denied", text: "With no write scope, the write to config/system is denied. Missing facts or rules would also mean deny.", nodes: ["deny"], edges: ["engine>deny"] },
+    { title: "Prove the denial", text: "A denied request must never reach the executor, so the test checks its call count is zero. The model receives a bounded, actionable error that does not expose the secrets used to decide.", nodes: ["deny"] },
+    { title: "Permitted but risky: ask first", text: "When policy permits a risky change, it can still require approval. The record binds the exact arguments or an action digest, actor, expiry, policy version and run identity.", nodes: ["approval"], edges: ["engine>approval"] },
+    { title: "Recheck after the pause", text: "Permissions may be revoked while the run waits. When the approval resumes, current policy is evaluated again, and a stale or changed payload needs a new decision.", nodes: ["approval", "exec"], edges: ["approval>exec"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Policy decision.** Trusted determination whether a particular identity may execute an exact requested action.
+A <Term>policy decision</Term> is a trusted determination whether a particular identity may execute an exact requested action.
 
 A registry advertises capabilities. A permission engine decides whether a caller may use a capability on the requested resource. Evaluate identity, tenant, resource, action, task, environment and risk. Default deny when required facts or rules are absent.
 
@@ -29,7 +69,7 @@ A user requests read of docs/A and write of config/system. Their read policy per
 
 ## Failure modes and production relevance
 
-Place authorization checks on every execution path, including workers, retries and resumed actions. Prevent policy bypass through arbitrary shell commands or alternate tool names. Record scoped decision metadata and ensure a denied request cannot reach the executor.
+Place authorization checks on every execution path, including workers, retries and resumed actions. Prevent policy bypass through arbitrary shell commands or alternate tool names. Record scoped decision metadata and ensure a denied request cannot reach the executor. That is the engine's core <Term>invariant</Term>: no denied request ever reaches the executor, on any path.
 
 ## Runnable Python fixture
 
@@ -52,6 +92,10 @@ Represent an action using a trusted caller ID, tenant, task scope, tool name, op
 
 For example, a repository reader has scope to read files under project A. A patch tool checks that its target resolves within the same permitted project, that the caller holds write permission, that the expected content still matches and that the action satisfies any approval rule. A shell tool that can reach the same resource must enforce an equivalent boundary. Otherwise an agent could bypass restrictions by selecting the alternate interface.
 
+<Callout kind="pitfall" title="Every interface is a door">
+If a shell tool can reach the same files as the patch tool without an equivalent check, the patch tool's policy protects nothing. Enforce the same boundary on every interface that can touch the resource.
+</Callout>
+
 ## Dynamic policy and approval
 
 Permissions may be revoked between scheduling and execution. Evaluate current policy at the point of action and again after a paused approval resumes. Approval records should bind exact arguments or an action digest, actor, expiry, policy version and run identity. A stale or changed payload requires a new authorization decision. Denials must be returned to the model as bounded, actionable errors without exposing the secrets used to decide them.
@@ -62,11 +106,31 @@ Test the policy engine without a model by injecting proposals covering unknown c
 
 A user may read and edit project A. A delegated task permits read access only. The tool process technically has write access to the workspace. The effective authority is the intersection. A proposed edit fails even when the user personally could perform it.
 
+<Stack
+  title="Effective authority is the intersection"
+  layers={[
+    { label: "User", value: "read + edit project A", note: "What the person could do directly." },
+    { label: "Delegated task", value: "read only", note: "What this task was granted." },
+    { label: "Tool process", value: "write to workspace", note: "What the runtime technically allows." },
+    { label: "Effective", value: "no edit", note: "Only what all three allow. The proposed edit fails." }
+  ]}
+/>
+
 Represent the decision with subject, resource, operation, task grant, policy revision and reason. A human approval can satisfy a review requirement but cannot create missing resource authority. Recheck after any pause because the user’s role or workspace assignment may have changed.
 
 Construct a small decision table with rows for wrong tenant, wrong operation, expired task, revoked user and approved valid action. Check both the decision and the number of executor invocations. Logging a denial after execution fails the test.
 
 <Lab id="policy" />
+
+<Cheatsheet
+  rows={[
+    ["An allowed tool name reaches every resource", "Check tenant, resource and operation for each action. The tool schema gives no access control by itself."],
+    ["The agent does through the shell what the patch tool refused", "Enforce an equivalent boundary on every interface that can reach the resource."],
+    ["A denied action still caused a side effect", "Decide before dispatch, and assert the fake executor's call count in every denial test."],
+    ["An approved action ran after access was revoked", "Re-evaluate current policy when the approval resumes, and bind approvals to exact arguments, expiry and policy version."],
+    ["A retried or resumed step skipped authorization", "Check policy on every execution path, including workers, retries and resumed actions."]
+  ]}
+/>
 
 ## Summary
 

@@ -13,19 +13,65 @@ quiz: [{"question":"What persists across context windows?","options":["Durable t
 lab: {"task":"Resume a multi-stage coding task from persisted artifacts.","acceptance":["Recover current state from a structured ledger and environment verification."],"solution":"Create a handoff file and event log, simulate context loss, reconstruct pending tasks and rerun the latest test."}
 references: [{"title":"Effective harnesses for long-running agents","url":"https://www.anthropic.com/research/effective-harnesses-for-long-running-agents","author":"Anthropic","type":"Primary source","version":"2025-11-26","verifiedAt":"2026-12-19","status":"verified"},{"title":"Event History","url":"https://docs.temporal.io/encyclopedia/event-history","author":"Temporal","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- Long tasks outlive any one context window or worker. Durable state (objectives, acceptance criteria, ledger, artifacts, pending work) is the source of truth, not the conversation.
+- A fresh session checks the real environment, such as git status, recorded tests and artifacts, before it trusts a handoff.
+- Checkpoint the last committed batch by stable keys, then reconcile anything written after it by identity, so nothing is skipped or duplicated.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="A migration restart drill"
+  nodes={[
+    { id: "run", label: "Migrate rows", sub: "1,000 source rows", col: 0, row: 0 },
+    { id: "ckpt", label: "Checkpoint", sub: "row-0400 committed", col: 1, row: 0 },
+    { id: "extra", label: "50 more rows", sub: "up to row-0450", col: 2, row: 0 },
+    { id: "crash", label: "Worker crash", sub: "process state lost", col: 3, row: 0 },
+    { id: "fresh", label: "Fresh worker", sub: "empty context", col: 3, row: 1 },
+    { id: "verify", label: "Verify", sub: "revision + keys", col: 2, row: 1 },
+    { id: "reconcile", label: "Reconcile", sub: "by stable identity", col: 1, row: 1 },
+    { id: "done", label: "1,000 rows", sub: "none lost or twice", col: 0, row: 1 }
+  ]}
+  edges={[
+    { from: "run", to: "ckpt", label: "400 rows" },
+    { from: "ckpt", to: "extra" },
+    { from: "extra", to: "crash" },
+    { from: "crash", to: "fresh", label: "restart" },
+    { from: "ckpt", to: "verify", label: "read checkpoint" },
+    { from: "fresh", to: "verify" },
+    { from: "verify", to: "reconcile" },
+    { from: "reconcile", to: "done", label: "550 to write" }
+  ]}
+  steps={[
+    { title: "A task longer than one session", text: "A worker transforms 1,000 rows. The job can outlast a context window and a worker, so progress must live in durable state.", nodes: ["run"] },
+    { title: "Checkpoint the last committed batch", text: "After 400 rows it checkpoints. A bare “400” is ambiguous if rows can be inserted or deleted, so it records a stable ordering key (row-0400), the source snapshot, the transformation version and a reference to the committed outputs.", nodes: ["ckpt"], edges: ["run>ckpt"] },
+    { title: "Work continues past the checkpoint", text: "The worker writes another 50 rows, up to row-0450, before the next checkpoint.", nodes: ["extra"], edges: ["ckpt>extra"] },
+    { title: "The worker crashes", text: "Process state is lost. The checkpoint still says row-0400, but 450 rows are committed in the destination.", nodes: ["crash"], edges: ["extra>crash"] },
+    { title: "Restart with an empty conversation", text: "A fresh worker starts with no context and may need to reacquire ownership before writing. A model summary would be only a view over the state.", nodes: ["fresh"], edges: ["crash>fresh"] },
+    { title: "Verify before trusting", text: "It reads the checkpoint, verifies the source revision, resolves the artifact and compares the destination count and keys. Handoff prose alone proves nothing.", nodes: ["verify", "ckpt"], edges: ["fresh>verify", "ckpt>verify"] },
+    { title: "Reconcile by stable identity", text: "Every row after row-0400 is pending, but 50 of them already exist. Matching by key leaves 550 rows to write, so none is skipped and none is written twice.", nodes: ["reconcile"], edges: ["verify>reconcile"] },
+    { title: "Converge on one result", text: "The run ends with exactly 1,000 transformed rows. A crash just before or just after the checkpoint save must reach the same rows and the same unresolved exception list.", nodes: ["done"], edges: ["reconcile>done"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Checkpoint.** Persisted state that enables a later session or worker to resume work.
+A <Term>checkpoint</Term> is persisted state that enables a later session or worker to resume work.
 
 Long tasks exceed a model context window and may span several worker lifetimes. The harness needs durable objectives, acceptance criteria, task ledger, completed results, pending work and environment references. Each fresh session reconstructs a task-specific context from authoritative state.
 
 ## Mechanism and worked example
 
 An agent has implemented two feature slices and a third test fails. Save commit IDs, exact failing test and artifact paths, plus unresolved decisions. The next session verifies git status and test outputs before resuming. It does not accept a handoff assertion that all tests passed without checking.
+
+<Callout kind="pitfall" title="“All tests passed” is a claim, not evidence">
+A handoff note can be stale or wrong. The next session checks git status and reruns the recorded tests before it builds on the previous work.
+</Callout>
 
 ## Failure modes and production relevance
 
@@ -37,9 +83,29 @@ A handoff should contain stable keys rather than a long prose claim about progre
 
 A practical coding example is a feature with four slices: schema, repository, API and UI. After schema/repository completion, save the actual versioned diff and migration tests. If the API implementation is interrupted, the next worker can determine the intended next slice from the ledger, inspect the current repository, run the recorded targeted tests and reconcile the checklist. If a checklist entry contradicts the observed state, update it to match reality.
 
+<Flow
+  title="Four slices, interrupted at the third"
+  direction="row"
+  steps={[
+    { label: "Schema", note: "Done." },
+    { label: "Repository", note: "Done. The versioned diff and migration tests for both slices are saved." },
+    { label: "API", note: "Interrupted. The ledger names it as the next slice." },
+    { label: "UI", note: "Pending." }
+  ]}
+  highlight={2}
+/>
+
 ## Context refresh versus checkpoint recovery
 
 A context refresh retains the same run and replaces input messages. A worker crash loses process state and requires persistent checkpoints. Treat these independently: a worker can refresh context while keeping a live lease, whereas a restarted worker may need to reacquire ownership before writing. Stable artifact IDs and event cursors keep progress available in either case. A model summary is a view over the state, never the only source of truth.
+
+<Compare
+  title="Two ways a session ends"
+  columns={[
+    { title: "Context refresh", points: ["Same run, input messages replaced", "The worker can keep its live lease", "Artifact IDs and event cursors keep progress available"], verdict: "Rebuild context, keep going" },
+    { title: "Worker crash", points: ["Process state is lost", "Persistent checkpoints are required", "A restarted worker may need to reacquire ownership before writing"], verdict: "Resume from the checkpoint, then reconcile" }
+  ]}
+/>
 
 Set run-level budget expiry and per-step deadlines. Avoid an unlimited restart loop. Track cumulative attempts and costs across sessions. If a tool call outcome is uncertain after crash, reconcile against the external service before any new effect. Persist failed test evidence and use fresh environment inspection because dependencies and working tree state can change between sessions.
 
@@ -49,7 +115,7 @@ Checkpoint a migration after processing 400 of 1,000 rows. A cursor saying “40
 
 Restart with an empty conversation. Verify the source revision, resolve the artifact and compare the destination count and keys. If the worker wrote another 50 rows before crashing, reconcile those rows by stable identity before advancing. Avoid inferring completion from the handoff prose.
 
-Run the drill at two boundaries, immediately before and after saving the checkpoint. Both paths should converge on the same 1,000 transformed rows and the same unresolved exception list.
+Run the drill at two boundaries, immediately before and after saving the checkpoint. Both paths should converge on the same 1,000 transformed rows and the same unresolved exception list. The drill tests one <Term>invariant</Term>: wherever the crash falls, every source row is written exactly once.
 
 ## Reconcile a migration checkpoint
 
@@ -68,6 +134,16 @@ assert len(to_write) == 550
 ```
 
 <Lab id="case" lesson="D5.06" />
+
+<Cheatsheet
+  rows={[
+    ["A new session redoes finished work", "Keep a structured ledger of completed acceptance criteria and artifacts, and rebuild context from it."],
+    ["The handoff says tests pass, but they fail", "Check git status and rerun the recorded targeted tests before resuming, then update the ledger to match reality."],
+    ["A resumed migration skips or duplicates rows", "Checkpoint a stable ordering key and the committed outputs, and reconcile writes after the checkpoint by identity."],
+    ["A crashing run restarts forever", "Set run-level budget expiry and per-step deadlines, and track cumulative attempts and cost across sessions."],
+    ["An uncertain tool call repeats an external effect", "Reconcile against the external service before making any new effect."]
+  ]}
+/>
 
 ## Summary
 

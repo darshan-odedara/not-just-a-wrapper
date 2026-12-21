@@ -13,15 +13,62 @@ quiz: [{"question":"What is the ANN recall baseline?","options":["Exact top-k ne
 lab: {"task":"Index vectors with pgvector or Qdrant, measure recall and latency.","acceptance":["Use an exact baseline over the same vector set.","Compare at least two search breadth settings."],"solution":"Generate or load a deterministic corpus, query exact neighbors and ANN with different search options. Record top-k overlap, time, memory and filtering behavior."}
 references: [{"title":"HNSW","url":"https://arxiv.org/abs/1603.09320v4","author":"Malkov and Yashunin","type":"Primary source","version":"v4","verifiedAt":"2026-12-19","status":"verified","publishedAt":"30 Mar 2016"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- Exact search scores every vector and is the correctness baseline. ANN uses index structure to visit far fewer candidates.
+- HNSW descends sparse upper layers for long jumps, then explores a wider candidate list on the dense base layer.
+- Neighbor recall against exact search and relevance recall against human labels answer different questions. Measure both.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="One query through an HNSW index"
+  nodes={[
+    { id: "query", label: "Query", sub: "embedding", col: 0, row: 0 },
+    { id: "top", label: "Top layer", sub: "long jumps", col: 1, row: 0 },
+    { id: "mid", label: "Lower layer", sub: "denser links", col: 1, row: 1 },
+    { id: "base", label: "Base layer", sub: "densest graph", col: 1, row: 2 },
+    { id: "wide", label: "Widen search", sub: "candidate list", col: 2, row: 2 },
+    { id: "out", label: "ANN top 4", sub: "A, C, E, F", col: 3, row: 2 },
+    { id: "exact", label: "Exact baseline", sub: "A B C D: 2 of 4", col: 3, row: 1 },
+    { id: "labels", label: "Human labels", sub: "C E F: 3 of 3", col: 4, row: 2 }
+  ]}
+  edges={[
+    { from: "query", to: "top" },
+    { from: "top", to: "mid", label: "descend" },
+    { from: "mid", to: "base", label: "descend" },
+    { from: "base", to: "wide" },
+    { from: "wide", to: "out" },
+    { from: "out", to: "exact" },
+    { from: "out", to: "labels" }
+  ]}
+  steps={[
+    { title: "Embed the query", text: "The query becomes a vector in the same space as the index. Exact search would now compute its distance to every indexed vector.", nodes: ["query"] },
+    { title: "Enter at a sparse upper layer", text: "Search starts near an entry point in a sparse upper layer, whose links offer longer-range movement toward a promising region.", nodes: ["top"], edges: ["query>top"] },
+    { title: "Descend toward closer candidates", text: "The search moves toward closer candidates, then drops to a lower layer with denser neighbor relationships and continues.", nodes: ["mid"], edges: ["top>mid"] },
+    { title: "Reach the dense base layer", text: "The base layer holds the densest neighbor links. A small candidate frontier here can stop near a locally attractive point.", nodes: ["base"], edges: ["mid>base"] },
+    { title: "Widen the candidate list", text: "Query-time breadth sets how many candidates the base layer explores. More breadth often finds more true neighbors, at the cost of more work and latency.", nodes: ["wide"], edges: ["base>wide"] },
+    { title: "Return the top four", text: "For this query, the graph search returns A, C, E and F.", nodes: ["out"], edges: ["wide>out"] },
+    { title: "Score against exact search", text: "The exact top four are A, B, C and D. Two overlap, so neighbor recall is 2/4. Apply the same eligibility filters to both, or a permission exclusion looks like an ANN miss.", nodes: ["exact"], edges: ["out>exact"] },
+    { title: "Score against human labels", text: "Labels mark C, E and F as useful, and all three were found. Relevance recall is 1, which answers a different question from neighbor recall.", nodes: ["labels"], edges: ["out>labels"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-Exact dense retrieval computes the chosen distance from a query embedding to every indexed vector. It is simple and a useful correctness baseline, but work grows with corpus size and embedding dimension. Approximate indexes reduce candidates using structure.
+Exact dense retrieval computes the chosen distance from a query embedding to every indexed vector. It is simple and a useful correctness baseline, but work grows with corpus size and embedding dimension. Approximate indexes reduce candidates using structure. This is <Term>ANN</Term> search: it trades some precision for less computation. Whichever search finds a vector, the vector still points back to its source record, its <Term>provenance</Term>, so the hit can be cited.
 
-**ANN.** Approximate nearest neighbor search that trades precision for computational cost.
+<Compare
+  title="Exact search against an approximate index"
+  columns={[
+    { title: "Exact search", points: ["Computes the distance to every indexed vector", "Work grows with corpus size and dimension", "Simple, and the correctness baseline"], verdict: "Correct neighbors, cost grows with the corpus" },
+    { title: "ANN index (HNSW)", points: ["Reduces candidates using graph structure", "Search breadth trades accuracy against latency", "Construction affects index size and build time"], verdict: "Less work, so measure recall against exact" }
+  ]}
+/>
 
 ## Mechanism
 
@@ -34,6 +81,10 @@ If the exact top-5 set is A,B,C,D,E but ANN returns A,C,F,D,G, overlap is three 
 ## Failure modes and production relevance
 
 Filtering after approximation can reduce eligible results; use index or query mechanisms with appropriate ACL semantics, use exact restricted search for small candidate sets and test filtering. Version embeddings and distance functions. Compare ANN against exact using the same corpus and labels.
+
+<Callout kind="pitfall" title="Filtering after the search shrinks the results">
+If the approximate search runs first and permission filters run afterwards, few eligible results may remain. Use index or query mechanisms with the right ACL semantics, or exact search over small restricted sets.
+</Callout>
 
 ## Distinguish approximation error from relevance error
 
@@ -60,6 +111,16 @@ assert recall(exact, useful) == 1 / 3
 ```
 
 <Lab id="ann" />
+
+<Cheatsheet
+  rows={[
+    ["ANN misses neighbors that exact search finds", "Increase query-time breadth with indexing parameters fixed, and measure exact overlap and tail latency."],
+    ["Filtered queries return too few results", "Do not filter only after approximation. Use filter-aware mechanisms, or exact search over small restricted sets."],
+    ["Neighbor recall is low but users find results useful", "Neighbor recall and relevance recall differ. Measure both, against exact results and against independent labels."],
+    ["An apparent ANN miss is really a permission exclusion", "Apply identical eligibility filters to the exact baseline."],
+    ["Results shift after an index or model change", "Version embeddings and distance functions, and compare against exact search on the same corpus and labels."]
+  ]}
+/>
 
 ## Summary
 

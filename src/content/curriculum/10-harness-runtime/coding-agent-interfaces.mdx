@@ -13,13 +13,56 @@ quiz: [{"question":"What reduces repository context load?","options":["Targeted 
 lab: {"task":"Build read/search/patch tools for a synthetic repo.","acceptance":["Reject path escapes and stale patch context."],"solution":"Use bounded file readers, indexed symbol search and patch preconditions; run deterministic tests and inspect diffs."}
 references: [{"title":"SWE-agent","url":"https://arxiv.org/abs/2405.15793v3","author":"Yang et al.","type":"Primary source","version":"v3","verifiedAt":"2026-12-19","status":"verified","publishedAt":"6 May 2024"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- A coding agent needs tools to search, read bounded ranges, patch precisely, run tests and inspect diffs. A repository map finds the relevant paths without loading every file.
+- Reproduce the failure on the unchanged revision before editing, and bind the patch to the file revision you read.
+- Verify from outside the agent: inspect the final diff for unrelated edits and rerun the tests in a clean checkout.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Fixing a dropped final line"
+  nodes={[
+    { id: "report", label: "Bug report", sub: "final line dropped", col: 0, row: 0 },
+    { id: "search", label: "Search symbol", sub: "definitions + calls", col: 1, row: 0 },
+    { id: "read", label: "Read ranges", sub: "code and callers", col: 2, row: 0 },
+    { id: "repro", label: "Reproduce", sub: "two-line input", col: 3, row: 0 },
+    { id: "patch", label: "Patch", sub: "bound to revision", col: 3, row: 1 },
+    { id: "cases", label: "Run cases", sub: "four edge inputs", col: 2, row: 1 },
+    { id: "diff", label: "Inspect diff", sub: "no unrelated edits", col: 1, row: 1 },
+    { id: "clean", label: "Clean checkout", sub: "rerun from scratch", col: 0, row: 1 }
+  ]}
+  edges={[
+    { from: "report", to: "search" },
+    { from: "search", to: "read" },
+    { from: "read", to: "repro" },
+    { from: "repro", to: "patch", label: "test fails" },
+    { from: "patch", to: "read", label: "file changed" },
+    { from: "patch", to: "cases" },
+    { from: "cases", to: "diff" },
+    { from: "diff", to: "clean" }
+  ]}
+  steps={[
+    { title: "A bug report arrives", text: "A parser drops the final line when the input has no trailing newline. The fix starts from evidence about the code, not from a guess.", nodes: ["report"] },
+    { title: "Search instead of traversing", text: "Use the repository map and symbol search to find the parser's definition and its call sites, instead of walking every directory or loading every file.", nodes: ["search"], edges: ["report>search"] },
+    { title: "Read bounded ranges", text: "Read the implementation and its callers in bounded ranges, with stable file and line identifiers.", nodes: ["read"], edges: ["search>read"] },
+    { title: "Reproduce on the unchanged revision", text: "Run the smallest input with two lines and no trailing newline. The test must fail first. A pass here may mean it targets the wrong code path.", nodes: ["repro"], edges: ["read>repro"] },
+    { title: "Patch against the expected revision", text: "Apply a narrow change bound to the file revision that was read.", nodes: ["patch"], edges: ["repro>patch"] },
+    { title: "If the file changed, start again", text: "If the file changed during the read, the patch is stale. Reload the file and recompute the patch.", nodes: ["read", "patch"], edges: ["patch>read"] },
+    { title: "Run the edge cases", text: "Test a trailing newline, no trailing newline, empty input and consecutive blank lines. An intentional empty line must keep its meaning.", nodes: ["cases"], edges: ["patch>cases"] },
+    { title: "Inspect the diff", text: "Read the final git diff to confirm the change is narrow and nothing unrelated was edited.", nodes: ["diff"], edges: ["cases>diff"] },
+    { title: "Rerun in a clean checkout", text: "A test that passed only because of an untracked fixture fails here, which shows the patch is incomplete. Return the observed test outputs and source references.", nodes: ["clean"], edges: ["diff>clean"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Repository map.** A compact index of files, symbols and relationships used to guide repository navigation.
+A <Term>repository map</Term> is a compact index of files, symbols and relationships used to guide repository navigation.
 
 A coding agent needs tools to inspect a project, locate definitions and usages, edit files precisely, run tests and inspect diffs. A repository map helps find relevant paths without placing every file in context. Symbol search is often more precise than unrestricted directory traversal.
 
@@ -31,11 +74,23 @@ For a bug in parse_config, search symbol definitions and call sites, read bounde
 
 Structured patch tools constrain edits and can detect stale context. Shell commands are expressive but may be broad or unstable across environments. Provide clear errors, output limits and stable file/line identifiers. Verify actual state after failure or context reset.
 
+<Compare
+  title="Two ways to change code"
+  columns={[
+    { title: "Structured patch tool", points: ["Constrains the edit to a path and expected context", "Detects stale context", "Can return clear errors with stable file and line identifiers"], verdict: "Narrow and checkable", tone: "good" },
+    { title: "Shell commands", points: ["Expressive", "May be broad", "May be unstable across environments"], verdict: "Flexible, but harder to bound" }
+  ]}
+/>
+
 ## Make a repository edit falsifiable
 
 A bug report says a parser drops a final line without a trailing newline. Search for the parser symbol, read its implementation and callers, then reproduce with the smallest input containing two lines. First verify the failing test on the unchanged revision. A passing test at this stage may target the wrong code path.
 
-Apply a narrow change against an expected file revision. If the file changed during the read, reload and recompute the patch. Run cases with a trailing newline, no trailing newline, empty input and consecutive blank lines. Preserve the original meaning of an intentional empty line.
+<Callout kind="pitfall" title="A test that passes before the fix">
+If the new test already passes on the unchanged revision, it proves nothing about the bug. Confirm it fails first, then patch.
+</Callout>
+
+Apply a narrow change against an expected file revision. If the file changed during the read, reload and recompute the patch. Run cases with a trailing newline, no trailing newline, empty input and consecutive blank lines. Preserve the original meaning of an intentional empty line. Treat that meaning as an <Term>invariant</Term>: after the patch, `split_records("a\n\nb")` must still return three records, with an empty one in the middle.
 
 Inspect the final diff and rerun in a clean checkout. A test that passed only because of an untracked fixture is evidence of an incomplete patch.
 
@@ -56,6 +111,16 @@ assert split_records("a\n\nb") == ["a", "", "b"]
 ```
 
 <Lab id="case" lesson="D5.05" />
+
+<Cheatsheet
+  rows={[
+    ["The agent reads far too many files", "Use the repository map and symbol search to find definitions and call sites, then read bounded ranges."],
+    ["The new test passed before any change", "Assume it targets the wrong code path. Reproduce with the smallest failing input first."],
+    ["The patch hits a file that changed meanwhile", "Bind the patch to the expected revision. On a mismatch, reload and recompute it."],
+    ["The diff touches code the task never mentioned", "Inspect git diff before finishing and remove unrelated edits."],
+    ["Tests pass locally but fail elsewhere", "Rerun in a clean checkout. An untracked fixture means the patch is incomplete."]
+  ]}
+/>
 
 ## Summary
 

@@ -13,15 +13,58 @@ quiz: [{"question":"What joins spans into a trace?","options":["Trace context an
 lab: {"task":"Instrument runtime and export traces to a local collector or trace UI.","acceptance":["Show model/tool spans, correlation and redacted errors."],"solution":"Create a root run span and children for model and tool operations, propagate context through workers and inspect fake requests."}
 references: [{"title":"OpenTelemetry traces","url":"https://opentelemetry.io/docs/concepts/signals/traces/","author":"OpenTelemetry","type":"Primary source","version":"Rolling documentation","verifiedAt":"2026-12-19","status":"verified"},{"title":"Handling sensitive data","url":"https://opentelemetry.io/docs/security/handling-sensitive-data/","author":"OpenTelemetry","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- A trace is a set of timed spans joined by parent and child IDs. Metrics aggregate across requests, and logs give events and details.
+- Parallel spans overlap, so the critical path, not the sum of span durations, sets wall time.
+- Measure rates from counters, diagnose with sampled traces, and remove sensitive fields before export.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="One request, five spans, one wall time"
+  nodes={[
+    { id: "root", label: "Root span", sub: "the whole request", col: 0, row: 0 },
+    { id: "queue", label: "Queue span", sub: "80 ms", col: 1, row: 0 },
+    { id: "toola", label: "Tool span A", sub: "300 ms", col: 2, row: 0 },
+    { id: "toolb", label: "Tool span B", sub: "500 ms, parallel", col: 2, row: 1 },
+    { id: "model", label: "Model span", sub: "700 ms", col: 3, row: 0 },
+    { id: "wall", label: "Wall time", sub: "1,280 ms", col: 3, row: 1 }
+  ]}
+  edges={[
+    { from: "root", to: "queue" },
+    { from: "queue", to: "toola" },
+    { from: "queue", to: "toolb" },
+    { from: "toola", to: "model" },
+    { from: "toolb", to: "model" },
+    { from: "model", to: "wall" }
+  ]}
+  steps={[
+    { title: "A root span opens", text: "The request gets a root span. Every child span carries the trace context and its parent's ID, which is how they join into one trace.", nodes: ["root"] },
+    { title: "The request waits in a queue", text: "The first child span records 80 ms of queue time.", nodes: ["queue"], edges: ["root>queue"] },
+    { title: "Two tools run at once", text: "Two independent tools start together. One takes 300 ms and the other 500 ms, so their spans overlap.", nodes: ["toola", "toolb"], edges: ["queue>toola", "queue>toolb"] },
+    { title: "The model call follows", text: "After both tools return, a model call takes another 700 ms.", nodes: ["model"], edges: ["toola>model", "toolb>model"] },
+    { title: "Follow the critical path", text: "The slower tool sets the wait. Wall time is 80 + 500 + 700 = 1,280 ms.", nodes: ["toolb", "wall"], edges: ["model>wall"] },
+    { title: "Why adding spans overstates it", text: "Adding every child duration gives 1,580 ms, because 300 ms overlap. Adding the parent's duration as well would double count even more.", nodes: ["toola", "toolb", "wall"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Span.** A timed operation within a trace with attributes, status and relationships.
+A distributed trace represents a request's path across components via related <Term term="Span">spans</Term>. Metrics aggregate numerical observations over time; logs provide events and details. OpenTelemetry standardizes instrumentation and collection. GenAI conventions evolve and their old documentation page has moved to a dedicated repository, so pin instrumentation and semantic convention versions.
 
-A distributed trace represents a request's path across components via related spans. Metrics aggregate numerical observations over time; logs provide events and details. OpenTelemetry standardizes instrumentation and collection. GenAI conventions evolve and their old documentation page has moved to a dedicated repository, so pin instrumentation and semantic convention versions.
+<Compare
+  title="Three signals, three questions"
+  columns={[
+    { title: "Metrics", points: ["Aggregate numerical observations over time", "Measure population rates from counters", "Keep unbounded request IDs out of labels"], verdict: "How often, across all requests" },
+    { title: "Traces", points: ["Follow one request across components", "Parent and child spans show causal timing", "Sampled, so not a source of population rates"], verdict: "Why this one request was slow" },
+    { title: "Logs", points: ["Provide events and details", "Sensitive fields removed before export"], verdict: "What happened, in detail" }
+  ]}
+/>
 
 ## Mechanism and worked example
 
@@ -39,9 +82,13 @@ Follow parent and child IDs and compare start and end timestamps. Put a separate
 
 Sample enough failed and slow requests for diagnosis, while measuring population rates from counters unaffected by trace selection. Remove sensitive fields before export.
 
+<Callout kind="pitfall" title="Sampled traces are not rates">
+Traces are selected for diagnosis, often favoring failed and slow requests. Count error and latency rates from counters that trace selection does not affect.
+</Callout>
+
 ## Compute wall time over overlapping spans
 
-Sum sequential stages and take the maximum over concurrent tool spans rather than adding every child duration.
+Sum sequential stages and take the maximum over concurrent tool spans rather than adding every child duration. The <Term>fixture</Term> below fixes these durations, so the arithmetic is repeatable.
 
 ```python
 def trace_timing(queue_ms, tool_durations_ms, model_ms):
@@ -55,6 +102,16 @@ assert summed == 1580
 ```
 
 <Lab id="trace" />
+
+<Cheatsheet
+  rows={[
+    ["Span durations add up to more than the request took", "Follow parent and child IDs and compare timestamps. Parallel spans overlap, so use the critical path."],
+    ["Retry backoff is invisible in the trace", "Put a separate span around each retry."],
+    ["Metric cardinality keeps growing", "Keep unbounded request IDs out of metric labels and monitor cardinality."],
+    ["Error rates shift when trace sampling changes", "Measure population rates from counters, not from sampled traces."],
+    ["Sensitive data shows up in exported telemetry", "Redact sensitive fields before export and apply data minimization and access policy."]
+  ]}
+/>
 
 ## Summary
 

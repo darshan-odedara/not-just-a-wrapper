@@ -13,13 +13,53 @@ quiz: [{"question":"What must approval bind to?","options":["Exact proposed acti
 lab: {"task":"Build a durable approval gate and reject changed payloads.","acceptance":["Test approve, reject, expiry and stale action hash."],"solution":"Hash a canonical payload and version; store decision with actor identity and expiry, then compare at execution time."}
 references: [{"title":"Harness engineering","url":"https://openai.com/index/harness-engineering/","author":"OpenAI","type":"Primary source","version":"2026-02-11","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- An approval binds to the exact action, actor and validity scope, not to an item ID or a user name.
+- On resume, re-read current state and compare it with what was approved. Any material change goes back to review.
+- Reject, edit and expiry are distinct outcomes, and the approval record alone cannot make an external service execute only once.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="An approval that goes stale during the pause"
+  nodes={[
+    { id: "propose", label: "Proposed action", sub: "12 of item A at 8", col: 0, row: 0 },
+    { id: "pause", label: "Persist pause", sub: "suspended run", col: 1, row: 0 },
+    { id: "review", label: "Reviewer", sub: "sees terms, total", col: 2, row: 0 },
+    { id: "record", label: "Approval record", sub: "hash, actor, expiry", col: 3, row: 0 },
+    { id: "resume", label: "Resume", sub: "price is now 9", col: 3, row: 1 },
+    { id: "compare", label: "Compare terms", sub: "re-read state", col: 2, row: 1 },
+    { id: "dispatch", label: "Dispatch", sub: "one operation key", col: 1, row: 1 }
+  ]}
+  edges={[
+    { from: "propose", to: "pause" },
+    { from: "pause", to: "review", label: "show terms" },
+    { from: "review", to: "record", label: "approve" },
+    { from: "record", to: "resume" },
+    { from: "resume", to: "compare" },
+    { from: "compare", to: "review", label: "mismatch + diff" },
+    { from: "compare", to: "dispatch", label: "terms match" }
+  ]}
+  steps={[
+    { title: "A risky action is proposed", text: "The run wants to order 12 units of item A at 8 per unit, a total of 96. An approval gate interrupts it before anything executes.", nodes: ["propose"] },
+    { title: "Persist the pause", text: "The suspended execution is saved durably, with a durable timeout, so the wait survives restarts and cannot last forever.", nodes: ["pause"], edges: ["propose>pause"] },
+    { title: "Show the reviewer what matters", text: "Display the proposed action, its consequences, its risk and its destination. The reviewer can approve, reject or edit.", nodes: ["review"], edges: ["pause>review"] },
+    { title: "Record the exact terms", text: "The approval stores the approved terms, a hash of the canonical payload, the price revision, actor, scope and expiry. The model must not be able to forge this record.", nodes: ["record"], edges: ["review>record"] },
+    { title: "The price changes during the pause", text: "Before the worker resumes, the unit price becomes 9. Item and quantity still match, but the total is now 108.", nodes: ["resume"], edges: ["record>resume"] },
+    { title: "Re-check on resume", text: "Re-read the item and permission state and compare the intended effect with the approved terms. A check bound only to the item ID would pass here and authorize a different action.", nodes: ["compare"], edges: ["resume>compare"] },
+    { title: "A mismatch goes back to review", text: "The terms differ, so the approval is stale. The action returns to the reviewer with a visible diff. Rejection and expiry would each produce their own distinct event.", nodes: ["compare", "review"], edges: ["compare>review"] },
+    { title: "Dispatch exactly once", text: "When the terms match, claim the waiting transition conditionally and dispatch under one operation key, so two concurrent resume messages cannot both execute the action.", nodes: ["dispatch"], edges: ["compare>dispatch"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Approval.** A decision bound to the exact proposed action, actor and validity scope.
+An <Term>approval</Term> is a decision bound to the exact proposed action, actor and validity scope.
 
 Human approval gates interrupt risky operations. The system must persist the suspended execution, display the proposed action and relevant consequences, capture identity and decision, and verify that the resumed payload matches the approved version. Offer reject, edit or expiry as distinct states.
 
@@ -30,6 +70,10 @@ If a proposal to create ticket A has a digest H1 and the title changes to B with
 ## Failure modes and production relevance
 
 Avoid unbounded waiting and accidental broad consent. Approvals must be scoped and verifiable; make risk and destination clear, and ensure the model cannot forge the approval record. Use durable timeouts and include explicit remediation on rejection.
+
+<Callout kind="tip" title="Keep consent narrow">
+Scope each approval to one exact action, its version and an expiry. Broad consent lets later, different actions through on an old decision.
+</Callout>
 
 ## Runnable Python fixture
 
@@ -61,11 +105,43 @@ assert not valid(action, approval, 100)
 
 A user approves 12 units of item A at 8 per unit. The total is 96. Before the worker resumes, the unit price becomes 9. Although the item and quantity match, the new total is 108. A check that binds approval only to the item ID would authorize a materially different action.
 
+<Compare
+  title="What the approval is bound to"
+  columns={[
+    { title: "Item ID only", points: ["Approved: 12 units of item A", "Unit price moves from 8 to 9", "Check still passes at a total of 108"], verdict: "Authorizes a materially different action", tone: "bad" },
+    { title: "The exact terms", points: ["Stores terms, price revision, actor, scope and expiry", "Re-reads item and permissions on resume", "A mismatch returns to review with a diff"], verdict: "Executes only what the reviewer saw", tone: "good" }
+  ]}
+/>
+
 Store the approved terms, price revision, actor, scope and expiry. On resume, re-read the item and permission state and compare the intended effect with the approved representation. A mismatch returns to review with a visible diff. Rejection and expiry should each produce a distinct event.
 
 Two resume messages can arrive concurrently. Claim the waiting transition conditionally and use one operation key for dispatch. The approval record itself cannot guarantee that an external service executes only once.
 
+<Sequence
+  title="Two resume messages, one dispatch"
+  actors={["Resume A", "Run store", "Resume B", "Service"]}
+  messages={[
+    { from: 0, to: 1, label: "Claim the waiting transition" },
+    { from: 2, to: 1, label: "Claim the waiting transition" },
+    { from: 1, to: 0, label: "Claimed", tone: "ok" },
+    { from: 1, to: 2, label: "Already claimed", tone: "fail" },
+    { from: 0, to: 3, label: "Dispatch with one operation key" }
+  ]}
+/>
+
+The <Term>invariant</Term> to enforce is that an action executes only on the exact terms the reviewer approved, at most once.
+
 <Lab id="approval" />
+
+<Cheatsheet
+  rows={[
+    ["An approved order executes at a different price", "Store the approved terms and price revision, and compare them with re-read state on resume."],
+    ["An edited payload runs under the old approval", "Hash the canonical payload and refuse execution when the hash differs."],
+    ["A run waits for approval indefinitely", "Use durable timeouts and record expiry as its own event."],
+    ["A cancelled run executes after a late approval", "Treat cancellation while waiting as invalidating any later approval."],
+    ["Two resume messages trigger the action twice", "Claim the waiting transition conditionally and dispatch with one operation key."]
+  ]}
+/>
 
 ## Summary
 

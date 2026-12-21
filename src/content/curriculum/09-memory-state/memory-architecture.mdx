@@ -13,15 +13,63 @@ quiz: [{"question":"What is working memory in this design?","options":["Current 
 lab: {"task":"Implement scoped memory CRUD with expiry and deletion tests.","acceptance":["Filter by tenant and purpose; exclude expired and deleted rows."],"solution":"Store immutable versions and retrieval metadata, validate scope before search and remove corresponding index records on deletion."}
 references: [{"title":"MemGPT","url":"https://arxiv.org/abs/2310.08560v2","author":"Packer et al.","type":"Primary source","version":"v2","verifiedAt":"2026-12-19","status":"verified","publishedAt":"12 Oct 2023"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- Working, episodic, semantic and procedural memory answer different questions. Implement them as distinct data contracts with provenance.
+- A one-off task instruction stays in working state. A lasting preference needs an authorized scope, an origin, a timestamp and an expiry rule.
+- Retrieval filters by tenant, user, scope, revocation and expiry, and memory never acts as policy.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Deciding what a euro instruction should become"
+  nodes={[
+    { id: "ask", label: "Instruction", sub: "“use euros”", col: 0, row: 0 },
+    { id: "classify", label: "Classify scope", sub: "task or lasting?", col: 1, row: 0 },
+    { id: "working", label: "Working state", sub: "this invoice only", col: 2, row: 0 },
+    { id: "pref", label: "Preference", sub: "scoped + evidence", col: 1, row: 1 },
+    { id: "retrieve", label: "Retrieve", sub: "filter by scope", col: 2, row: 1 },
+    { id: "context", label: "Context", sub: "relevant fields", col: 3, row: 1 },
+    { id: "revoke", label: "Correction", sub: "supersedes old", col: 0, row: 1 }
+  ]}
+  edges={[
+    { from: "ask", to: "classify" },
+    { from: "classify", to: "working", label: "one task" },
+    { from: "classify", to: "pref", label: "all future" },
+    { from: "pref", to: "retrieve" },
+    { from: "retrieve", to: "context" },
+    { from: "revoke", to: "pref", label: "supersede" }
+  ]}
+  steps={[
+    { title: "Two instructions that look alike", text: "“Use euros for this invoice” constrains the current task. “Use euros for all future invoices” is a candidate preference with a longer lifetime.", nodes: ["ask"] },
+    { title: "Decide the scope before writing", text: "Persisting both as global rules creates surprising future behavior. Classify each instruction before anything is stored.", nodes: ["classify"], edges: ["ask>classify"] },
+    { title: "Keep a one-off constraint in working state", text: "The first instruction stays in working memory, the current context, and does not outlive the task.", nodes: ["working"], edges: ["classify>working"] },
+    { title: "Write a preference with its evidence", text: "The second becomes a preference record only with an authorized scope and purpose. Store its origin, timestamp and expiry rule with it.", nodes: ["pref"], edges: ["classify>pref"] },
+    { title: "Retrieve only what applies", text: "A later request filters by tenant, user and scope, and drops revoked and expired records. In the fixture, only USD survives for tenant t1 and user u1.", nodes: ["retrieve"], edges: ["pref>retrieve"] },
+    { title: "Expose only relevant fields", text: "A retrieved record can be stale or contain an injection. Verify freshness and pass only the relevant fields to context. Memory informs the task; it is not policy.", nodes: ["context"], edges: ["retrieve>context"] },
+    { title: "A correction supersedes", text: "If the user corrects or revokes the preference, supersede the old entry and update retrieval indexes. It must disappear from search and from generated summaries.", nodes: ["revoke", "pref"], edges: ["revoke>pref"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Agent memory.** Persistent or working information made available to later tasks through controlled retrieval.
+<Term>Agent memory</Term> is persistent or working information made available to later tasks through controlled retrieval.
 
 Working memory is current context. Episodic memory stores events, semantic memory stores extracted facts and procedural memory stores reusable methods. These are engineering categories inspired by cognitive terminology; implement them as distinct data contracts with provenance.
+
+<Stack
+  title="Four kinds of memory, one billing customer"
+  layers={[
+    { label: "Working", value: "“Use euros for this invoice”", note: "Current context. Ends with the task." },
+    { label: "Episodic", value: "Invoice I9 was issued in euros", note: "An event. It does not establish a preference on its own." },
+    { label: "Semantic", value: "Confirmed billing preference", note: "An extracted fact, stored only after explicit confirmation." },
+    { label: "Procedural", value: "How to convert currencies", note: "A reusable method." }
+  ]}
+/>
 
 ## Mechanism and worked example
 
@@ -37,11 +85,17 @@ A retrieved memory record can be stale or contain an injection. Authorize by ten
 
 An episode might record that invoice I9 was issued in euros. A semantic record could hold an explicitly confirmed billing preference. A procedural record could describe how to convert currencies. These records answer different questions. An old invoice alone does not establish a permanent preference.
 
+<Callout kind="pitfall" title="An episode is not a preference">
+That invoice I9 was issued in euros is a record of what happened. Turning it into a permanent rule needs an explicitly confirmed preference with an authorized scope.
+</Callout>
+
 Test a second customer in the same organization and a second task for the original customer. Check that retrieval returns only applicable records and that a revoked preference disappears from both search and generated summaries.
 
 ## Scope and expire memory writes
 
 Keep one-off task instructions out of persistent preferences and hide revoked records from retrieval.
+
+Treat scope as an <Term>invariant</Term>: every record retrieval returns must match the requesting tenant and user, carry preference scope, and be neither revoked nor expired.
 
 ```python
 def retrieve_memories(records, tenant, user, now):
@@ -66,6 +120,16 @@ assert retrieve_memories(records, "t1", "u2", 20) == []
 ```
 
 <Lab id="case" lesson="D2.06" />
+
+<Cheatsheet
+  rows={[
+    ["A one-off instruction keeps applying to later tasks", "Keep task constraints in working state. Persist a preference only with an authorized scope."],
+    ["One customer’s preference shows up for a colleague", "Filter retrieval by tenant and user, and test a second customer in the same organization."],
+    ["A revoked preference still appears in summaries", "Supersede the old entry and update retrieval indexes, derived embeddings and caches."],
+    ["An outdated record steers the answer", "Use expiry and versioning for temporary preferences, verify freshness and expose only relevant fields."],
+    ["Retrieved memory text tries to change behavior", "Treat memory as data, not policy. Authorize by tenant and purpose before it reaches context."]
+  ]}
+/>
 
 ## Summary
 

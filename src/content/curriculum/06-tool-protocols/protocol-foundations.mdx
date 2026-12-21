@@ -13,13 +13,55 @@ quiz: [{"question":"What does JSON-RPC identify with an id?","options":["A reque
 lab: {"task":"Implement a typed HTTP endpoint and an SSE client.","acceptance":["Validate request and response contracts.","Test fragmented event frames and error responses."],"solution":"Define a JSON Schema for input, expose a JSON-RPC or REST handler plus SSE endpoint, construct a test client with incremental framing and terminal status."}
 references: [{"title":"JSON-RPC 2.0 Specification","url":"https://www.jsonrpc.org/specification","author":"JSON-RPC Working Group","type":"Primary source","version":"Updated 2013-01-04","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- A protocol fixes message syntax, meaning and behavior. HTTP, REST, JSON-RPC, OpenAPI, JSON Schema, SSE, WebSocket and gRPC each cover a different part of that job.
+- A JSON-RPC response finishes only the request whose ID it carries. A notification has no ID and gets no JSON-RPC response.
+- HTTP success is not RPC success. Read the JSON-RPC result or error, and reject malformed input before any business handler runs.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Two requests in flight, one ID each"
+  nodes={[
+    { id: "client", label: "Client", sub: "sends 7 and 8", col: 0, row: 0 },
+    { id: "post", label: "HTTP POST", sub: "JSON-RPC body", col: 1, row: 0 },
+    { id: "server", label: "Server", sub: "any reply order", col: 2, row: 0 },
+    { id: "reply", label: "Response 8", sub: "arrives first", col: 3, row: 0 },
+    { id: "pending", label: "Pending map", sub: "7 and 8 waiting", col: 0, row: 1 },
+    { id: "resolve", label: "Resolve by ID", sub: "pop that entry", col: 1, row: 1 },
+    { id: "check", label: "Check envelope", sub: "result or error", col: 2, row: 1 },
+    { id: "unknown", label: "Unknown ID", sub: "satisfies neither", col: 3, row: 1 }
+  ]}
+  edges={[
+    { from: "client", to: "post" },
+    { from: "client", to: "pending", label: "store IDs" },
+    { from: "post", to: "server" },
+    { from: "server", to: "reply" },
+    { from: "reply", to: "check" },
+    { from: "check", to: "resolve", label: "known ID" },
+    { from: "resolve", to: "pending" },
+    { from: "check", to: "unknown", label: "no match" }
+  ]}
+  steps={[
+    { title: "Two requests go out", text: "The client sends request 7 (invoice) and request 8 (shipment). Each is a JSON-RPC body inside an HTTP POST, with its own id, method and params.", nodes: ["client", "post"], edges: ["client>post"] },
+    { title: "Remember every ID", text: "The client keeps a pending map: 7 for the invoice, 8 for the shipment. Only the request ID decides which operation a response can finish.", nodes: ["pending"], edges: ["client>pending"] },
+    { title: "Response 8 arrives first", text: "The server answers 8 before 7. Arrival order means nothing here.", nodes: ["server", "reply"], edges: ["post>server", "server>reply"] },
+    { title: "Check the envelope", text: "A valid response carries exactly one of result or error. An HTTP success status alone does not mean the call succeeded.", nodes: ["check"], edges: ["reply>check"] },
+    { title: "Finish request 8 only", text: "Resolve the entry stored under 8 and leave 7 pending.", nodes: ["resolve", "pending"], edges: ["check>resolve", "resolve>pending"] },
+    { title: "A repeat of 8 finds nothing", text: "Once 8 is popped, another response with id 8 matches no entry. A response with an unknown ID cannot safely satisfy either request.", nodes: ["unknown"], edges: ["check>unknown"] },
+    { title: "Request 7 ends with an error", text: "Response 7 carries error code -32601. That still finishes request 7: an error is a real outcome.", nodes: ["check", "resolve"], edges: ["check>resolve"] },
+    { title: "Timeouts and late replies", text: "After a timeout, discard the expired mapping and handle a late response explicitly. Reusing an ID immediately would make a delayed response ambiguous.", nodes: ["pending", "unknown"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Protocol.** Agreed message syntax, semantics and behavior between interacting parties.
+A <Term>protocol</Term> is agreed message syntax, semantics and behavior between interacting parties.
 
 HTTP supplies request/response transport semantics, while REST organizes APIs around resources and representations. JSON-RPC 2.0 describes remote method calls using request IDs, method names, parameters and result or error. OpenAPI describes HTTP operations and their schemas; JSON Schema describes JSON data shapes. SSE streams server events, WebSocket provides bidirectional messages and gRPC provides typed remote methods and streaming over supported transports.
 
@@ -27,9 +69,23 @@ HTTP supplies request/response transport semantics, while REST organizes APIs ar
 
 An HTTP POST contains JSON-RPC request `{"jsonrpc":"2.0","id":1,"method":"lookup","params":{"id":"A"}}`. A response with id=1 correlates it to that call. A JSON-RPC notification has no request ID and must receive no JSON-RPC response. HTTP success does not by itself mean the application-level RPC succeeded: inspect the JSON-RPC result or error.
 
+<Stack
+  title="One lookup call, layer by layer"
+  layers={[
+    { label: "HTTP", value: "POST", note: "Transport semantics. A success status here says nothing about the RPC." },
+    { label: "JSON-RPC envelope", value: "\"jsonrpc\":\"2.0\", \"id\":1", note: "The ID correlates the response to this call." },
+    { label: "Method", value: "\"method\":\"lookup\"", note: "The remote method to call." },
+    { label: "Params", value: "{\"id\":\"A\"}", note: "Shape described by a JSON Schema and checked before any handler runs." }
+  ]}
+/>
+
+<Callout kind="pitfall" title="HTTP success is not RPC success">
+A response can arrive with HTTP success and still carry a JSON-RPC error. Inspect the result or error member before treating the call as done.
+</Callout>
+
 ## Worked example and failure modes
 
-Choose transport for interaction needs and define versioned contracts. SSE fits server-to-client updates with reconnect semantics; WebSockets can support bidirectional traffic but require application-specific lifecycle handling. Set timeouts and parse malformed input without invoking business handlers.
+Choose transport for interaction needs and define versioned <Term term="Contract">contracts</Term>. SSE fits server-to-client updates with reconnect semantics; WebSockets can support bidirectional traffic but require application-specific lifecycle handling. Set timeouts and parse malformed input without invoking business handlers.
 
 ## Production practice
 
@@ -40,6 +96,14 @@ Define a JSON Schema for input, expose a JSON-RPC or REST handler plus SSE endpo
 Suppose a client has requests 7 and 8 in flight. Response 8 arrives first. Resolve the promise stored under 8 and leave 7 pending. A response with an unknown ID cannot safely satisfy either request. After a timeout, discard the expired mapping and handle a late response explicitly. Reusing IDs immediately makes a delayed response ambiguous.
 
 A notification omits the ID entirely. Even if its method is missing, the server must not send a JSON-RPC response to the notification. A transport acknowledgment can still exist. Use a request when the application needs evidence that the operation succeeded.
+
+<Compare
+  title="Request or notification"
+  columns={[
+    { title: "Request", points: ["Carries an ID", "Gets exactly one result or error", "Evidence that the operation succeeded"], verdict: "Use when you need to know the outcome" },
+    { title: "Notification", points: ["Omits the ID entirely", "Never gets a JSON-RPC response, even for a missing method", "A transport acknowledgment can still exist"], verdict: "Fire and forget at the RPC level" }
+  ]}
+/>
 
 ## Correlate response IDs
 
@@ -59,6 +123,16 @@ assert receive({"id": 7, "error": {"code": -32601}}) == "invoice"
 ```
 
 <Lab id="rpc" />
+
+<Cheatsheet
+  rows={[
+    ["A response resolves the wrong request", "Correlate by JSON-RPC ID only, never by arrival order."],
+    ["A call shows success but nothing happened", "Check the JSON-RPC result or error member, not just the HTTP status."],
+    ["A late reply lands on a newer request", "Discard expired mappings after a timeout, handle late responses explicitly and do not reuse IDs immediately."],
+    ["The client waits forever for a notification reply", "Notifications get no response. Send a request when you need evidence of success."],
+    ["Malformed input reaches business code", "Parse and validate against the schema before invoking handlers, and set timeouts."]
+  ]}
+/>
 
 ## Summary
 

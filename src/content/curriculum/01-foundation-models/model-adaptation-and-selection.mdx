@@ -13,9 +13,54 @@ quiz: [{"question":"What changes in LoRA training?","options":["Only low-rank fa
 lab: {"task":"Create a model-selection scorecard for an internal documentation assistant and justify whether fine-tuning is appropriate.","acceptance":["Compare a prompt/retrieval baseline and at least one candidate adaptation.","Measure answer correctness, citation support, latency and cost.","Record licenses and data access constraints."],"solution":"Start with permission-filtered retrieval and a structured output contract. Build a holdout of current facts and behavior examples. Consider adaptation only if measured failures are stable behavioral defects after context quality is improved. Select candidates meeting required quality, policy and latency thresholds."}
 references: [{"title":"LoRA: Low-Rank Adaptation of Large Language Models","url":"https://arxiv.org/abs/2106.09685v2","author":"Hu et al.","type":"Paper","version":"v2","verifiedAt":"2026-12-19","status":"verified","publishedAt":"17 Jun 2021"},{"title":"Quantization overview","url":"https://huggingface.co/docs/transformers/main/en/quantization/overview","author":"Hugging Face","type":"Documentation","version":"main (rolling)","verifiedAt":"2026-12-19","status":"verified"},{"title":"Model Cards","url":"https://huggingface.co/docs/hub/model-cards","author":"Hugging Face","type":"Documentation","version":"Online edition","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
+
+<KeyIdeas>
+
+- Retrieval supplies current information at inference. Weight adaptation changes learned behavior. Knowledge that changes belongs in retrieval.
+- Adapt weights only for stable behavioral defects that remain after context quality improves, and judge the result on a held-out set.
+- Apply hard constraints first, then compare the feasible models on quality, cost and latency and drop the dominated ones.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Choosing between context and adaptation"
+  nodes={[
+    { id: "base", label: "Baseline", sub: "retrieval + schema", col: 0, row: 0 },
+    { id: "holdout", label: "Holdout", sub: "facts + behavior", col: 1, row: 0 },
+    { id: "measure", label: "Measure", sub: "quality, cost, time", col: 2, row: 0 },
+    { id: "diagnose", label: "Diagnose", sub: "fact or behavior?", col: 3, row: 0 },
+    { id: "fixctx", label: "Fix context", sub: "retrieve current", col: 2, row: 1 },
+    { id: "adapt", label: "Adapt", sub: "SFT, LoRA, distill", col: 3, row: 1 },
+    { id: "limits", label: "Hard limits", sub: "policy, latency", col: 3, row: 2 },
+    { id: "pareto", label: "Pareto check", sub: "drop dominated", col: 2, row: 2 },
+    { id: "select", label: "Select", sub: "keep rollback", col: 1, row: 2 }
+  ]}
+  edges={[
+    { from: "base", to: "holdout" },
+    { from: "holdout", to: "measure" },
+    { from: "measure", to: "diagnose" },
+    { from: "diagnose", to: "fixctx", label: "stale facts" },
+    { from: "fixctx", to: "measure", label: "re-measure" },
+    { from: "diagnose", to: "adapt", label: "stable defect" },
+    { from: "adapt", to: "limits" },
+    { from: "limits", to: "pareto" },
+    { from: "pareto", to: "select" }
+  ]}
+  steps={[
+    { title: "Start from a retrieval baseline", text: "For an internal documentation assistant, begin with permission-filtered retrieval and a structured output contract. Retrieval supplies current documents during inference.", nodes: ["base"] },
+    { title: "Build a holdout", text: "Collect current facts and behavior examples the candidates never train on. Keep the set versioned so later runs are comparable.", nodes: ["holdout"], edges: ["base>holdout"] },
+    { title: "Measure the baseline", text: "Score answer correctness, citation support, latency and cost on the holdout.", nodes: ["measure"], edges: ["holdout>measure"] },
+    { title: "Diagnose each failure", text: "Ask whether the model lacked current information, or behaved wrongly even with good context. The two need different fixes.", nodes: ["diagnose"], edges: ["measure>diagnose"] },
+    { title: "Fix facts through context", text: "A model trained last month can be stale today. An indexed source of truth with authorization and provenance is easier to update and audit, so improve context quality and measure again.", nodes: ["fixctx", "measure"], edges: ["diagnose>fixctx", "fixctx>measure"] },
+    { title: "Adapt only stable defects", text: "Consider SFT, LoRA, distillation or quantization only for behavioral defects that remain after context improves. Each changes cost, memory or fidelity in its own way.", nodes: ["adapt"], edges: ["diagnose>adapt"] },
+    { title: "Apply hard constraints first", text: "Drop any candidate that misses the required quality, policy or latency threshold, or whose license or data access rules do not fit.", nodes: ["limits"], edges: ["adapt>limits"] },
+    { title: "Compare what remains", text: "A costs USD 0.002 at 90% success in 500 ms. B costs USD 0.008 at 95% in 1.2 seconds. C costs USD 0.01 at 89% in 1.5 seconds, so A beats it on all three and C drops out.", nodes: ["pareto"], edges: ["limits>pareto"] },
+    { title: "Select and keep a way back", text: "Choose between A and B by what the quality gain is worth. Retain the versioned evaluation set and a rollback path.", nodes: ["select"], edges: ["pareto>select"] }
+  ]}
+/>
 
 ## Adapt behavior or supply information?
 
@@ -23,19 +68,27 @@ An application that answers company policies must keep facts current. A model tr
 
 ## Supervised fine-tuning
 
-Supervised fine-tuning (SFT) adapts model weights using desired input-output examples. For instance, a corpus of support conversations with consistently formatted valid outputs can teach response patterns. Training data must match the model's tokenizer and chat template. Reserve a holdout dataset to estimate generalization, and measure unintended regressions.
+Supervised fine-tuning (<Term>SFT</Term>) adapts model weights using desired input-output examples. For instance, a corpus of support conversations with consistently formatted valid outputs can teach response patterns. Training data must match the model's tokenizer and chat template. Reserve a holdout dataset to estimate generalization, and measure unintended regressions.
 
 Full fine-tuning updates a large number of parameters. It needs gradients and optimizer states, which make memory requirements larger than inference.
 
 ## LoRA and parameter efficiency
 
-Low-rank adaptation represents a learned weight update as the product of two much smaller matrices. For a dense weight matrix W with input dimension d and output dimension k:
+<Term term="LoRA">Low-rank adaptation</Term> represents a learned weight update as the product of two much smaller matrices. For a dense weight matrix W with input dimension d and output dimension k:
 
 $$
 W'=W+BA,\quad B\in\mathbb R^{k\times r},\quad A\in\mathbb R^{r\times d}.
 $$
 
 With d=k=4096 and rank r=8, a full weight update contains 16,777,216 parameters. The low-rank factors contain 65,536 parameters, a 256-fold reduction for this matrix. The frozen matrix remains required at inference. Common configurations include a scaling factor, and adapter placement can vary.
+
+<Compare
+  title="Updating one 4096 × 4096 layer"
+  columns={[
+    { title: "Full fine-tuning", points: ["Updates all 16,777,216 weights", "Needs gradients and optimizer states for each", "Memory well above inference"], verdict: "Most freedom, most training memory" },
+    { title: "LoRA, rank 8", points: ["Freezes W and learns B and A", "65,536 trainable entries, about 0.39%", "The update has rank at most eight"], verdict: "256 times fewer trainable entries here" }
+  ]}
+/>
 
 ```python
 d = k = 4096
@@ -50,13 +103,22 @@ assert full/adapter == 256
 
 Distillation teaches a student model using a larger teacher's output, probabilities or generated examples. It can reduce serving cost, but the student may inherit faulty teacher behavior and lose rare capabilities.
 
-Quantization represents weights or other tensors using fewer bits than a higher-precision baseline. An idealized 7 billion parameter weight tensor uses 14 GB at 16 bits per parameter and 3.5 GB at 4 bits. Real runtimes add scale metadata, caches, activations and allocator overhead. Kernel availability determines actual latency and throughput.
+<Term>Quantization</Term> represents weights or other tensors using fewer bits than a higher-precision baseline. An idealized 7 billion parameter weight tensor uses 14 GB at 16 bits per parameter and 3.5 GB at 4 bits. Real runtimes add scale metadata, caches, activations and allocator overhead. Kernel availability determines actual latency and throughput.
 
 Reward-based optimization adjusts behavior toward measured rewards or preferences. Reward specification matters because a model can improve its proxy score without improving the real task.
 
 ## Production selection
 
-Suppose model A costs USD 0.002 per request and achieves 90% success in 500 ms. B costs USD 0.008 and achieves 95% success in 1.2 seconds. C costs USD 0.01 with 89% success in 1.5 seconds. A and B represent a quality-cost tradeoff. C is dominated by A on all three dimensions under this fixture. Apply hard constraints before comparing feasible models, then retest on a sufficiently representative holdout.
+Suppose model A costs USD 0.002 per request and achieves 90% success in 500 ms. B costs USD 0.008 and achieves 95% success in 1.2 seconds. C costs USD 0.01 with 89% success in 1.5 seconds. A and B represent a quality-cost tradeoff. C is dominated by A on all three dimensions under this fixture. A and B sit on the <Term>Pareto frontier</Term> of this fixture, and C does not. Apply hard constraints before comparing feasible models, then retest on a sufficiently representative holdout.
+
+<Compare
+  title="Three candidates on one fixture"
+  columns={[
+    { title: "Model A", points: ["USD 0.002 per request", "90% success", "500 ms"], verdict: "Cheapest and fastest" },
+    { title: "Model B", points: ["USD 0.008 per request", "95% success", "1.2 seconds"], verdict: "Buys quality with cost and time" },
+    { title: "Model C", points: ["USD 0.01 per request", "89% success", "1.5 seconds"], verdict: "Dominated by A on all three", tone: "bad" }
+  ]}
+/>
 
 Licenses, reproducibility, data sensitivity, hardware and model-support lifetime belong in the scorecard. Avoid adapting models using private data without an explicit data governance policy. Retain versioned evaluation sets and maintain rollback paths.
 
@@ -68,7 +130,21 @@ The base weights and intermediate activations still consume memory. Recompute th
 
 For an extraction task, freeze a held-out group of document templates. Compare an instruction baseline, demonstrations and a trained adapter using identical parsing. A gain from 91 to 95 valid records out of 100 deserves inspection of the changed rows. Four net wins can hide several new high-severity errors.
 
+<Callout kind="pitfall" title="A net gain can hide new failures">
+Going from 91 to 95 valid records out of 100 says nothing about which rows changed. Inspect the changed rows, because a few new high-severity errors can sit under the improved total.
+</Callout>
+
 <Lab id="selection" />
+
+<Cheatsheet
+  rows={[
+    ["The assistant quotes last month’s policy", "Supply current documents through permission-filtered retrieval instead of retraining on facts that change."],
+    ["A fine-tuned model looks better on the total score", "Inspect the changed rows on a frozen holdout. Net wins can hide new high-severity errors."],
+    ["Full fine-tuning runs out of memory", "Train low-rank factors on a frozen base, and recompute the estimate over the layers you actually adapt."],
+    ["A 4-bit model is slower or less accurate than expected", "Check runtime kernel support, count scale metadata and caches, and retest rare inputs and long sequences."],
+    ["One candidate costs more, is slower and is less accurate", "It is dominated. Apply hard constraints first, then drop dominated models before weighing trade-offs."]
+  ]}
+/>
 
 ## Summary
 

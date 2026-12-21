@@ -13,19 +13,70 @@ quiz: [{"question":"What does least privilege limit?","options":["Scope of permi
 lab: {"task":"Write a threat model and test access controls using synthetic data.","acceptance":["Test cross-tenant, path, egress and secret handling boundaries."],"solution":"List assets and entry points, assign policy to each action, use fake data and assert denied access never reaches executor or logs."}
 references: [{"title":"OWASP GenAI Security","url":"https://genai.owasp.org/","author":"OWASP","type":"Primary source","version":"Online project","verifiedAt":"2026-12-19","status":"verified"},{"title":"Handling sensitive data","url":"https://opentelemetry.io/docs/security/handling-sensitive-data/","author":"OpenTelemetry","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- Agent security spans identity, tenants, permissions, sandboxing, secrets, egress, dependencies, personal data and retention, across the gateway, executor, stores and traces.
+- A permission check on the first read does not decide which fields reach the model or how long the trace is kept.
+- Test with synthetic marker values and inspect every sink. A marker in a log fails the test even when the answer is clean.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Follow marker values through one request"
+  nodes={[
+    { id: "rec", label: "Marker record", sub: "a marker per field", col: 0, row: 0 },
+    { id: "read", label: "Read record", sub: "permission check", col: 1, row: 0 },
+    { id: "strip", label: "Strip fields", sub: "region + class", col: 2, row: 0 },
+    { id: "model", label: "Model request", sub: "scoped credential", col: 3, row: 0 },
+    { id: "trace", label: "Trace + logs", sub: "status only", col: 3, row: 1 },
+    { id: "scan", label: "Scan sinks", sub: "every copy", col: 2, row: 1 },
+    { id: "pass", label: "Pass", sub: "no marker found", col: 1, row: 1 },
+    { id: "fail", label: "Fail", sub: "marker in a sink", col: 2, row: 2 }
+  ]}
+  edges={[
+    { from: "rec", to: "read" },
+    { from: "read", to: "strip" },
+    { from: "strip", to: "model" },
+    { from: "model", to: "trace" },
+    { from: "trace", to: "scan" },
+    { from: "scan", to: "pass", label: "clean" },
+    { from: "scan", to: "fail", label: "marker found" }
+  ]}
+  steps={[
+    { title: "Plant a marker in every field", text: "An assistant needs a customer record to give a delivery estimate. The test uses a synthetic record: region EU, class express, and the markers MARKER_EMAIL and MARKER_TOKEN in the sensitive fields.", nodes: ["rec"] },
+    { title: "The first read is checked", text: "The database permission check protects this read. It says nothing about which returned fields belong in the model request, or how long the trace may be kept.", nodes: ["read"], edges: ["rec>read"] },
+    { title: "Strip to the allowed fields", text: "For a delivery estimate, region and shipment class may suffice. Unrelated identifiers, such as the email and the token, are removed before transmission.", nodes: ["strip"], edges: ["read>strip"] },
+    { title: "Call the approved model", text: "The request goes to an approved model using a short-lived credential scoped to the connector. The credential never appears in the model context.", nodes: ["model"], edges: ["strip>model"] },
+    { title: "Store a trace without secrets", text: "The trace records action category and status, not access tokens or personal records. Each destination has a listed purpose, retention period and deletion owner.", nodes: ["trace"], edges: ["model>trace"] },
+    { title: "Scan every sink", text: "Inspect the outgoing request, captured errors, the trace and exported artifacts for any marker value, not just the final answer.", nodes: ["scan", "model", "trace"], edges: ["trace>scan"] },
+    { title: "Pass only if every copy is clean", text: "No marker in any sink means the test passes. A forbidden marker in a diagnostic sink fails the test, even if the final answer was clean.", nodes: ["pass", "fail"], edges: ["scan>pass", "scan>fail"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Least privilege.** Grant only the access required for a specific identity and task.
+The governing rule is <Term>least privilege</Term>: grant only the access required for a specific identity and task.
 
 Agent security includes identity, tenant boundaries, resource permissions, sandboxing, secrets, network egress, dependency integrity, personal-data handling and retention. It spans the model gateway, tool executor, data stores and traces. Threat modeling identifies assets, entry points and potential attacker capabilities.
 
 ## Mechanism and worked example
 
-A coding worker must read a fixture repository and run tests. It receives a narrow workspace mount and no production credentials. Network egress is limited; attempts to fetch an unapproved internal endpoint fail. The worker cannot see other tenants' artifact stores. Logs include action category and status, not access tokens or personal records.
+A coding worker must read a <Term>fixture</Term> repository and run tests. It receives a narrow workspace mount and no production credentials. Network egress is limited; attempts to fetch an unapproved internal endpoint fail. The worker cannot see other tenants' artifact stores. Logs include action category and status, not access tokens or personal records.
+
+<Stack
+  title="What the coding worker is given, layer by layer"
+  layers={[
+    { label: "Workspace", value: "narrow mount", note: "Only the fixture repository it must read and test." },
+    { label: "Credentials", value: "none for production", note: "Tests run without any production credential." },
+    { label: "Network egress", value: "limited", note: "A fetch to an unapproved internal endpoint fails." },
+    { label: "Tenant stores", value: "own tenant only", note: "Other tenants' artifact stores are invisible." },
+    { label: "Logs", value: "category + status", note: "No access tokens or personal records." }
+  ]}
+/>
 
 ## Failure modes and production relevance
 
@@ -34,6 +85,10 @@ Use scoped short-lived credentials, OS-enforced isolation, safe URL and redirect
 ## Review data movement across an entire request
 
 An assistant retrieves a customer record, sends selected fields to an approved model and stores a trace. The database permission check protects the first read. It says nothing about whether every returned field belongs in the model request or how long the trace can be retained.
+
+<Callout kind="pitfall" title="One permission check is not a privacy review">
+Passing the database check only means the read was allowed. Which fields leave for the model, and how long each copy lives, are separate decisions you must make per destination.
+</Callout>
 
 List each destination, purpose, allowed fields, retention period and deletion owner. For a delivery estimate, a region and shipment class may suffice. Strip unrelated identifiers before transmission. Use short-lived credentials scoped to the connector and keep credentials out of logs and model context.
 
@@ -55,6 +110,16 @@ assert not any(marker in text for text in sinks.values() for marker in forbidden
 ```
 
 <Lab id="case" lesson="D8.08" />
+
+<Cheatsheet
+  rows={[
+    ["An email or token shows up in a trace or error log", "Strip forbidden fields before dispatch, keep credentials out of logs and model context, and test every sink with marker values."],
+    ["The model request carries fields the task does not need", "List allowed fields per destination and purpose. For a delivery estimate, send only region and shipment class."],
+    ["A worker reaches an internal endpoint it should not", "Limit network egress to approved destinations, with safe URL and redirect handling."],
+    ["One tenant's worker can see another tenant's artifacts", "Use OS-enforced isolation and test denied cross-tenant operations with synthetic fixtures."],
+    ["A leaked credential stays useful for a long time", "Use short-lived credentials scoped to the connector, and give test workers no production credentials."]
+  ]}
+/>
 
 ## Summary
 

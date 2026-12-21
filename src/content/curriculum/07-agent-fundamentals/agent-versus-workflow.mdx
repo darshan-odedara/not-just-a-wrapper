@@ -13,13 +13,53 @@ quiz: [{"question":"Which design has explicit application-defined transitions?",
 lab: {"task":"Implement both designs for synthetic support tickets and compare outcome, tool count and latency.","acceptance":["Record fixed graph and bounded agent trace; test tool failure and unreachable goal."],"solution":"Use a typed task state and fake provider; write a fixed sequence and an iterative dispatcher, then grade final outcomes."}
 references: [{"title":"Building effective agents","url":"https://www.anthropic.com/research/building-effective-agents","author":"Anthropic","type":"Primary source","version":"2024-12-19","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- A workflow encodes its transitions in application code. An agent lets the model choose the next step under host constraints. Both can use tools and models.
+- Add autonomy only where the task path is genuinely uncertain, the outcome is verifiable and the benefit is measured.
+- In a hybrid, rules handle the known branches, a bounded agent takes only the rest, and the host keeps authorization deterministic.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="100 tickets through a hybrid design"
+  nodes={[
+    { id: "tickets", label: "Tickets", sub: "100 support tickets", col: 0, row: 0 },
+    { id: "router", label: "Rules router", sub: "owns eligibility", col: 1, row: 0 },
+    { id: "rules", label: "Rules path", sub: "84 resolved", col: 2, row: 0 },
+    { id: "total", label: "93 resolved", sub: "84 + 9", col: 3, row: 0 },
+    { id: "escalate", label: "Escalate", sub: "7 tickets", col: 0, row: 1 },
+    { id: "agent", label: "Bounded agent", sub: "16 unresolved", col: 1, row: 1 },
+    { id: "policy", label: "Host policy", sub: "final action", col: 2, row: 1 }
+  ]}
+  edges={[
+    { from: "tickets", to: "router" },
+    { from: "router", to: "rules", label: "known branch" },
+    { from: "router", to: "agent", label: "unresolved" },
+    { from: "agent", to: "policy", label: "proposed action" },
+    { from: "agent", to: "escalate" },
+    { from: "rules", to: "total" },
+    { from: "policy", to: "total", label: "9 resolved" }
+  ]}
+  steps={[
+    { title: "The same 100 tickets for both designs", text: "Start from a fixed set of 100 support tickets. Comparing designs only means something when both run on identical tasks, including tool failure.", nodes: ["tickets"] },
+    { title: "Rules take the known branches", text: "The router owns eligibility. A rules pipeline with fixed transitions in code resolves 84 of the 100 tickets using known policy branches.", nodes: ["router", "rules"], edges: ["tickets>router", "router>rules"] },
+    { title: "Only the unresolved reach the agent", text: "The 16 tickets the rules cannot resolve go to a bounded agent. At 0.20 per invocation, that adds 3.20 of spend.", nodes: ["agent"], edges: ["router>agent"] },
+    { title: "The agent chooses among approved reads", text: "Inside explicit limits on steps, time and cost, the agent's model picks its next step from context and observations. It might inspect an order, retrieve policy or request missing details.", nodes: ["agent"] },
+    { title: "The host enforces the final action", text: "Whatever the agent proposes, the host applies the final action policy. Authorization stays deterministic and outside the model.", nodes: ["policy"], edges: ["agent>policy"] },
+    { title: "Nine more tickets resolved", text: "The agent handles nine of the 16 correctly. Together with the 84 from rules, the combined system resolves 93.", nodes: ["policy", "total"], edges: ["policy>total", "rules>total"] },
+    { title: "Seven escalate", text: "The agent escalates the other seven. Check escalation quality too: misclassifying a sensitive ticket as routine can matter more than nine low-risk successes.", nodes: ["escalate"], edges: ["agent>escalate"] },
+    { title: "Price the extra resolutions", text: "The hybrid spends 3.20 for nine extra resolutions, about 0.36 each. Running the agent on all 100 would cost 20 and could introduce errors in the 84 routine cases.", nodes: ["agent", "total"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Agent.** A runtime pattern in which a model chooses actions dynamically under host constraints.
+An <Term>agent</Term> is a runtime pattern in which a model chooses actions dynamically under host constraints.
 
 A workflow encodes transitions and decisions in application code. An agent's model can select tool calls or next steps using context and observations. The autonomy spectrum includes a fixed classifier pipeline, configurable branching and bounded dynamic loops. Both can use tools or models.
 
@@ -27,15 +67,29 @@ A workflow encodes transitions and decisions in application code. An agent's mod
 
 For a support task, a fixed workflow can classify intent, retrieve policy, generate reply and validate. An agent might inspect an order, retrieve policy, request missing details and revise its plan based on results. Compare these on identical tasks including tool failure. Four fixed calls at 200 ms each give 800 ms service time; an agent making seven similarly sized calls gives 1.4 s plus orchestration.
 
+<Compare
+  title="One support task, two designs"
+  columns={[
+    { title: "Fixed workflow", points: ["Classify intent, retrieve policy, generate reply, validate", "Transitions are written in application code", "Four calls at 200 ms: 800 ms service time"], verdict: "Predictable path and latency" },
+    { title: "Bounded agent", points: ["Inspects the order, retrieves policy, asks for missing details", "Revises its plan from observations", "Seven similar calls: 1.4 s plus orchestration"], verdict: "Worth it only where the path is genuinely uncertain" }
+  ]}
+/>
+
 ## Failure modes and production relevance
 
 Choose explicit termination, maximum steps, time and cost. Use autonomy where the task path is genuinely uncertain and the outcome is verifiable. Measure task success and interventions, and keep authorization deterministic.
+
+Treat that last rule as an <Term>invariant</Term>: whatever the model chooses, the host decides authorization with the same deterministic rules.
 
 ## Estimate the value of one autonomous decision
 
 A rules pipeline resolves 84 of 100 tickets using known policy branches. Of the 16 unresolved cases, a bounded agent handles nine correctly and escalates seven. The combined system resolves 93. If each agent invocation costs 0.20, the additional spend is 3.20, or about 0.36 per extra resolution.
 
 Running the agent on all 100 would cost 20 before any savings elsewhere. It could also introduce errors in the 84 routine cases. Compare both designs on the same tasks and check escalation quality. Misclassifying a sensitive ticket as routine can matter more than nine additional low-risk successes.
+
+<Callout kind="pitfall" title="Autonomy everywhere costs more and can break what worked">
+Sending all 100 tickets to the agent costs 20 instead of 3.20 and puts the 84 routine cases at risk. Route only what the rules cannot resolve.
+</Callout>
 
 In the hybrid design, the router owns eligibility, the agent chooses among approved reads, and the host enforces the final action policy. Describe exactly which decision was delegated.
 
@@ -57,6 +111,16 @@ assert (resolved, hybrid, full, marginal) == (93, 3.2, 20.0, 0.36)
 ```
 
 <Lab id="case" lesson="D4.01" />
+
+<Cheatsheet
+  rows={[
+    ["Agent spend climbs without more resolutions", "Route only tickets the rules pipeline cannot resolve, and track cost per extra resolution."],
+    ["Routine tickets start getting wrong answers", "Keep known policy branches in the fixed workflow instead of running the agent on every ticket."],
+    ["An agent run never finishes", "Set explicit termination, maximum steps, time and cost for every run."],
+    ["A sensitive ticket is handled as routine", "Check escalation quality, not only resolution count, on the same task set."],
+    ["Nobody can say what the agent was allowed to decide", "Write down exactly which decision was delegated, and keep authorization in the host."]
+  ]}
+/>
 
 ## Summary
 

@@ -13,19 +13,69 @@ quiz: [{"question":"What makes a change potentially breaking?","options":["Remov
 lab: {"task":"Build integration contract tests with old and new fixtures.","acceptance":["Check required metadata and unknown optional fields.","Reject incompatible changes explicitly and document supported versions."],"solution":"Use JSON Schema validation, run matrix tests across declared client/server revisions, add fixtures for unsupported versions and missing required capabilities."}
 references: [{"title":"MCP versioning and compatibility","url":"https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning","author":"MCP project","type":"Primary source","version":"2026-07-28","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- Compatibility means supported clients keep their required behavior while you introduce changes deliberately.
+- Test both directions: old client against new server, and new client against old server, each with an expected semantic outcome.
+- Passing validation is not enough. Defaults, new enum values and unfamiliar terminal states can change behavior silently.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Adding a required region field"
+  nodes={[
+    { id: "v1", label: "v1 client", sub: "sends query", col: 0, row: 0 },
+    { id: "v2s", label: "v2 server", sub: "region required", col: 1, row: 0 },
+    { id: "fail", label: "Old call fails", sub: "missing region", col: 2, row: 0 },
+    { id: "opt", label: "Make optional", sub: "omit region?", col: 3, row: 0 },
+    { id: "matrix", label: "Fixture matrix", sub: "both directions", col: 0, row: 1 },
+    { id: "reader", label: "Old reader", sub: "strict or tolerant", col: 1, row: 1 },
+    { id: "resp", label: "v2 response", sub: "extra field", col: 2, row: 1 },
+    { id: "dflt", label: "Check default", sub: "all regions?", col: 3, row: 1 }
+  ]}
+  edges={[
+    { from: "v1", to: "v2s", label: "query only" },
+    { from: "v2s", to: "fail" },
+    { from: "fail", to: "opt" },
+    { from: "opt", to: "dflt", label: "default" },
+    { from: "dflt", to: "resp", label: "reverse test" },
+    { from: "resp", to: "reader" },
+    { from: "reader", to: "matrix", label: "record outcome" }
+  ]}
+  steps={[
+    { title: "A v1 caller sends a query", text: "Under v1, query is the only required field, and the v1 client sends exactly that.", nodes: ["v1"] },
+    { title: "v2 adds a required field", text: "Version 2 requires region. The old request now fails against the new server, which is the false cell for (v1, v2) in the fixture's matrix.", nodes: ["v2s", "fail"], edges: ["v1>v2s", "v2s>fail"] },
+    { title: "Optional is not automatically safe", text: "Making region optional helps only if leaving it out has a safe, defined meaning.", nodes: ["opt"], edges: ["fail>opt"] },
+    { title: "Check what the default does", text: "If a missing region expands the search to all regions, validation succeeds but behavior regresses. Test changed defaults separately from required fields.", nodes: ["dflt"], edges: ["opt>dflt"] },
+    { title: "Reverse the direction", text: "Now test responses. The new server returns an extra diagnostic field to an old reader.", nodes: ["resp"], edges: ["dflt>resp"] },
+    { title: "Strict and tolerant readers differ", text: "A tolerant reader may ignore the extra field while a strict one rejects it. New enum values need an explicit unknown case, and an unfamiliar terminal state is never success.", nodes: ["reader"], edges: ["resp>reader"] },
+    { title: "Keep fixtures for both directions", text: "Maintain old-client/new-server and new-client/old-server fixtures, each with its expected semantic outcome.", nodes: ["matrix"], edges: ["reader>matrix"] },
+    { title: "Watch the rollout", text: "Monitor validation failures and application-level differences by negotiated revision before retiring the older path.", nodes: ["matrix"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Contract test.** An automated check of behavior across an integration boundary.
+A <Term>contract test</Term> is an automated check of behavior across an integration boundary.
 
 Protocol changes can alter required fields, permitted message directions, feature support and error semantics. Pin a specific protocol revision and SDK and validate against the authoritative schema. Compatibility means preserving required behavior of supported clients while introducing changes deliberately.
 
 ## Mechanism and message contract
 
-Classify changes as additive optional fields, changed semantics, removed fields or new required fields. Use explicit version declarations and capability negotiation where specified. For MCP, 2026-07-28 modern metadata and legacy initialize-based revisions need separate contract fixtures; automatic downgrade may discard required features. For A2A, select a supported interface and validate version-related errors.
+Classify changes as additive optional fields, changed semantics, removed fields or new required fields. Use explicit version declarations and capability negotiation where specified. For MCP, 2026-07-28 modern metadata and legacy initialize-based revisions need separate <Term term="Contract">contract</Term> fixtures; automatic downgrade may discard required features. For A2A, select a supported interface and validate version-related errors.
+
+<Compare
+  title="Three kinds of change"
+  columns={[
+    { title: "Additive optional field", points: ["Tolerant readers can ignore it under a schema that permits extras", "Strict readers may reject it"], verdict: "Safe only for tolerant readers" },
+    { title: "Removed, renamed or newly required field", points: ["Renaming a required result field can break old parsers", "A new required field fails old requests"], verdict: "Breaking, and visible", tone: "bad" },
+    { title: "Changed semantics", points: ["Validation still passes", "A default that widens the search changes results"], verdict: "Breaking, and silent" }
+  ]}
+/>
 
 ## Worked example and failure modes
 
@@ -40,6 +90,10 @@ Use JSON Schema validation, run matrix tests across declared client/server revis
 A v1 caller sends a query string. Version 2 adds a required region field. An old request now fails against the new server. Making region optional helps only if omission has a safe, defined meaning. A default that expands the search to all regions can be a behavioral regression even when validation succeeds.
 
 Reverse the test for responses. A new server returns an extra diagnostic field. A tolerant reader may ignore it while a strict reader rejects it. New enum values also require an explicit unknown case. Never interpret an unfamiliar terminal state as success.
+
+<Callout kind="pitfall" title="Unknown is not success">
+Give every enum an explicit unknown case. A terminal state the client has never seen must never be shown as success.
+</Callout>
 
 Maintain old-client/new-server and new-client/old-server fixtures with expected semantic outcomes. During a rollout, monitor validation failures and application-level differences by negotiated revision before retiring the older path.
 
@@ -61,6 +115,16 @@ print(matrix)
 ```
 
 <Lab id="case" lesson="D6.10" />
+
+<Cheatsheet
+  rows={[
+    ["Old clients fail after a release", "Run old-client fixtures against the new server, and avoid new required fields without a safe default."],
+    ["Validation passes but results change", "Test changed defaults and value semantics, not only required fields."],
+    ["A strict reader rejects new responses", "Run new-client/old-server and old-client/new-server fixtures, and document which readers tolerate extra fields."],
+    ["An unfamiliar status shows as done", "Add an explicit unknown case for new enum values."],
+    ["A legacy MCP client loses features after an upgrade", "Keep separate contract fixtures for 2026-07-28 metadata and legacy initialize revisions. Automatic downgrade may discard required features."]
+  ]}
+/>
 
 ## Summary
 

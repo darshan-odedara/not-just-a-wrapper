@@ -13,15 +13,63 @@ quiz: [{"question":"What is an error budget?","options":["Allowed SLO shortfall"
 lab: {"task":"Run load and chaos tests and write a runbook.","acceptance":["Verify bounded retry, breaker, queue and recovery behavior."],"solution":"Use fake dependency failures and rate-limited workload, collect SLO metrics and execute mitigation steps against synthetic incidents."}
 references: [{"title":"Service Level Objectives","url":"https://sre.google/sre-book/service-level-objectives/","author":"Google SRE","type":"Primary source","version":"2016","verifiedAt":"2026-12-19","status":"verified"},{"title":"Handling Overload","url":"https://sre.google/sre-book/handling-overload/","author":"Google SRE","type":"Primary source","version":"2016","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- An SLO sets a target over a window. Its error budget is the allowed shortfall: 1,000 failures in one million requests at 99.9%.
+- Watch the burn rate on both short and long windows, and contain retry amplification before it spreads.
+- Recovery is not done when new requests succeed. Check backlog age and the work already admitted.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="From an objective to an incident and back"
+  nodes={[
+    { id: "slo", label: "Objective", sub: "99.9% of 1M", col: 0, row: 0 },
+    { id: "budget", label: "Error budget", sub: "1,000 failures", col: 1, row: 0 },
+    { id: "release", label: "Bad release", sub: "250 fails in 10k", col: 2, row: 0 },
+    { id: "burn", label: "Burn rate", sub: "25x the allowed", col: 3, row: 0 },
+    { id: "freeze", label: "Freeze rollout", sub: "check dependencies", col: 3, row: 1 },
+    { id: "contain", label: "Contain", sub: "limit retries, shed", col: 2, row: 1 },
+    { id: "rollback", label: "Roll back", sub: "the release", col: 1, row: 1 },
+    { id: "recover", label: "Verify recovery", sub: "backlog age", col: 0, row: 1 }
+  ]}
+  edges={[
+    { from: "slo", to: "budget" },
+    { from: "budget", to: "release" },
+    { from: "release", to: "burn" },
+    { from: "burn", to: "freeze" },
+    { from: "freeze", to: "contain" },
+    { from: "contain", to: "rollback" },
+    { from: "rollback", to: "recover" }
+  ]}
+  steps={[
+    { title: "Set the objective", text: "A request-based objective requires 99.9% success over one million eligible requests.", nodes: ["slo"] },
+    { title: "Derive the error budget", text: "The allowed shortfall is 0.1% of one million, so the budget permits 1,000 failures in the window.", nodes: ["budget"], edges: ["slo>budget"] },
+    { title: "A release starts failing", text: "A release causes 250 failures in 10,000 requests. That consumes a quarter of the whole budget while serving only 1% of the expected traffic.", nodes: ["release"], edges: ["budget>release"] },
+    { title: "Read the burn rate", text: "The observed failure rate is 2.5%, or 25 times the allowed 0.1%. Short and long windows tell a sharp outage from a sustained leak.", nodes: ["burn"], edges: ["release>burn"] },
+    { title: "Freeze the rollout", text: "Stop the rollout and inspect dependency health before changing anything else.", nodes: ["freeze"], edges: ["burn>freeze"] },
+    { title: "Contain amplification", text: "If retries are amplifying load, limit attempts and shed optional work first.", nodes: ["contain"], edges: ["freeze>contain"] },
+    { title: "Roll back", text: "Roll back the release that caused the failures.", nodes: ["rollback"], edges: ["contain>rollback"] },
+    { title: "Verify recovery of admitted work", text: "Check backlog age and uncertain operations before restoring concurrency. A healthy new-request rate can hide hours of stranded work.", nodes: ["recover"], edges: ["rollback>recover"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**SLO.** A target value of a measurable service-level indicator over a defined window.
+Reliability requires defined behavior such as success rate and latency under expected load. An error budget is the allowed shortfall from an <Term>SLO</Term>. Retries with jitter address transient failures but may amplify overload. Circuit breakers, bulkheads and load shedding protect capacity and isolate faults.
 
-Reliability requires defined behavior such as success rate and latency under expected load. An error budget is the allowed shortfall from an SLO. Retries with jitter address transient failures but may amplify overload. Circuit breakers, bulkheads and load shedding protect capacity and isolate faults.
+<Compare
+  title="Three protections, three jobs"
+  columns={[
+    { title: "Retries with jitter", points: ["Address transient failures", "Jitter avoids synchronized retry spikes", "Can amplify overload"], verdict: "Useful only when bounded" },
+    { title: "Breakers and bulkheads", points: ["Protect capacity", "Isolate faults"], verdict: "Keep one fault from spreading" },
+    { title: "Load shedding", points: ["Rejects excess work", "Preserves system health", "Sheds optional work first"], verdict: "Protect capacity under overload" }
+  ]}
+/>
 
 ## Mechanism and worked example
 
@@ -29,7 +77,18 @@ For 100,000 requests and a 99.9% availability SLO, the simple count-based error 
 
 ## Failure modes and production relevance
 
-Define failure classification, queue limits, timeout hierarchy and incident roles. Test dependency outage, duplicate delivery and data recovery. A runbook should explain detection, mitigation, verification and escalation with measurable outcomes.
+Define failure classification, queue limits, timeout hierarchy and incident roles. Test dependency outage, duplicate delivery and data recovery against a <Term>fixture</Term> with fake dependency failures. A runbook should explain detection, mitigation, verification and escalation with measurable outcomes.
+
+<Flow
+  title="What a runbook covers"
+  direction="row"
+  steps={[
+    { label: "Detection", note: "Short and long burn-rate alerts." },
+    { label: "Mitigation", note: "Freeze, limit retries, shed optional work." },
+    { label: "Verification", note: "Backlog age and uncertain operations." },
+    { label: "Escalation", note: "To defined incident roles." }
+  ]}
+/>
 
 ## Runnable Python fixture
 
@@ -51,7 +110,21 @@ The observed failure rate is 2.5%, or 25 times the allowed 0.1% rate. Examine bo
 
 After rollback, check backlog age and uncertain operations before restoring concurrency. A healthy new-request rate can hide hours of stranded work.
 
+<Callout kind="pitfall" title="Retries can deepen an outage">
+Retries help with transient failures, but during overload they add load to a struggling dependency. Limit attempts and shed optional work first.
+</Callout>
+
 <Lab id="case" lesson="D7.09" />
+
+<Cheatsheet
+  rows={[
+    ["A sudden outage burns budget fast", "Alert on both short and long burn-rate windows to tell a sharp outage from a sustained leak."],
+    ["Retries make the outage worse", "Limit retry attempts and shed optional work first."],
+    ["Retry spikes arrive in synchronized waves", "Add jitter to retries."],
+    ["Metrics look healthy after rollback but work is stuck", "Check backlog age and uncertain operations before restoring concurrency."],
+    ["Responders improvise during an incident", "Write a runbook covering detection, mitigation, verification and escalation, with incident roles defined."]
+  ]}
+/>
 
 ## Summary
 

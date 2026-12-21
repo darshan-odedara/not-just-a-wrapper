@@ -13,23 +13,90 @@ quiz: [{"question":"What is a typical structured browser input?","options":["DOM
 lab: {"task":"Automate a synthetic local site with Playwright and an approval gate.","acceptance":["Use accessible locators and verify state changes.","Reject an unapproved submission and preserve trace."],"solution":"Create a local form and preview page, use role-based selectors, track action intent and require explicit matching approval before submission."}
 references: [{"title":"Playwright locators","url":"https://playwright.dev/docs/locators","author":"Microsoft Playwright","type":"Primary source","version":"Rolling documentation","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- Browser agents act through the DOM, the accessibility tree, screenshots or a mix. Any of them can mistake page text for instructions.
+- Target objects by stable identity and accessible role, never by coordinates or row position, and resolve them again right before acting.
+- Approval lives in the host, not on the page. Verify every consequential action with a fresh read, not a toast.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Archiving issue 27 while the page moves"
+  nodes={[
+    { id: "observe", label: "Observe", sub: "issue 27, row 2", col: 0, row: 0 },
+    { id: "confirm", label: "Confirm", sub: "ID + workspace", col: 1, row: 0 },
+    { id: "change", label: "Page refreshes", sub: "row added above", col: 2, row: 0 },
+    { id: "resolve", label: "Re-resolve", sub: "by ID and role", col: 3, row: 0 },
+    { id: "stop", label: "Stop", sub: "identity changed", col: 4, row: 0 },
+    { id: "record", label: "Record", sub: "transition only", col: 1, row: 1 },
+    { id: "verify", label: "Verify", sub: "fresh read", col: 2, row: 1 },
+    { id: "act", label: "Archive", sub: "that row only", col: 3, row: 1 }
+  ]}
+  edges={[
+    { from: "observe", to: "confirm" },
+    { from: "confirm", to: "change", label: "approved" },
+    { from: "change", to: "resolve" },
+    { from: "resolve", to: "stop", label: "mismatch" },
+    { from: "resolve", to: "act", label: "same issue" },
+    { from: "act", to: "verify" },
+    { from: "verify", to: "record" }
+  ]}
+  steps={[
+    { title: "Observe the page", text: "The task is to archive issue 27. The agent reads the issue ID, workspace and current state. Issue 27 sits in row two.", nodes: ["observe"] },
+    { title: "Confirm the exact target", text: "Archiving is consequential, so the host presents those fields for confirmation. Observation and commitment stay separate steps.", nodes: ["confirm"], edges: ["observe>confirm"] },
+    { title: "The page changes underneath", text: "A refresh inserts a new row above before the click. Coordinates and “row two” now point to issue 26.", nodes: ["change"], edges: ["confirm>change"] },
+    { title: "Resolve the target again", text: "Locate the row by its stable issue ID, and the archive control by its accessible role within that row. Issue 27 is found at its new position.", nodes: ["resolve"], edges: ["change>resolve"] },
+    { title: "Stop on a mismatch", text: "If the issue is missing, matches twice or no longer matches what was approved, stop and request a fresh observation.", nodes: ["stop"], edges: ["resolve>stop"] },
+    { title: "Act on the live target", text: "Only when the live identity matches the approval does the action run on issue 27.", nodes: ["act"], edges: ["resolve>act"] },
+    { title: "Verify with a new read", text: "Read the issue's state again to confirm it is archived. A toast proves only that a message was displayed.", nodes: ["verify"], edges: ["act>verify"] },
+    { title: "Keep a minimal record", text: "Preserve a minimal transition record and avoid storing unrelated page content.", nodes: ["record"], edges: ["verify>record"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**DOM.** Document Object Model, structured representation of a webpage.
+The <Term>DOM</Term> (Document Object Model) is the structured representation of a webpage.
 
 Browser agents interact through structured page information, accessibility trees, screenshots or combinations. DOM locators provide semantic and structural targeting, while screenshot-based commands rely on visual coordinates and state. Both can misinterpret untrusted page content as instructions.
 
+<Compare
+  title="Two ways to see a page"
+  columns={[
+    { title: "DOM and accessibility tree", points: ["Semantic and structural targeting", "Accessible roles and stable locators", "Can still read page text as instructions"], verdict: "Prefer where possible", tone: "good" },
+    { title: "Screenshots", points: ["Visual coordinates and state", "Coordinates go stale when rows shift", "Can still read page text as instructions"], verdict: "Fragile when the page changes" }
+  ]}
+/>
+
 ## Mechanism and message contract
 
-Implement a stateful navigation loop: observe current page, select a bounded action, authorize it based on target and consequences, perform it and verify changed state. Use accessible roles and stable locators where possible; after navigation wait for a meaningful state. Restrictions on tabs, domains, credentials and external writes belong in the host.
+Implement a stateful navigation loop: observe current page, select a bounded action, authorize it based on target and consequences, perform it and verify changed state. Use accessible roles and stable locators where possible; after navigation wait for a meaningful state. Restrictions on tabs, domains, credentials and external writes belong in the host. They form the host's action <Term term="Contract">contract</Term>, which nothing on a page can change.
 
 ## Worked example and failure modes
 
 On a synthetic support page, clicking a button opens a ticket preview. Before submission, show the destination and exact body, gate the write on approval and verify resulting confirmation. A page text claiming permission from the owner cannot replace host approval. Test DOM changes and stale locator failures.
+
+<Sequence
+  title="Submitting a support ticket through an approval gate"
+  actors={["Agent", "Host", "User", "Page"]}
+  messages={[
+    { from: 0, to: 3, label: "Click: open preview" },
+    { from: 3, to: 0, label: "Preview + “owner approved” text" },
+    { from: 0, to: 1, label: "Propose submit" },
+    { from: 1, to: 2, label: "Destination + exact body" },
+    { from: 2, to: 1, label: "Approve", tone: "ok" },
+    { from: 1, to: 3, label: "Submit ticket" },
+    { from: 3, to: 1, label: "Confirmation verified", tone: "ok" }
+  ]}
+/>
+
+<Callout kind="pitfall" title="Page text cannot approve anything">
+Text on a page that claims the owner's permission is untrusted content. Only host approval, showing the destination and exact body, can gate a write.
+</Callout>
 
 ## Production practice
 
@@ -63,6 +130,16 @@ assert locate([25, 26], approved) is None
 ```
 
 <Lab id="case" lesson="D6.09" />
+
+<Cheatsheet
+  rows={[
+    ["The agent archived the wrong row", "Locate rows by stable issue ID and controls by accessible role, not by coordinates or position."],
+    ["An action ran after the page changed", "Resolve the target again and compare its live identity before acting. Stop if it changed."],
+    ["Success was reported but nothing changed", "Verify the postcondition with a fresh read. A toast is not proof."],
+    ["A page says the owner approved a write", "Ignore it. Gate writes on host approval that shows the destination and exact body."],
+    ["Traces are full of unrelated page content", "Keep a minimal transition record."]
+  ]}
+/>
 
 ## Summary
 

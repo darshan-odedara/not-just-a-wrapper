@@ -13,19 +13,67 @@ quiz: [{"question":"What can a prefix cache reuse?","options":["Intermediate com
 lab: {"task":"Benchmark repeated prompts and implement versioned tenant-safe response keys.","acceptance":["Prove same-scope requests hit and cross-tenant requests miss.","Test policy-version change and expired entries."],"solution":"Hash a canonical serialization of tenant, model revision, prompt revision, policy revision, evidence versions and request content. Store expiry and test each key field independently."}
 references: [{"title":"Effective context engineering for AI agents","url":"https://www.anthropic.com/research/effective-context-engineering-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2025-09-29","verifiedAt":"2026-12-19","status":"verified"},{"title":"Prompt caching","url":"https://developers.openai.com/api/docs/guides/prompt-caching","author":"OpenAI","type":"Primary source","version":"Responses API, rolling","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
+
+<KeyIdeas>
+
+- Prefix caches reuse computation, response caches reuse answers and semantic caches reuse a similar request’s answer. Each has different correctness rules.
+- Put stable content first and variable content last, so the shared prefix stays identical.
+- A response key must carry tenant and every relevant version, and a hit must still pass a permission check at read time.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="One request through two caches"
+  nodes={[
+    { id: "req", label: "Request", sub: "1,000 + 200 new", col: 0, row: 0 },
+    { id: "order", label: "Order prompt", sub: "stable first", col: 1, row: 0 },
+    { id: "key", label: "Build key", sub: "tenant, versions", col: 2, row: 0 },
+    { id: "lookup", label: "Look up", sub: "response cache", col: 3, row: 0 },
+    { id: "model", label: "Call model", sub: "prefix reused", col: 4, row: 0 },
+    { id: "store", label: "Store answer", sub: "with expiry", col: 4, row: 1 },
+    { id: "recheck", label: "Recheck access", sub: "at read time", col: 3, row: 1 },
+    { id: "serve", label: "Serve answer", sub: "same scope", col: 2, row: 1 }
+  ]}
+  edges={[
+    { from: "req", to: "order" },
+    { from: "order", to: "key" },
+    { from: "key", to: "lookup" },
+    { from: "lookup", to: "model", label: "miss" },
+    { from: "model", to: "store" },
+    { from: "lookup", to: "recheck", label: "hit" },
+    { from: "recheck", to: "serve" }
+  ]}
+  steps={[
+    { title: "A request repeats a long prefix", text: "The request repeats 1,000 stable input tokens from earlier calls, plus 200 new ones.", nodes: ["req"] },
+    { title: "Put stable content first", text: "Keep stable instructions and reusable context early, where the provider’s prefix contract permits, and variable content later. A timestamp at the start would break prefix reuse.", nodes: ["order"], edges: ["req>order"] },
+    { title: "Build a versioned key", text: "The response key hashes a canonical serialization of tenant, model revision, policy version and the request. Tenant A and tenant B never share a key.", nodes: ["key"], edges: ["order>key"] },
+    { title: "Look up the response cache", text: "The 200 new tokens change the question, so the key differs and the previous answer cannot be reused. This is a miss.", nodes: ["lookup"], edges: ["key>lookup"] },
+    { title: "On a miss, the prefix still helps", text: "The model call may reuse computation for the 1,000 matching prefix tokens, under the provider’s documented matching rules. The answer itself is new.", nodes: ["model"], edges: ["lookup>model"] },
+    { title: "Store the answer with an expiry", text: "The new answer is stored under its key with an expiry. If the tenant’s price list changes, the entry must be invalidated through its data version or TTL.", nodes: ["store"], edges: ["model>store"] },
+    { title: "On a hit, recheck access", text: "A matching key is not enough. Expiry cannot handle revoked access, so eligibility is checked again at read time.", nodes: ["recheck"], edges: ["lookup>recheck"] },
+    { title: "Serve within the same scope", text: "Only then is the stored answer returned, to a caller in the same scope it was created for.", nodes: ["serve"], edges: ["recheck>serve"] }
+  ]}
+/>
 
 ## Intuition and definitions
 
 Caches exploit repeated work. Prefix caches reuse intermediate computation for shared token prefixes. Response caches reuse completed results. Semantic caches search for a similar previous request, assuming a nearby result is applicable. These designs have different correctness requirements.
 
-**Cache key.** A value identifying reusable computation or data under declared equivalence.
+<Compare
+  title="Three caches, three kinds of reuse"
+  columns={[
+    { title: "Prefix cache", points: ["Reuses intermediate computation", "Needs a matching token prefix", "The answer is still generated"], verdict: "Reuses work, not answers" },
+    { title: "Response cache", points: ["Reuses a completed result", "Key needs tenant and every relevant version", "Invalidated when source data changes"], verdict: "Correct only if the key is complete" },
+    { title: "Semantic cache", points: ["Finds a similar earlier request", "Assumes a nearby answer applies", "Similar queries can need different answers"], verdict: "Needs strict equivalence checks" }
+  ]}
+/>
 
 ## Mechanism
 
-Keep stable instructions and reusable context early when the provider's prefix contract permits. Place variable content later. For response caching, construct a key from normalized input, tenant, model revision, configuration, relevant source and policy versions. Set expiry and invalidate when authoritative data changes. Semantic hits need stricter equivalence checks and safety gates.
+Keep stable instructions and reusable context early when the provider's prefix contract permits. Place variable content later. For response caching, construct a <Term>cache key</Term> from normalized input, tenant, model revision, configuration, relevant source and policy versions. Those versions record the <Term>provenance</Term> of a cached answer: which model, configuration, sources and policy produced it. Set expiry and invalidate when authoritative data changes. Semantic hits need stricter equivalence checks and safety gates.
 
 ## Worked engineering example
 
@@ -34,6 +82,10 @@ A request repeats 1,000 stable input tokens plus 200 new ones. An exact-prefix c
 ## Failure modes and production relevance
 
 Record cache-hit rates, stale-answer rate, input latency and cost. Embedding similarity alone cannot distinguish “allowed” from “not allowed” reliably enough for authorization decisions. Never cache permissions across scope by query text alone. Respect provider cache retention and privacy contracts.
+
+<Callout kind="pitfall" title="Similar is not the same as allowed">
+Embedding similarity cannot reliably tell “allowed” from “not allowed”. Never let a semantic hit or a query-text key carry a permission decision across scopes.
+</Callout>
 
 ## Runnable Python fixture
 
@@ -56,11 +108,32 @@ assert cache_key("A", "m1", "p1", "price") != cache_key("A", "m1", "p2", "price"
 
 A prompt has 8,000 reusable tokens and a changing suffix of 2,000. Suppose cached input costs one quarter of ordinary input and 60% of requests hit. A miss costs 10,000 full-price token equivalents. A hit costs 4,000. Average input cost is 0.4 × 10,000 + 0.6 × 4,000 = 6,400. The savings are 36%, despite a 60% hit rate.
 
+<Flow
+  title="Why a 60% hit rate saves 36%"
+  steps={[
+    { label: "A miss", note: "8,000 + 2,000 tokens at full price: 10,000." },
+    { label: "A hit", note: "8,000 cached at one quarter is 2,000, plus the 2,000 suffix: 4,000." },
+    { label: "The average", note: "0.4 × 10,000 + 0.6 × 4,000 = 6,400." },
+    { label: "The saving", note: "6,400 against 10,000 is 36% less." }
+  ]}
+  highlight={3}
+/>
+
 Log actual cached-token usage. A timestamp at the beginning of the request can invalidate later prefix reuse. Move genuinely variable data after stable instructions when semantics permit. For stored final answers, expiry alone cannot handle revoked access. Recheck eligibility at read time and invalidate derived entries when the policy or evidence changes.
 
 <Lab id="case" lesson="D2.09" />
 
 <Lab id="cache" />
+
+<Cheatsheet
+  rows={[
+    ["Prefix cache hits are rare", "Move timestamps and other variable data after stable instructions, and log actual cached-token usage."],
+    ["One tenant gets another tenant’s cached answer", "Put the tenant in the cache key and test that cross-tenant requests miss."],
+    ["A cached answer quotes an old price or policy", "Put data and policy versions in the key, set expiry, and invalidate when they change."],
+    ["A user whose access was revoked still gets cached answers", "Recheck eligibility at read time. Expiry alone cannot handle revocation."],
+    ["Savings are far below the hit rate", "Estimate from measured reused tokens, not hit rate: 60% hits saved 36% in the example."]
+  ]}
+/>
 
 ## Summary
 

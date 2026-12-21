@@ -13,13 +13,52 @@ quiz: [{"question":"What does at-least-once delivery allow?","options":["Duplica
 lab: {"task":"Build a queue-backed worker with fake at-least-once delivery and a crash test.","acceptance":["Detect duplicate work and recover durable terminal state."],"solution":"Persist task ID, operation key, lease and outcome; acknowledge only after commit; inject crash before and after commit."}
 references: [{"title":"Temporal Workflow","url":"https://docs.temporal.io/workflows","author":"Temporal","type":"Primary source","version":"Rolling documentation","verifiedAt":"2026-12-19","status":"verified"},{"title":"Transactional outbox pattern","url":"https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html","author":"AWS","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"},{"title":"Activities","url":"https://docs.temporal.io/activities","author":"Temporal","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- The control plane admits, schedules and reassigns work. The data plane does it. Durable queues buffer load but may deliver a task more than once.
+- Acknowledge only after the result is durable, and check the durable record before re-executing.
+- A unique local result row cannot stop a second remote write. Persist intent before dispatch and reconcile by operation key.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Recovering job J after a crash before the ack"
+  nodes={[
+    { id: "queue", label: "Queue", sub: "delivers job J", col: 0, row: 0 },
+    { id: "a", label: "Worker A", sub: "holds the lease", col: 1, row: 0 },
+    { id: "store", label: "Result store", sub: "J: terminal result", col: 2, row: 0 },
+    { id: "crash", label: "Crash", sub: "before the ack", col: 3, row: 0 },
+    { id: "timeout", label: "Timeout", sub: "J visible again", col: 3, row: 1 },
+    { id: "b", label: "Worker B", sub: "receives J", col: 2, row: 1 },
+    { id: "ack", label: "Acknowledge", sub: "existing result", col: 1, row: 1 }
+  ]}
+  edges={[
+    { from: "queue", to: "a", label: "deliver" },
+    { from: "a", to: "store", label: "store result" },
+    { from: "store", to: "crash" },
+    { from: "crash", to: "timeout" },
+    { from: "timeout", to: "b", label: "redeliver" },
+    { from: "b", to: "store", label: "look up J" },
+    { from: "b", to: "ack", label: "found" }
+  ]}
+  steps={[
+    { title: "Deliver job J", text: "The queue delivers job J to worker A. Delivery is at least once, so J may arrive again later.", nodes: ["queue", "a"], edges: ["queue>a"] },
+    { title: "Worker A stores the result", text: "A writes J’s terminal result to the durable result store.", nodes: ["store"], edges: ["a>store"] },
+    { title: "A crashes before acknowledging", text: "The result is committed, but the queue never hears back. As far as the queue knows, J is unfinished.", nodes: ["crash"], edges: ["store>crash"] },
+    { title: "J becomes visible again", text: "After the visibility timeout, the queue hands J out again.", nodes: ["timeout"], edges: ["crash>timeout"] },
+    { title: "Worker B receives J", text: "If B checked only its local memory, it would repeat the work.", nodes: ["b"], edges: ["timeout>b"] },
+    { title: "Look up the durable outcome", text: "B looks up J in the durable result store and finds the terminal result that A wrote.", nodes: ["b", "store"], edges: ["b>store"] },
+    { title: "Acknowledge without repeating", text: "B acknowledges the existing result. J was delivered twice but had one effect, so count delivery attempts and unique effects separately.", nodes: ["ack"], edges: ["b>ack"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Control plane.** Services coordinating work, policy, routing and state rather than performing each job's computation.
+The <Term>control plane</Term> is the set of services coordinating work, policy, routing and state rather than performing each job's computation.
 
 A distributed runtime separates control-plane admission and scheduling from data-plane workers. Durable queues buffer load and may deliver tasks at least once. Each work item has a stable ID, attempt number, lease owner and deadline. Workers heartbeat, record results and acknowledge only after durable state.
 
@@ -37,11 +76,23 @@ A queue delivers job J to worker A. A stores its result and crashes before ackno
 
 Now move the crash earlier, after a remote operation but before the result is stored. The same lookup finds nothing. Persist intent before dispatch and use the logical operation key for reconciliation. A unique local result row alone cannot prevent two remote writes.
 
+<Compare
+  title="Where the crash lands decides what recovery needs"
+  columns={[
+    { title: "After the result is stored", points: ["The lookup finds J’s terminal result", "Acknowledge it and stop", "No work is repeated"], verdict: "The durable result store is enough" },
+    { title: "After the remote call, before storing", points: ["The lookup finds nothing", "A unique local result row cannot stop a second remote write", "Persist intent before dispatch"], verdict: "Reconcile by the logical operation key" }
+  ]}
+/>
+
 The control plane owns scheduling and reassignment. The data plane performs the work. During a control-plane interruption, a worker must respect its lease and stop committing after expiry. Count delivery attempts and unique effects separately.
+
+<Callout kind="pitfall" title="An expired lease means stop">
+After its lease expires, a worker may no longer own the job. It must stop committing, and fencing with an ownership epoch rejects writes from a stale owner.
+</Callout>
 
 ## Recover an unacknowledged job
 
-Check durable outcomes before re-executing and keep logical operation keys across retries.
+Check durable outcomes before re-executing and keep logical operation keys across retries. The <Term>fixture</Term> injects a crash after the remote call and another before the acknowledgment, then checks that the remote effect happened once.
 
 ```python
 durable_results = {}
@@ -68,6 +119,16 @@ assert remote_effects == ["op-1"]
 <Lab id="case" lesson="D7.02" />
 
 <Lab id="infra" />
+
+<Cheatsheet
+  rows={[
+    ["A job’s work is repeated after a worker crash", "Look up the job in the durable result store before re-executing, and acknowledge an existing result."],
+    ["Remote writes happen twice despite a unique result row", "Persist intent before dispatch and reconcile with the logical operation key."],
+    ["A slow worker overwrites a newer result", "Fence writes with an ownership epoch, and stop committing after the lease expires."],
+    ["A job is lost when a worker dies", "Acknowledge only after the result is committed or responsibility is transferred."],
+    ["Retry counts are read as work done", "Count delivery attempts and unique effects separately."]
+  ]}
+/>
 
 ## Summary
 

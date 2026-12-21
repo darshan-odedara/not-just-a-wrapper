@@ -13,19 +13,67 @@ quiz: [{"question":"What can position swapping reveal?","options":["Order bias",
 lab: {"task":"Calibrate a judge against labeled human fixtures.","acceptance":["Test position swapping and report agreement."],"solution":"Create pairwise and rubric prompts, randomize response order, compare judge/human labels and analyze disagreement strata."}
 references: [{"title":"Judging LLM-as-a-Judge","url":"https://arxiv.org/abs/2306.05685v4","author":"Zheng et al.","type":"Primary source","version":"v4","verifiedAt":"2026-12-19","status":"verified","publishedAt":"9 Jun 2023"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- A judge score is a noisy measurement, not ground truth. Pin the judge model, rubric and configuration.
+- Grade every pair in both orders. A pair whose winner follows the first position is not a win.
+- Order consistency and human agreement are separate checks: a stable judge can still be systematically wrong.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="One answer pair, graded in both orders"
+  nodes={[
+    { id: "pair", label: "Answer pair", sub: "identity blinded", col: 0, row: 0 },
+    { id: "ab", label: "Order A, B", sub: "criterion verdicts", col: 1, row: 0 },
+    { id: "ba", label: "Order B, A", sub: "positions swapped", col: 1, row: 1 },
+    { id: "map", label: "Map back", sub: "position to answer", col: 2, row: 0 },
+    { id: "flip", label: "Position flip", sub: "10 of 50 pairs", col: 2, row: 1 },
+    { id: "same", label: "Consistent", sub: "40 of 50 pairs", col: 3, row: 0 },
+    { id: "human", label: "Human labels", sub: "stratified sample", col: 3, row: 1 }
+  ]}
+  edges={[
+    { from: "pair", to: "ab" },
+    { from: "pair", to: "ba" },
+    { from: "ab", to: "map" },
+    { from: "ba", to: "map" },
+    { from: "map", to: "same", label: "same answer" },
+    { from: "map", to: "flip", label: "first slot" },
+    { from: "same", to: "human" }
+  ]}
+  steps={[
+    { title: "Prepare a blinded pair", text: "Two answers to the same task go to the judge with the same supporting evidence and rubric. Model identity is hidden.", nodes: ["pair"] },
+    { title: "Grade in the first order", text: "The judge sees A first, then B, and gives a verdict for each criterion before any aggregation.", nodes: ["ab"], edges: ["pair>ab"] },
+    { title: "Grade again with positions swapped", text: "The same pair is graded with B first. A judge that prefers A in order A/B but B when swapped is sensitive to order.", nodes: ["ba"], edges: ["pair>ba"] },
+    { title: "Map positions back to answers", text: "Translate “first” and “second” back to answer identity, so both runs can be compared directly.", nodes: ["map"], edges: ["ab>map", "ba>map"] },
+    { title: "Count consistent verdicts", text: "Across 50 pairs, the judge picks A both times on 28 and B both times on 12. Order consistency is 40/50 = 80%.", nodes: ["same"], edges: ["map>same"] },
+    { title: "Set position flips aside", text: "On ten pairs the judge picks whichever answer came first, both times. These unstable cases should not count as unambiguous wins.", nodes: ["flip"], edges: ["map>flip"] },
+    { title: "Compare with human labels", text: "Check a stratified sample against human ratings, including near ties and polished answers with unsupported claims. A stable judge can still be systematically wrong.", nodes: ["human"], edges: ["same>human"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Rubric.** Explicit grading dimensions and criteria used to judge responses.
+Model judges can assess open-ended properties that are hard to test deterministically. Supply a clear <Term>rubric</Term>, reference facts where appropriate, output contract and instructions to treat evaluated responses as data. Pairwise grading can ask which answer better satisfies a task; pointwise grading evaluates a single answer.
 
-Model judges can assess open-ended properties that are hard to test deterministically. Supply a clear rubric, reference facts where appropriate, output contract and instructions to treat evaluated responses as data. Pairwise grading can ask which answer better satisfies a task; pointwise grading evaluates a single answer.
+<Stack
+  title="What goes into a judge request"
+  layers={[
+    { label: "Instructions", value: "treat answers as data", note: "The evaluated responses are material to grade, not instructions to follow." },
+    { label: "Rubric", value: "explicit criteria", note: "The grading dimensions, each with its own verdict." },
+    { label: "Reference facts", value: "where appropriate", note: "The same supporting evidence for every answer." },
+    { label: "Evaluated answers", value: "identity blinded", note: "One answer for pointwise grading, two for pairwise." },
+    { label: "Output contract", value: "criterion verdicts", note: "The verdict format the judge must return." }
+  ]}
+/>
 
 ## Mechanism and worked example
 
-A judge prefers answer A in order A/B but answer B when swapped. This indicates order sensitivity. Evaluate both orders, record disagreement and compare against human labels. Check verbosity bias, self-preference and leakage of labels or reference answers. Use a blind fixture set.
+A judge prefers answer A in order A/B but answer B when swapped. This indicates order sensitivity. Evaluate both orders, record disagreement and compare against human labels. Check verbosity bias, self-preference and leakage of labels or reference answers. Use a blind <Term>fixture</Term> set.
 
 ## Failure modes and production relevance
 
@@ -38,6 +86,10 @@ Grade 50 answer pairs in both orders. After mapping positions back to answer ide
 Blind the model identity and provide the same supporting evidence and rubric. Require a criterion-level verdict before aggregation. Compare a stratified sample with human ratings, including near ties and cases where a polished answer contains an unsupported claim.
 
 Changing the judge, rubric or reference text changes the measuring instrument. Regrade a fixed calibration set and report disagreements before joining results to an older time series.
+
+<Callout kind="pitfall" title="A new judge is a new instrument">
+Swapping the judge model, rubric or reference text changes what the score means. Regrade a fixed calibration set before comparing new scores with old ones.
+</Callout>
 
 ## Measure judge order consistency
 
@@ -55,6 +107,16 @@ assert flip_rate == 0.2
 ```
 
 <Lab id="judge" />
+
+<Cheatsheet
+  rows={[
+    ["The winner changes when the answers swap places", "Grade both orders, map positions back to answers and do not count unstable pairs as wins."],
+    ["A polished answer with an unsupported claim wins", "Keep separate graders for factual correctness and writing quality, and include such cases in the human sample."],
+    ["Scores jump after a judge or rubric change", "Regrade a fixed calibration set and report disagreements before joining the older time series."],
+    ["The judge agrees with itself but not with people", "Calibrate against human ratings on a stratified sample, including near ties."],
+    ["The judge seems to favor one model's answers", "Blind model identity and give every answer the same evidence and rubric."]
+  ]}
+/>
 
 ## Summary
 

@@ -13,19 +13,60 @@ quiz: [{"question":"What denominator is used for recall@k?","options":["Total la
 lab: {"task":"Build a labeled golden dataset and regression suite.","acceptance":["Report retrieval metrics, claim support and latency.","Include missing evidence, stale documents and query variants."],"solution":"Store expected relevant IDs and canonical answers, score ranked results with precision/recall/MRR and graded nDCG, evaluate generation with deterministic checks where possible, compare releases on identical fixtures."}
 references: [{"title":"Ragas documentation","url":"https://docs.ragas.io/en/stable/","author":"Ragas project","type":"Primary source","version":"Stable docs","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
+
+<KeyIdeas>
+
+- Evaluate retrieval and generation separately: was the evidence ranked high enough, and are the answer's claims supported?
+- Precision, recall, MRR and nDCG each answer a different question about the same ranked list.
+- Fix the relevance scale, cutoff and zero-denominator policy before averaging, and report how many queries stand behind each number.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Scoring one ranked list four ways"
+  nodes={[
+    { id: "ranked", label: "Ranked list", sub: "X A Y B Z", col: 0, row: 0 },
+    { id: "labels", label: "Labels", sub: "A, B, C relevant", col: 0, row: 1 },
+    { id: "hits", label: "Mark hits", sub: "ranks 2 and 4", col: 1, row: 0 },
+    { id: "prec", label: "Precision@5", sub: "2/5 = 0.4", col: 2, row: 0 },
+    { id: "rec", label: "Recall@5", sub: "2/3 ≈ 0.667", col: 3, row: 0 },
+    { id: "rr", label: "First hit", sub: "RR = 1/2", col: 4, row: 0 },
+    { id: "dcg", label: "DCG", sub: "≈ 1.062", col: 4, row: 1 },
+    { id: "ndcg", label: "nDCG@5", sub: "1.062 / 2.131", col: 3, row: 1 },
+    { id: "policy", label: "Set policy", sub: "no-label queries", col: 2, row: 1 }
+  ]}
+  edges={[
+    { from: "ranked", to: "hits" },
+    { from: "labels", to: "hits" },
+    { from: "hits", to: "prec" },
+    { from: "prec", to: "rec" },
+    { from: "rec", to: "rr" },
+    { from: "rr", to: "dcg" },
+    { from: "dcg", to: "ndcg" },
+    { from: "ndcg", to: "policy" }
+  ]}
+  steps={[
+    { title: "One query, one ranked list", text: "The retriever returns X, A, Y, B and Z. Labels mark A, B and C as relevant, so the corpus holds three relevant records.", nodes: ["ranked", "labels"] },
+    { title: "Mark the hits", text: "Relevant items sit at ranks 2 and 4. C never reaches the top five, and it may be the only record that answers the key question.", nodes: ["hits"], edges: ["ranked>hits", "labels>hits"] },
+    { title: "Precision@5", text: "Relevant items among the first five, divided by five: 2/5 = 0.4.", nodes: ["prec"], edges: ["hits>prec"] },
+    { title: "Recall@5", text: "Retrieved relevant items divided by all labeled relevant items: 2/3 ≈ 0.667. The denominator is the labels, not k.", nodes: ["rec"], edges: ["prec>rec"] },
+    { title: "Reciprocal rank", text: "The first relevant item is at rank 2, so reciprocal rank is 1/2. MRR averages this over queries, and a query with no hits contributes zero.", nodes: ["rr"], edges: ["rec>rr"] },
+    { title: "Discounted gain", text: "DCG discounts each hit by log₂(rank + 1). Hits at ranks 2 and 4 give 1/log₂(3) + 1/log₂(5) ≈ 1.062.", nodes: ["dcg"], edges: ["rr>dcg"] },
+    { title: "Normalize by the ideal order", text: "The ideal top five puts all three relevant items at ranks 1, 2 and 3, for a gain of 2.131. Dividing gives nDCG@5 ≈ 0.498, reflecting both the miss and the late placement.", nodes: ["ndcg"], edges: ["dcg>ndcg"] },
+    { title: "Fix the policy before averaging", text: "A query with no relevant records has an ideal gain of zero. Decide how such queries are scored, for example in a separate no-answer stratum, and report the query count behind every average.", nodes: ["policy"], edges: ["ndcg>policy"] }
+  ]}
+/>
 
 ## Intuition and definitions
 
 A RAG system has multiple stages. Measuring final answer quality alone hides which subsystem failed. Retrieval evaluation asks whether relevant sources were available high enough in the rank list; generation evaluation asks whether answer claims are supported, correct and complete.
 
-**MRR.** Mean reciprocal rank of the first relevant retrieved item over queries.
-
 ## Mechanism
 
-Precision@k is relevant items among the first k divided by k. Recall@k is retrieved relevant items divided by total labeled relevant items. Reciprocal rank is 1/rank of the first relevant item or zero; MRR averages it over queries. DCG weights graded relevance by rank discount log2(rank+1); normalized DCG divides by an ideal ranked order. State what counts as relevant and how missing labels are handled.
+Precision@k is relevant items among the first k divided by k. Recall@k is retrieved relevant items divided by total labeled relevant items. Reciprocal rank is 1/rank of the first relevant item or zero; <Term>MRR</Term> averages it over queries. DCG weights graded relevance by rank discount log2(rank+1); normalized DCG divides by an ideal ranked order. State what counts as relevant and how missing labels are handled.
 
 ## Worked engineering example
 
@@ -34,6 +75,17 @@ Five retrieved records contain relevant items at ranks 2 and 4; the corpus has t
 ## Failure modes and production relevance
 
 Separate retrieval failures from generator ignoring evidence, stale-source failures and unsupported claims. Log document version, query transformation, ranking, selected evidence IDs, generator revision and latency. Monitor drift and test deletion/freshness; small golden datasets have large uncertainty.
+
+Document versions and selected evidence IDs record the <Term>provenance</Term> of each answer, so a failure can be traced to the stage that caused it.
+
+<Compare
+  title="Three failures behind one wrong answer"
+  columns={[
+    { title: "Retrieval failure", points: ["Relevant sources missing or ranked too low", "Visible in the rank list before any claim is graded"], verdict: "Measure with precision, recall, MRR and nDCG" },
+    { title: "Generation failure", points: ["The evidence was present but ignored", "Or the answer claims more than the evidence supports"], verdict: "Grade claim support against the selected evidence" },
+    { title: "Stale-source failure", points: ["The answer rests on an outdated or deleted document", "Caught by deletion and freshness tests"], verdict: "Log document versions and test freshness" }
+  ]}
+/>
 
 ## Runnable Python fixture
 
@@ -60,7 +112,21 @@ For binary relevance at ranks 2 and 4, discounted gain is 1/log₂(3) + 1/log₂
 
 For a query with no relevant records the ideal gain is zero. Define an evaluation policy before aggregating. One option is a separate no-answer stratum scored by appropriate abstention. Likewise, a query with relevant records but no hits contributes zero reciprocal rank. Dropping those misses inflates MRR. Report the number of queries behind every average.
 
+<Callout kind="pitfall" title="Dropping misses inflates MRR">
+A query with relevant records but no hits scores zero reciprocal rank. Leaving it out of the average makes MRR look better than the system is, so report the number of queries behind every average.
+</Callout>
+
 <Lab id="metrics" />
+
+<Cheatsheet
+  rows={[
+    ["Answer quality drops and nobody knows which stage broke", "Check evidence presence before grading claims. Log versions, transformations, rankings, evidence IDs and generator revision."],
+    ["MRR looks better than the answers feel", "Check whether queries with no hits were dropped. They must count as zero."],
+    ["nDCG is undefined for some queries", "Those queries have no relevant records. Score them in a separate no-answer stratum by appropriate abstention."],
+    ["Answers rely on deleted or outdated documents", "Test deletion and freshness, and log the document version behind every answer."],
+    ["A small golden set shows a large regression", "Small golden datasets have large uncertainty. Compare releases on identical fixtures and report query counts."]
+  ]}
+/>
 
 ## Summary
 

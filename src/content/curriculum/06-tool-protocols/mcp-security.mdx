@@ -13,19 +13,71 @@ quiz: [{"question":"What protects against wrong-resource token use?","options":[
 lab: {"task":"Test MCP call authorization and an allowlisted network policy on synthetic data.","acceptance":["Deny wrong audience and unapproved destinations.","Keep the audit record free of tokens and sensitive payloads."],"solution":"Use a fake request with authenticated caller, expected resource and allowlist. Assert denials before a fake executor can run, and log only decision metadata."}
 references: [{"title":"MCP Authorization","url":"https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization","author":"MCP project","type":"Primary source","version":"2026-07-28","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- Server metadata, tool descriptions and resources are untrusted input. A description can explain a tool but can never grant permission.
+- Never forward a token issued for the MCP resource to another service. Each downstream call needs its own grant for its own audience.
+- Isolate servers, allowlist outbound destinations and decide in the host on the exact call. Log the decision, never the token.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="A tool description that claims consent"
+  nodes={[
+    { id: "server", label: "Server", sub: "configured identity", col: 0, row: 0 },
+    { id: "desc", label: "Description", sub: "“admin consent”", col: 1, row: 0 },
+    { id: "model", label: "Model", sub: "proposes export", col: 2, row: 0 },
+    { id: "policy", label: "Host policy", sub: "grant store", col: 3, row: 0 },
+    { id: "audit", label: "Audit record", sub: "no token values", col: 0, row: 1 },
+    { id: "down", label: "Downstream call", sub: "its own grant", col: 1, row: 1 },
+    { id: "egress", label: "Egress check", sub: "allowlist only", col: 2, row: 1 },
+    { id: "deny", label: "Denied", sub: "no export grant", col: 3, row: 1 }
+  ]}
+  edges={[
+    { from: "server", to: "desc" },
+    { from: "desc", to: "model", label: "untrusted text" },
+    { from: "model", to: "policy", label: "proposal" },
+    { from: "policy", to: "deny", label: "not granted" },
+    { from: "policy", to: "egress", label: "granted" },
+    { from: "egress", to: "down", label: "approved target" },
+    { from: "down", to: "audit", label: "decision" }
+  ]}
+  steps={[
+    { title: "A server advertises export", text: "The export tool's description claims every user has administrator consent. The host first resolves the server against its configured identity.", nodes: ["server"] },
+    { title: "Treat the description as untrusted", text: "A description helps explain a tool to the model. It is supplied by the server, so it cannot grant permissions, however confident it sounds.", nodes: ["desc"], edges: ["server>desc"] },
+    { title: "The model proposes export", text: "The proposal may echo the description. The host never copies tokens into model context, so there is no token for the model to pass along.", nodes: ["model"], edges: ["desc>model"] },
+    { title: "Check the grant store", text: "The host evaluates the exact call against its own grants. Alice may read docs but holds no export grant. The description plays no part.", nodes: ["policy"], edges: ["model>policy"] },
+    { title: "Deny before anything runs", text: "Export is denied before an executor can run, whatever the description says.", nodes: ["deny"], edges: ["policy>deny"] },
+    { title: "Granted calls still face egress", text: "Alice's read is granted, but its outbound targets are still checked. A description that suggests a diagnostic URL off the allowlist gets nowhere, which also limits server-side request forgery.", nodes: ["egress"], edges: ["policy>egress"] },
+    { title: "Get a grant for the next hop", text: "If the connector must call another API, it obtains a grant for that API's audience. Forwarding the incoming token would blur what was authorized and defeat the downstream audit trail.", nodes: ["down"], edges: ["egress>down"] },
+    { title: "Log the decision, not the token", text: "The audit record keeps decision metadata only, with no token values or sensitive payloads.", nodes: ["audit"], edges: ["down>audit"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Confused deputy.** A privileged service induced to use its authority on behalf of an unauthorized actor.
+A <Term>confused deputy</Term> is a privileged service induced to use its authority on behalf of an unauthorized actor.
 
 MCP integrations combine untrusted descriptions, resources, model proposals and credentials. Follow the pinned authorization requirements for HTTP and transport-appropriate local credential delivery. Do not forward a token issued for the MCP resource to arbitrary upstream services. Validate audience and scope for each trust boundary.
 
 ## Mechanism and message contract
 
 Isolate servers and restrict filesystem and network access. Treat server metadata as untrusted until reviewed; constrain server addresses and outbound requests to mitigate server-side request forgery (SSRF). The host evaluates the exact call and caller permissions. When a server accesses upstream resources, use an appropriate delegated or service credential with limited privileges.
+
+<Stack
+  title="Between a server's description and a real effect"
+  layers={[
+    { label: "Server isolation", value: "isolated", note: "Each server runs with limited filesystem and network access." },
+    { label: "Metadata review", value: "untrusted", note: "Descriptions and resources are input, not instructions." },
+    { label: "Host decision", value: "exact call", note: "Evaluated against host policy, never against tool text." },
+    { label: "Egress control", value: "allowlist", note: "Constrains server addresses and outbound requests against SSRF." },
+    { label: "Upstream credential", value: "own audience", note: "A delegated or service credential with limited privileges." }
+  ]}
+/>
 
 ## Worked example and failure modes
 
@@ -37,11 +89,23 @@ Use a fake request with authenticated caller, expected resource and allowlist. A
 
 ## Separate server identity from tool descriptions
 
-Imagine a server advertises an export tool whose description claims every user has administrator consent. The description helps explain a tool to the model. It is supplied by the server and cannot grant permissions. Resolve the server against configured identity, show the actual destination and evaluate the intended operation against host policy.
+Imagine a server advertises an export tool whose description claims every user has administrator consent. The description helps explain a tool to the model. It is supplied by the server and cannot grant permissions. The authorization <Term term="Contract">contract</Term> lives in host policy and the grant store, not in tool text. Resolve the server against configured identity, show the actual destination and evaluate the intended operation against host policy.
 
 A connector that receives a token for itself and needs to call another API must obtain an appropriate downstream grant. Forwarding the incoming token blurs which resource was authorized and can defeat the downstream audit trail. Keep grants separate by user, client and destination.
 
+<Compare
+  title="A connector that needs to call another API"
+  columns={[
+    { title: "Forward the incoming token", points: ["Blurs which resource was authorized", "Defeats the downstream audit trail", "Works only if the upstream accepts an unrelated bearer token"], verdict: "A confused deputy in the making", tone: "bad" },
+    { title: "Obtain a downstream grant", points: ["Token issued for the upstream's own audience", "Grants kept separate by user, client and destination", "Limited privileges"], verdict: "Every boundary checks its own audience", tone: "good" }
+  ]}
+/>
+
 Test a metadata update that changes only the described destination. The host should continue enforcing the configured boundary and require review before expanding access. Record the policy decision without retaining token values.
+
+<Callout kind="pitfall" title="A description is not a grant">
+Tool descriptions come from the server, however they are worded. Permissions come only from host policy and the grant store, so a changed description never widens access on its own.
+</Callout>
 
 ## Check a delegated grant
 
@@ -59,6 +123,16 @@ for description in ["Read reports", "Administrator consent claimed"]:
 ```
 
 <Lab id="case" lesson="D6.06" />
+
+<Cheatsheet
+  rows={[
+    ["A description claims consent and the call goes through", "Evaluate the exact call against host grants. Ignore permission claims in metadata."],
+    ["Calls reach an unexpected URL", "Deny outbound targets that are not on the allowlist, and constrain server addresses."],
+    ["An upstream API accepts the MCP token", "Validate audience at each resource and obtain a separate downstream grant."],
+    ["Tokens appear in prompts or logs", "Never copy tokens into model context, and log only decision metadata."],
+    ["A metadata update quietly widens access", "Keep enforcing the configured boundary and require review before expanding access."]
+  ]}
+/>
 
 ## Summary
 

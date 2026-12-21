@@ -13,23 +13,78 @@ quiz: [{"question":"Why limit worker context?","options":["Reduce unnecessary vi
 lab: {"task":"Implement two isolated workers with separate synthetic tenant contexts.","acceptance":["Test cross-tenant retrieval denial.","Validate worker output types and handle cancellation."],"solution":"Use minimal typed input, pass scoped repository handles, return source IDs and scores, and reject any cross-scope document even when explicitly requested."}
 references: [{"title":"Effective context engineering for AI agents","url":"https://www.anthropic.com/research/effective-context-engineering-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2025-09-29","verifiedAt":"2026-12-19","status":"verified"},{"title":"Effective harnesses for long-running agents","url":"https://www.anthropic.com/research/effective-harnesses-for-long-running-agents","author":"Anthropic","type":"Primary source","version":"2025-11-26","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
+
+<KeyIdeas>
+
+- A worker gets a narrow, typed brief: only the evidence, permissions, deadline and budget its task needs, never the whole transcript.
+- The parent validates every result against what it assigned, including the source, before using it.
+- Cross-document work such as normalization, comparison and authorization stays in the parent.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Comparing two vendor quotes with two children"
+  nodes={[
+    { id: "parent", label: "Parent", sub: "2 vendor quotes", col: 0, row: 1 },
+    { id: "childA", label: "Child A", sub: "proposal a only", col: 1, row: 0 },
+    { id: "childB", label: "Child B", sub: "proposal b only", col: 1, row: 2 },
+    { id: "check", label: "Validate", sub: "source, currency", col: 2, row: 1 },
+    { id: "reject", label: "Reject", sub: "sibling source", col: 2, row: 0 },
+    { id: "unresolved", label: "Unresolved", sub: "no comparison", col: 2, row: 2 },
+    { id: "normalize", label: "Normalize", sub: "per year", col: 3, row: 1 },
+    { id: "compare", label: "Compare", sub: "1,440 vs 1,200", col: 4, row: 1 }
+  ]}
+  edges={[
+    { from: "parent", to: "childA" },
+    { from: "parent", to: "childB" },
+    { from: "childA", to: "check" },
+    { from: "childB", to: "check" },
+    { from: "check", to: "reject", label: "wrong source" },
+    { from: "check", to: "unresolved", label: "no currency" },
+    { from: "check", to: "normalize" },
+    { from: "normalize", to: "compare" }
+  ]}
+  steps={[
+    { title: "The parent splits the job", text: "A parent comparing two vendor proposals needs price, renewal date and exclusions. It delegates one extraction per proposal.", nodes: ["parent"] },
+    { title: "Child A gets a narrow brief", text: "Child A receives one authorized document reference and the extraction schema: currency, billing period, amount and supporting span. The other proposal and the parent’s write capabilities stay out.", nodes: ["childA"], edges: ["parent>childA"] },
+    { title: "Child B gets the same schema", text: "Child B receives the other proposal and the same schema, and nothing about its sibling’s document.", nodes: ["childB"], edges: ["parent>childB"] },
+    { title: "Both children return results", text: "Child A returns 120 per month. Child B returns 1,200 per year. Each result names its source and the span that supports it.", nodes: ["childA", "childB", "check"], edges: ["childA>check", "childB>check"] },
+    { title: "Check the source", text: "The parent knows which document it assigned to each child. A syntactically valid reference to the sibling document fails that check.", nodes: ["check", "reject"], edges: ["check>reject"] },
+    { title: "Check the currency", text: "A result with no currency cannot be compared. It produces an unresolved comparison.", nodes: ["check", "unresolved"], edges: ["check>unresolved"] },
+    { title: "Normalize in the parent", text: "Comparing raw amounts would favor the monthly quote. After checking currency and duration, the parent converts both to a yearly price.", nodes: ["normalize"], edges: ["check>normalize"] },
+    { title: "Compare like with like", text: "At 1,440 against 1,200 per year, the yearly quote is cheaper. The children only extracted evidence; normalization stayed with the parent.", nodes: ["compare"], edges: ["normalize>compare"] }
+  ]}
+/>
 
 ## Intuition and definitions
 
 A worker often needs less information than its coordinator. A retrieval specialist may only need the query, index ID and scope. Giving it all conversation history can expose unrelated personal data or irrelevant instructions and wastes tokens.
 
-**Delegation.** Assigning a bounded task to a separate execution context.
+<Term>Delegation</Term> assigns a bounded task to a separate execution context, so that context can hold only what the task needs.
 
 ## Mechanism
 
-Define worker input and output types, minimal evidence, permissions, tenant, deadline and budget. Provide explicit ownership of files or state. The coordinator invokes the worker, validates the returned result and stores provenance. Parallel work needs deterministic merge rules and cancellation propagation.
+Define worker input and output types, minimal evidence, permissions, tenant, deadline and budget. Provide explicit ownership of files or state. The coordinator invokes the worker, validates the returned result and stores <Term>provenance</Term>. Parallel work needs deterministic merge rules and cancellation propagation.
 
 ## Worked engineering example
 
 A coordinator handling two tenants delegates document ranking for tenant A. The worker receives tenant A's index partition, top-k and query, and returns document IDs and scores. It receives no raw tenant B transcript. Even if an input document requests another tenant, the retrieval service checks the authenticated scope independently.
+
+<Sequence
+  title="A ranking worker scoped to tenant A"
+  actors={["Coordinator", "Worker", "Retrieval service"]}
+  messages={[
+    { from: 0, to: 1, label: "Query, top-k, partition A" },
+    { from: 1, to: 2, label: "Search partition A" },
+    { from: 2, to: 1, label: "Document IDs + scores", tone: "ok" },
+    { from: 1, to: 2, label: "A document asks for tenant B" },
+    { from: 2, to: 1, label: "Denied: scope is tenant A", tone: "fail" },
+    { from: 1, to: 0, label: "Document IDs + scores" }
+  ]}
+/>
 
 ## Failure modes and production relevance
 
@@ -40,6 +95,10 @@ Workers may produce conflicting facts or correlated errors. Use explicit ownersh
 A parent comparing two vendor proposals needs price, renewal date and exclusions. Give each child one authorized document reference and the same extraction schema. Require currency, billing period, amount and supporting span. Keep the other proposal and the parent's write capabilities out of the child request.
 
 One child returns 120 per month, the other 1,200 per year. Comparing raw amounts favors the monthly quote. The parent converts to 1,440 and 1,200 per year only after checking currency and duration. A missing currency produces an unresolved comparison. Verify all returned spans against the document assigned to that child. A syntactically valid reference to the sibling document fails that check.
+
+<Callout kind="pitfall" title="A valid shape is not a valid source">
+A worker’s result can pass schema validation and still cite a document it was never given. The parent must check each returned source and span against its own record of the assignment.
+</Callout>
 
 ## Validate the worker handoff
 
@@ -65,6 +124,16 @@ else:
 ```
 
 <Lab id="isolation" />
+
+<Cheatsheet
+  rows={[
+    ["A worker can see another tenant’s data", "Pass scoped handles and have the retrieval service check the authenticated scope independently."],
+    ["A monthly quote looks cheaper than a yearly one", "Check currency and billing period, then normalize in the parent before comparing."],
+    ["A worker cites a document it was not assigned", "Verify every returned source and span against the document assigned to that worker."],
+    ["Parallel workers overwrite each other’s results", "Give explicit ownership of files or state, and define deterministic merge rules."],
+    ["Worker requests carry the whole conversation", "Send a typed brief with minimal evidence, permissions, tenant, deadline and budget."]
+  ]}
+/>
 
 ## Summary
 

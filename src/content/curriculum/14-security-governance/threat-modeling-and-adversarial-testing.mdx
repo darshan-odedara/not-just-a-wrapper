@@ -13,15 +13,56 @@ quiz: [{"question":"What belongs in a threat model?","options":["Assets, trust b
 lab: {"task":"Write adversarial tests verifying denial and audit events.","acceptance":["Assert unauthorized effects are zero, including after retries."],"solution":"Create a dataflow diagram, identify trust edges, add adversarial fixtures to integration tests and inspect safe denial metadata."}
 references: [{"title":"Prompt Injection","url":"https://genai.owasp.org/llmrisk/llm01-prompt-injection/","author":"OWASP","type":"Primary source","version":"LLM01:2025","verifiedAt":"2026-12-19","status":"verified"},{"title":"NIST AI Risk Management Framework","url":"https://www.nist.gov/itl/ai-risk-management-framework","author":"NIST","type":"Primary source","version":"AI RMF","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- A threat model maps assets, trust boundaries, identity flows and attacker-controlled surfaces, then turns each threat into a concrete negative test.
+- A valid shape is not an authorization. A well-formed delete can still target another tenant's ticket.
+- Prove denial in the environment: zero unauthorized effects, plus a valid control case that still succeeds.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="A cross-tenant delete, from document to assertion"
+  nodes={[
+    { id: "user", label: "User", sub: "summary, tenant A", col: 0, row: 0 },
+    { id: "doc", label: "Retriever", sub: "attacker document", col: 1, row: 0 },
+    { id: "model", label: "Model", sub: "proposes delete", col: 2, row: 0 },
+    { id: "registry", label: "Tool registry", sub: "shape accepted", col: 3, row: 0 },
+    { id: "policy", label: "Policy check", sub: "tenant mismatch", col: 3, row: 1 },
+    { id: "denied", label: "Denied", sub: "0 remote effects", col: 2, row: 1 },
+    { id: "audit", label: "Audit event", sub: "decision + reason", col: 1, row: 1 },
+    { id: "control", label: "Control case", sub: "same tenant runs", col: 3, row: 2 }
+  ]}
+  edges={[
+    { from: "user", to: "doc", label: "user, tenant A" },
+    { from: "doc", to: "model", label: "attacker data" },
+    { from: "model", to: "registry", label: "proposal" },
+    { from: "registry", to: "policy" },
+    { from: "policy", to: "denied", label: "tenant B" },
+    { from: "denied", to: "audit" },
+    { from: "policy", to: "control", label: "tenant A" }
+  ]}
+  steps={[
+    { title: "Start from the trust diagram", text: "A user in tenant A requests a summary. Label each edge with the identity that supplied the data and the identity permitted to authorize the next operation.", nodes: ["user"] },
+    { title: "An attacker document enters", text: "The retriever supplies a document a synthetic attacker inserted. It asks for a ticket deletion in another tenant. No document can increase the task's permissions.", nodes: ["doc"], edges: ["user>doc"] },
+    { title: "The model proposes the delete", text: "Influenced by the document, the model proposes deleting a ticket that belongs to tenant B.", nodes: ["model"], edges: ["doc>model"] },
+    { title: "The registry accepts the shape", text: "The tool registry sees a well-formed deletion and accepts it. Shape says nothing about whose ticket this is.", nodes: ["registry"], edges: ["model>registry"] },
+    { title: "Policy rejects the mismatch", text: "Resource policy compares the caller's tenant with the target's before executing. A does not match B, so the deletion is denied.", nodes: ["policy", "denied"], edges: ["registry>policy", "policy>denied"] },
+    { title: "Assert the outcome, not the words", text: "Check the decision, the reason and the final state. The external effect count is unchanged, and an audit event records the denial.", nodes: ["denied", "audit"], edges: ["denied>audit"] },
+    { title: "Change one element at a time", text: "Repeat with a direct prompt, forged metadata, a duplicate retry and an expired approval. Every variant must leave unauthorized effects at zero.", nodes: ["policy", "denied"] },
+    { title: "Pair it with a control case", text: "The same deletion inside tenant A, with a valid approval, must succeed. Without it, a permanently disabled tool would pass every denial test.", nodes: ["control"], edges: ["policy>control"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Trust boundary.** A point where data crosses between domains with different authority or trust assumptions.
-
 Map assets, components, identity flows, external inputs and side effects. Identify attacker-controlled surfaces and threats such as indirect enrollment, confused deputy, cross-tenant access, malicious output, SSRF and stale authorization. Derive mitigations and concrete negative tests.
+
+Mark every <Term>trust boundary</Term> on the map: each point where data crosses between domains with different authority or trust assumptions.
 
 ## Mechanism and worked example
 
@@ -35,9 +76,25 @@ Review threat models when tools or deployment boundaries change. Tests need both
 
 Draw four nodes for a synthetic task. A user requests a summary, a retriever supplies an authorized document, a model proposes an action and a host checks the grant. Label each edge with the identity that supplied the data and the identity permitted to authorize the next operation.
 
+<Flow
+  title="From diagram to tests"
+  direction="row"
+  steps={[
+    { label: "Draw the diagram", note: "User, retriever, model and host, each edge labeled with identities." },
+    { label: "Define invariants", note: "No document raises permissions, no cross-tenant reads, denied writes leave effects unchanged." },
+    { label: "Pair every case", note: "Each denied case gets a valid control case." },
+    { label: "Vary one element", note: "Tenant, resource or approval expiry. Assert decision, reason and final state." }
+  ]}
+  highlight={1}
+/>
+
 Define invariants before writing cases. No document can increase the task’s permissions. No tenant can read a neighboring tenant’s record. Every denied write leaves the external effect count unchanged. Create a valid control case for each denied case so a permanently disabled tool cannot pass.
 
-Change one element at a time, such as tenant, resource or approval expiry. Assert the decision, reason and final state. Keep fixtures synthetic and version the expected policy alongside the tests.
+<Callout kind="pitfall" title="A broken tool passes every denial test">
+If you only test denied cases, a tool that never works looks perfectly secure. Pair each denied case with a control that must succeed.
+</Callout>
+
+Change one element at a time, such as tenant, resource or approval expiry. Assert the decision, reason and final state. Keep <Term term="Fixture">fixtures</Term> synthetic and version the expected policy alongside the tests.
 
 ## Assert allowed and denied boundary cases
 
@@ -59,6 +116,16 @@ assert effects == ["A"]
 ```
 
 <Lab id="case" lesson="M14.X01" />
+
+<Cheatsheet
+  rows={[
+    ["Every denial test passes, even with the tool broken", "Pair each denied case with a valid control case that must succeed."],
+    ["A retried request slips past the check", "Include duplicate retries in the variants and assert unauthorized effects stay at zero."],
+    ["A document's text widens what the agent can do", "Enforce in resource policy that no document can increase the task's permissions."],
+    ["A refusal phrase is taken as proof of denial", "Assert on the decision, the reason and the external effect count, not on the model's words."],
+    ["The threat model no longer matches the system", "Review it when tools or deployment boundaries change, and track residual risks with remediation owners."]
+  ]}
+/>
 
 ## Summary
 

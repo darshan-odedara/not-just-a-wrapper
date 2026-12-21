@@ -13,15 +13,56 @@ quiz: [{"question":"What does risk tier guide?","options":["Required controls an
 lab: {"task":"Create a release checklist and simulated incident response.","acceptance":["Document ownership, risk tier, approvals and evidence of rollback."],"solution":"Use synthetic action cases, assign risk tiers and expected policy decisions, test approval binding and verify a mock incident record."}
 references: [{"title":"NIST AI Risk Management Framework","url":"https://www.nist.gov/itl/ai-risk-management-framework","author":"NIST","type":"Primary source","version":"AI RMF","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- Define review at the action level. The same model can draft text safely and publish it riskily.
+- An action's risk tier comes from reversibility, data sensitivity, scope and cost, and it decides the oversight the action needs.
+- Review needs time, context, authority and a safe default. When reviewers fall behind, pause, never auto-approve.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="One publication through review"
+  nodes={[
+    { id: "action", label: "Proposed send", sub: "to thousands", col: 0, row: 0 },
+    { id: "tier", label: "Risk tier", sub: "impact + reversal", col: 1, row: 0 },
+    { id: "queue", label: "Review queue", sub: "120 per hour", col: 2, row: 0 },
+    { id: "review", label: "Reviewer", sub: "20 per hour each", col: 3, row: 0 },
+    { id: "pause", label: "Pause intake", sub: "never auto-approve", col: 2, row: 1 },
+    { id: "approve", label: "Approve", sub: "exact revision", col: 3, row: 1 },
+    { id: "publish", label: "Publish", sub: "approved text", col: 3, row: 2 },
+    { id: "record", label: "Audit record", sub: "decision + outcome", col: 2, row: 2 }
+  ]}
+  edges={[
+    { from: "action", to: "tier" },
+    { from: "tier", to: "queue", label: "needs review" },
+    { from: "queue", to: "review" },
+    { from: "queue", to: "pause", label: "over capacity" },
+    { from: "review", to: "approve" },
+    { from: "approve", to: "publish" },
+    { from: "publish", to: "record" }
+  ]}
+  steps={[
+    { title: "A send is proposed", text: "A publishing tool proposes sending a text to thousands of subscribers. A drafting tool on the same model would only suggest text, but this action reaches an audience.", nodes: ["action"] },
+    { title: "Tier the action, not the model", text: "Score the action on reversibility, data sensitivity, scope and cost. A send to thousands has a large impact and is hard to reverse, so it requires review.", nodes: ["tier"], edges: ["action>tier"] },
+    { title: "Check review capacity", text: "120 requests arrive per hour and a meaningful review takes three minutes. One reviewer finishes at most 20 per hour, so six reviewers match the mean with no spare capacity.", nodes: ["queue", "review"], edges: ["tier>queue", "queue>review"] },
+    { title: "Give the reviewer the full picture", text: "The reviewer sees the audience, the final content, the source references and what changed since the last decision.", nodes: ["review"] },
+    { title: "Approve the exact revision", text: "The approval is tied to this exact action and revision. The approved action is preserved as it was approved, in a versioned trace.", nodes: ["approve"], edges: ["review>approve"] },
+    { title: "Publish what was approved", text: "The tool sends the approved revision to the approved audience, nothing else.", nodes: ["publish"], edges: ["approve>publish"] },
+    { title: "Record the decision", text: "Record the decision, the reviewer's authority, the approved revision and the outcome. Keep the audit trail under retention and access control.", nodes: ["record"], edges: ["publish>record"] },
+    { title: "When reviewers fall behind", text: "With five reviewers, capacity is 100 per hour against 120 arrivals. Pause publication or restrict admission. Approving expired requests automatically would defeat the control.", nodes: ["pause"], edges: ["queue>pause"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Risk tier.** Classification of an action or use case based on potential impact and controls.
-
 Governance includes a model/version inventory, accountable ownership, risk assessment, approval policy, auditability, monitoring, incident response and maintenance. NIST AI RMF provides functions for governing, mapping, measuring and managing AI risk. Apply a policy appropriate to the application's use and jurisdiction.
+
+A risk assessment assigns each action or use case a <Term>risk tier</Term>: a classification based on its potential impact and controls. The tier decides which controls and oversight it needs.
 
 ## Mechanism and worked example
 
@@ -35,13 +76,25 @@ Avoid approval fatigue by grouping only safe, genuinely equivalent actions and r
 
 A drafting tool suggests text for review. A publishing tool sends that text to thousands of subscribers. The model may be identical, but the impact and reversibility differ. Define review requirements at the action level. A reviewer needs the audience, final content, source references and change since the last decision.
 
+<Compare
+  title="Same model, different actions"
+  columns={[
+    { title: "Drafting tool", points: ["Suggests text", "A person reviews it before it is used", "Nothing reaches an audience yet"], verdict: "Lower impact, easy to discard" },
+    { title: "Publishing tool", points: ["Sends text to thousands of subscribers", "Hard to reverse once sent", "Reviewer needs audience, content, sources and changes"], verdict: "Review required at the action level" }
+  ]}
+/>
+
 Suppose 120 requests arrive hourly and a meaningful review takes three minutes. One reviewer can complete at most 20 per hour. Six reviewers match the mean without spare capacity. If the queue grows, pause publication or restrict admission. Automatically approving expired requests defeats the control.
+
+<Callout kind="pitfall" title="An expired request is not an approved one">
+Auto-approving requests that waited too long lets unreviewed actions through, which defeats the control. When the queue outgrows reviewers, the safe default is to pause or restrict admission.
+</Callout>
 
 Record the decision, reviewer authority, approved revision and outcome. Rehearse revocation and escalation when a problematic publication has already occurred.
 
 ## Compute human review capacity
 
-Check whether arriving approval requests exceed reviewer throughput and default to pausing instead of auto-approving.
+Check whether arriving approval requests exceed reviewer throughput and default to pausing instead of auto-approving. Test these rules against a <Term>fixture</Term> of synthetic action cases, each with an assigned risk tier and an expected policy decision.
 
 ```python
 def review_capacity(arrivals_per_hr, minutes_per_review, reviewers):
@@ -55,6 +108,16 @@ assert review_capacity(120, 3, 5) == (100.0, "pause_admission")
 ```
 
 <Lab id="case" lesson="D8.09" />
+
+<Cheatsheet
+  rows={[
+    ["Reviewers rubber-stamp a flood of near-identical requests", "Group only safe, genuinely equivalent actions, and require review at meaningful boundaries."],
+    ["The review queue keeps growing", "Compare arrivals with reviewer throughput, and pause publication or restrict admission instead of auto-approving."],
+    ["A reviewer approves without knowing who will receive the text", "Show the audience, final content, source references and change since the last decision."],
+    ["Nobody can say who approved a bad publication", "Record the decision, reviewer authority, approved revision and outcome, with retention and access control."],
+    ["A problematic publication has already gone out", "Rehearse revocation and escalation in advance, and track the incident, remediation and accountable decisions."]
+  ]}
+/>
 
 ## Summary
 

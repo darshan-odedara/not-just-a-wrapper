@@ -13,15 +13,54 @@ quiz: [{"question":"What must be allocated first?","options":["Required policy a
 lab: {"task":"Implement a budget allocator preserving required instructions and citations.","acceptance":["Reject impossible required budgets.","Assert every selected block retains provenance and total tokens stay under the limit."],"solution":"Use a required-block pass, then sort optional blocks by a declared priority or utility ratio. Add complete blocks only, test exact-fit and too-large cases, and compare with an exhaustive toy optimizer."}
 references: [{"title":"Effective context engineering for AI agents","url":"https://www.anthropic.com/research/effective-context-engineering-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2025-09-29","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- Measure the real input budget first, with output and formatting already reserved.
+- Required instructions and the current task go in before anything else. If they do not fit, fail explicitly.
+- Optional blocks go in whole, ranked by the value they add. A heuristic’s choices must be measured, not assumed optimal.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Filling a 5,000-token input budget"
+  nodes={[
+    { id: "space", label: "Input budget", sub: "5,000 tokens", col: 0, row: 0 },
+    { id: "req", label: "Required", sub: "2,000 tokens", col: 1, row: 0 },
+    { id: "fits", label: "Required fits?", sub: "check capacity", col: 2, row: 0 },
+    { id: "rank", label: "Rank optional", sub: "by utility", col: 3, row: 0 },
+    { id: "add", label: "Add if it fits", sub: "whole blocks", col: 4, row: 0 },
+    { id: "fail", label: "Fail loudly", sub: "or reroute", col: 2, row: 1 },
+    { id: "recount", label: "Recount", sub: "with delimiters", col: 4, row: 1 },
+    { id: "send", label: "Send request", sub: "IDs kept", col: 3, row: 1 }
+  ]}
+  edges={[
+    { from: "space", to: "req" },
+    { from: "req", to: "fits" },
+    { from: "fits", to: "rank", label: "yes" },
+    { from: "fits", to: "fail", label: "too big" },
+    { from: "rank", to: "add" },
+    { from: "add", to: "recount" },
+    { from: "recount", to: "send" }
+  ]}
+  steps={[
+    { title: "Measure the input budget", text: "Compute available input space with the provider’s actual accounting, after reserving generated output and serialization overhead. Here 5,000 input tokens remain.", nodes: ["space"] },
+    { title: "Place required blocks first", text: "Policy, tools and the query are required. Together they take 2,000 tokens, and they must survive every allocation.", nodes: ["req"], edges: ["space>req"] },
+    { title: "Fail if required blocks do not fit", text: "If the required blocks alone exceeded capacity, the allocator would stop with an explicit error or route to a suitable model. It never drops policy silently.", nodes: ["fits", "fail"], edges: ["req>fits", "fits>fail"] },
+    { title: "Rank the optional blocks", text: "Three evidence blocks cost 1,400, 1,800 and 700 tokens, with utilities 8, 9 and 5. Ranking by importance puts the 1,800 block first.", nodes: ["rank"], edges: ["fits>rank"] },
+    { title: "Add complete blocks that fit", text: "The 1,800 block fits, for 3,800 used. The 1,400 block would reach 5,200, so it is skipped, not cut. The 700 block fits: 4,500 tokens, utility 14.", nodes: ["add"], edges: ["rank>add"] },
+    { title: "Measure the heuristic", text: "The 1,400 and 700 pair would cost 400 fewer tokens for utility 13. An exact optimizer can try every subset of a toy fixture; a production heuristic must be measured.", nodes: ["rank", "add"] },
+    { title: "Recount after formatting", text: "Delimiters and references add tokens. Recount the serialized request against the budget and monitor actual usage.", nodes: ["recount"], edges: ["add>recount"] },
+    { title: "Send with identifiers intact", text: "Every selected block keeps its source ID and its place in the order, so the request can be traced back to its sources.", nodes: ["send"], edges: ["recount>send"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-An agent gathering information can quickly collect far more context than a single request accepts. An allocator chooses blocks based on task importance, relevance, recency and cost. Required system instructions and the current task must survive every allocation.
-
-**Budget allocator.** Code selecting context blocks within token capacity.
+An agent gathering information can quickly collect far more context than a single request accepts. A <Term>budget allocator</Term> is the code that chooses blocks within token capacity, based on task importance, relevance, recency and cost. Required system instructions and the current task must survive every allocation.
 
 ## Mechanism
 
@@ -33,7 +72,11 @@ The input budget is 5,000 tokens. Policy, tools and the query consume 2,000. Thr
 
 ## Failure modes and production relevance
 
-A truncated record may contain incomplete instructions or unparseable tool data. Trim at structured boundaries, retain source IDs, and never silently truncate authorization constraints. Allow for formatting overhead and monitor actual usage.
+A truncated record may contain incomplete instructions or unparseable tool data. Trim at structured boundaries, retain source IDs, and never silently truncate authorization constraints. Allow for formatting overhead and monitor actual usage. Every selected block should keep its <Term>provenance</Term>, so each part of the final request can be traced to its source.
+
+<Callout kind="pitfall" title="Never cut a block in half">
+A half-included record can carry incomplete instructions or tool data that no longer parses. Add complete blocks only, and treat authorization constraints as required, never as trimmable.
+</Callout>
 
 ## Runnable Python fixture
 
@@ -72,9 +115,27 @@ assert [b.source for b in allocate(blocks, 180)] == ["policy", "doc-a"]
 
 You have 1,000 tokens left after reserving instructions, tool descriptions, formatting and output. Passage A costs 700 and covers facts 1 and 2. B costs 450 and covers fact 1. C costs 500 and covers facts 2 and 3. If A has the highest individual score, greedy selection strands 300 tokens and misses fact 3. B plus C covers all three for 950.
 
+<Compare
+  title="Two ways to spend the last 1,000 tokens"
+  columns={[
+    { title: "Highest score first", points: ["Takes A: 700 tokens, facts 1 and 2", "B and C no longer fit", "300 tokens stranded"], verdict: "Fact 3 is missing", tone: "bad" },
+    { title: "Most new facts per set", points: ["Takes B: 450 tokens, fact 1", "Takes C: 500 tokens, facts 2 and 3", "950 tokens used"], verdict: "All three facts covered", tone: "good" }
+  ]}
+/>
+
 Define the value of a passage as the additional supported facts it supplies. Estimate overlap using source offsets and metadata when labels are unavailable. Prefer current versions under the user's access scope. Recount after adding delimiters and references. If a required exception no longer fits, ask a narrower question or split the task into separately verified subqueries.
 
 <Lab id="context" />
+
+<Cheatsheet
+  rows={[
+    ["The model runs out of room before finishing its answer", "Reserve output tokens before allocating any input."],
+    ["Policy or authorization text is missing from the request", "Allocate required blocks first, and fail explicitly if they alone exceed capacity."],
+    ["Instructions are cut off or tool data will not parse", "Add complete blocks only and trim at structured boundaries."],
+    ["The request overflows after formatting", "Recount after adding delimiters and references, and monitor actual usage."],
+    ["The budget is full but a needed fact is missing", "Rank passages by the new facts they add, or split the task into separately verified subqueries."]
+  ]}
+/>
 
 ## Summary
 

@@ -13,19 +13,80 @@ quiz: [{"question":"What happens when expected version differs?","options":["Rej
 lab: {"task":"Recover state after a crash without repeating a committed effect.","acceptance":["Test competing writer and duplicate event delivery."],"solution":"Use a unique event key, expected-version update and deterministic reducer. Restore snapshot plus later events; query fake provider by operation ID for uncertain effects."}
 references: [{"title":"Temporal Workflow","url":"https://docs.temporal.io/workflows","author":"Temporal","type":"Primary source","version":"Rolling documentation","verifiedAt":"2026-12-19","status":"verified"},{"title":"Transactions","url":"https://www.postgresql.org/docs/19/tutorial-transactions.html","author":"PostgreSQL","type":"Technical documentation","version":"19","status":"verified","verifiedAt":"2026-12-19"},{"title":"Event History","url":"https://docs.temporal.io/encyclopedia/event-history","author":"Temporal","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- Workflow state, context and remote effects are different kinds of state. Conflating them makes crash recovery ambiguous.
+- Optimistic concurrency rejects a write whose expected version is stale. The loser reloads and checks whether the work was already committed.
+- Track the last contiguous version. Duplicates, conflicts and gaps each need their own handling, and replay must never re-run external effects.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Applying events 13, 13, 15 and 14 after snapshot 12"
+  nodes={[
+    { id: "deliveries", label: "Deliveries", sub: "13, 13, 15, 14", col: 0, row: 0 },
+    { id: "snapshot", label: "Snapshot", sub: "version 12", col: 0, row: 1 },
+    { id: "read", label: "Read stream", sub: "gap persists", col: 0, row: 2 },
+    { id: "ignore", label: "Ignore", sub: "same identity", col: 1, row: 0 },
+    { id: "check", label: "Check sequence", sub: "vs last contiguous", col: 1, row: 1 },
+    { id: "buffer", label: "Buffer", sub: "bounded, holds 15", col: 1, row: 2 },
+    { id: "error", label: "Integrity stop", sub: "reused number", col: 2, row: 0 },
+    { id: "apply", label: "Apply", sub: "next in order", col: 2, row: 1 }
+  ]}
+  edges={[
+    { from: "snapshot", to: "check" },
+    { from: "deliveries", to: "check" },
+    { from: "check", to: "apply", label: "next in order" },
+    { from: "check", to: "ignore", label: "duplicate" },
+    { from: "check", to: "error", label: "new payload" },
+    { from: "check", to: "buffer", label: "gap" },
+    { from: "buffer", to: "apply", label: "gap filled" },
+    { from: "buffer", to: "read", label: "gap persists" }
+  ]}
+  steps={[
+    { title: "Start from a snapshot", text: "A snapshot represents state at version 12. Snapshot version plus later events reconstructs state.", nodes: ["snapshot"] },
+    { title: "Events arrive out of order", text: "The next deliveries are 13, 13, 15 and 14. Each one is checked against the last contiguous version.", nodes: ["deliveries", "check"], edges: ["snapshot>check", "deliveries>check"] },
+    { title: "Apply the first 13", text: "13 follows 12 directly, so it is applied and 13 becomes the last contiguous version.", nodes: ["apply"], edges: ["check>apply"] },
+    { title: "Ignore the second 13, after checking", text: "The repeated 13 is ignored only after confirming that the stored event identity agrees.", nodes: ["ignore"], edges: ["check>ignore"] },
+    { title: "A reused number is not a duplicate", text: "If a sequence number came back with a different payload, the right move is to stop and raise an integrity error.", nodes: ["error"], edges: ["check>error"] },
+    { title: "Hold 15", text: "15 skips 14, and 14 might change how 15 is interpreted. Hold 15 in a buffer, bounded so a faulty producer cannot exhaust memory.", nodes: ["buffer"], edges: ["check>buffer"] },
+    { title: "Apply 14, then drain", text: "When 14 arrives it is applied, and 15 drains from the buffer after it.", nodes: ["apply", "buffer"], edges: ["check>apply", "buffer>apply"] },
+    { title: "If the gap persists", text: "If 14 never arrives, read the authoritative stream from the last contiguous version.", nodes: ["read"], edges: ["buffer>read"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Optimistic concurrency.** Update conditioned on the previously read version matching current state.
+<Term>Optimistic concurrency</Term> conditions an update on the previously read version still matching current state.
 
 Workflow state records execution progress. Context is a view of selected information for inference. Remote effects are state changes in other services. Conflating these makes crash recovery ambiguous. Use append-only events, snapshots and versioned state updates.
 
 ## Mechanism and worked example
 
 Two workers read run version 5. Worker A commits outcome event and increments to 6; worker B attempts an update conditioned on version 5 and fails. It reloads state and determines whether work was already committed. An event ID or sequence constraint deduplicates repeated delivery. Snapshot version plus later events reconstructs state.
+
+<Sequence
+  title="Two workers, one version check"
+  actors={["Worker A", "State store", "Worker B"]}
+  messages={[
+    { from: 0, to: 1, label: "Read run" },
+    { from: 1, to: 0, label: "Version 5" },
+    { from: 2, to: 1, label: "Read run" },
+    { from: 1, to: 2, label: "Version 5" },
+    { from: 0, to: 1, label: "Commit outcome if version 5" },
+    { from: 1, to: 0, label: "Committed, now version 6", tone: "ok" },
+    { from: 2, to: 1, label: "Update if version 5" },
+    { from: 1, to: 2, label: "Rejected: version changed", tone: "fail" },
+    { from: 2, to: 1, label: "Reload state" },
+    { from: 1, to: 2, label: "Version 6, with A’s outcome" }
+  ]}
+/>
+
+The <Term>invariant</Term> in the fixture below is the version: an append succeeds only when the expected version equals the current one, and each success adds exactly one.
 
 ## Failure modes and production relevance
 
@@ -69,7 +130,21 @@ If a sequence number is reused with a different payload, stop and raise an integ
 
 Rebuild the same final state once from the full history and once from snapshot plus suffix. Compare both states and assert that replay issued zero external calls. A matching state alone would miss duplicate effects.
 
+<Callout kind="pitfall" title="Matching state can hide repeated effects">
+Two rebuilds can agree on the final state while replay quietly called an external service again. Assert that replay issued zero external calls as well as comparing states.
+</Callout>
+
 <Lab id="replay" />
+
+<Cheatsheet
+  rows={[
+    ["Two workers both record an outcome for one run", "Condition every update on the version read. On a mismatch, reload and check what was already committed."],
+    ["A redelivered event is applied twice", "Deduplicate by event ID or sequence constraint, after confirming the stored identity agrees."],
+    ["Events are applied in the wrong order", "Track the last contiguous version and hold later events in a bounded buffer until the gap fills."],
+    ["A sequence number arrives with a different payload", "Stop and raise an integrity error instead of choosing one."],
+    ["Recovery repeats an external call", "Keep side effects out of reducer code, record intent and results, and assert replay issues zero external calls."]
+  ]}
+/>
 
 ## Summary
 

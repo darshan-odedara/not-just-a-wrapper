@@ -13,13 +13,54 @@ quiz: [{"question":"What does a checksum help establish?","options":["Content in
 lab: {"task":"Implement artifact storage and reconnectable SSE fixture.","acceptance":["Verify checksum, authorization, ordered replay and duplicate event handling."],"solution":"Write sample files, record digest and event sequence, implement event retrieval after cursor and test reconnect."}
 references: [{"title":"Effective harnesses for long-running agents","url":"https://www.anthropic.com/research/effective-harnesses-for-long-running-agents","author":"Anthropic","type":"Primary source","version":"2025-11-26","verifiedAt":"2026-12-19","status":"verified"},{"title":"Handling sensitive data","url":"https://opentelemetry.io/docs/security/handling-sensitive-data/","author":"OpenTelemetry","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"},{"title":"Event History","url":"https://docs.temporal.io/encyclopedia/event-history","author":"Temporal","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- Artifacts live outside the model's context, each with an ID, checksum, location, owner, creation time and retention policy. Events refer to them by ID.
+- Every run event has a sequence number. A reconnecting viewer asks for events after its last cursor, and the server replays them from durable storage without rerunning any tool.
+- Store the bytes before publishing a reference, check access on every download, and key rendering by run and sequence so a repeated event is harmless.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Artifact A9 and event 51"
+  nodes={[
+    { id: "tool", label: "Tool output", sub: "file, diff or log", col: 0, row: 0 },
+    { id: "blob", label: "Blob store", sub: "A9 bytes first", col: 1, row: 0 },
+    { id: "meta", label: "Metadata", sub: "ID + checksum", col: 2, row: 0 },
+    { id: "log", label: "Event log", sub: "event 51", col: 3, row: 0 },
+    { id: "viewer", label: "Viewer", sub: "SSE, cursor 50", col: 3, row: 1 },
+    { id: "auth", label: "Access check", sub: "on every download", col: 2, row: 1 },
+    { id: "expired", label: "Expired", sub: "explicit state", col: 1, row: 1 }
+  ]}
+  edges={[
+    { from: "tool", to: "blob", label: "write bytes" },
+    { from: "blob", to: "meta", label: "checksum ok" },
+    { from: "meta", to: "log", label: "publish 51" },
+    { from: "log", to: "viewer", label: "SSE" },
+    { from: "viewer", to: "auth", label: "fetch A9" },
+    { from: "auth", to: "blob", label: "allowed" },
+    { from: "auth", to: "expired", label: "A9 gone" }
+  ]}
+  steps={[
+    { title: "A tool produces output", text: "A run's tool produces a file, diff, report or test log. Large outputs like this are stored separately from the model's transient context.", nodes: ["tool"] },
+    { title: "Store the bytes first", text: "The server writes the bytes as immutable object A9 before anything refers to it. A crash here leaves only an orphan, which a cleanup job removes after a grace period.", nodes: ["blob"], edges: ["tool>blob"] },
+    { title: "Create metadata after the checksum", text: "Once the object is complete and its checksum validates, the artifact record is created: ID, run and tenant ownership, media type, size, checksum, location, creation time and retention class.", nodes: ["meta"], edges: ["blob>meta"] },
+    { title: "Publish the event", text: "Event 51 is appended with A9's ID and checksum, never its bytes. A uniqueness constraint on (run_id, sequence) keeps the order unambiguous.", nodes: ["log"], edges: ["meta>log"] },
+    { title: "The viewer drops mid-stream", text: "The browser receives event 51 over SSE, then disconnects before saving its cursor. Its last saved cursor is still 50.", nodes: ["viewer"], edges: ["log>viewer"] },
+    { title: "Replay, do not rerun", text: "On reconnect the viewer asks for events after 50, and the server replays event 51 from durable storage. No tool runs again.", nodes: ["log", "viewer"], edges: ["log>viewer"] },
+    { title: "A duplicate is harmless", text: "The viewer already rendered event 51. Because rendered items are keyed by run and sequence, applying it again changes nothing.", nodes: ["viewer"] },
+    { title: "Check access on download", text: "When the viewer asks for A9's bytes, authorization is checked again, because the viewer's permissions may have changed since the event was sent.", nodes: ["auth", "blob"], edges: ["viewer>auth", "auth>blob"] },
+    { title: "If the artifact is gone", text: "If event 51 outlives A9, return an explicit expired state and keep the allowed audit metadata. Never start a tool run to rebuild a missing display item.", nodes: ["expired"], edges: ["auth>expired"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Artifact.** A versioned or immutable output object with identity and metadata.
+An <Term>artifact</Term> is a versioned or immutable output object with identity and metadata.
 
 Agent tools produce files, diffs, reports and test logs. Store large outputs separately from transient model context. Give each artifact an ID, content checksum, storage location, ownership, creation time and retention policy. Events describe run transitions and refer to artifacts.
 
@@ -55,13 +96,30 @@ assert sha256(artifact).hexdigest() == events[1]["checksum"]
 
 A run event may have fields run_id, sequence, timestamp, event type and a bounded payload. An artifact record contains artifact ID, run and tenant ownership, media type, size, checksum, content location, creation time and retention class. The event refers to the artifact by ID rather than embedding large file bytes. Validate access on each artifact retrieval because the viewer's permissions may change.
 
-Use a uniqueness constraint on (run_id, sequence) to prevent ambiguous ordering. Create an event and the associated state change in one transaction where practical. When a blob store cannot participate in that transaction, write an immutable object, validate its checksum and create metadata only after it is complete. Add cleanup for orphaned blobs. If an event refers to an object that is unavailable, return an explicit artifact retrieval error instead of inventing content.
+Use a uniqueness constraint on (run_id, sequence) to prevent ambiguous ordering. The constraint enforces an <Term>invariant</Term>: a run never has two events with the same sequence number. Create an event and the associated state change in one transaction where practical. When a blob store cannot participate in that transaction, write an immutable object, validate its checksum and create metadata only after it is complete. Add cleanup for orphaned blobs. If an event refers to an object that is unavailable, return an explicit artifact retrieval error instead of inventing content.
 
 ## Reconnect and live stream
 
 When a browser connects, read the last acknowledged event cursor and retrieve events after that cursor. A live subscription can race with replay; avoid gaps by starting from a high-water mark or by using a durable position-aware stream. Client handling should idempotently apply updates by sequence and detect gaps. During reconnect, it is acceptable to receive overlapping events; it is unsafe to infer that an absent event proves work did not happen.
 
+<Callout kind="pitfall" title="A missing event is not missing work">
+Overlapping events during reconnect are fine, because the client deduplicates them. Treating a gap as proof that work did not happen is not: detect the gap and replay from the last cursor.
+</Callout>
+
 For instance, if the client rendered event 12 before disconnect and the run appended events 13–16 in the meantime, reconnect starts after 12 and retrieves 13, 14, 15 and 16. If event 14 happens to arrive twice, the client deduplicates it. A separate request to cancel work should update run state through the control plane, not rely on closing the viewing connection.
+
+<Sequence
+  title="Reconnect after event 12"
+  actors={["Viewer", "Event server", "Control plane"]}
+  messages={[
+    { from: 1, to: 0, label: "Event 12" },
+    { from: 0, to: 1, label: "Connection drops", tone: "fail" },
+    { from: 0, to: 1, label: "Reconnect: events after 12" },
+    { from: 1, to: 0, label: "Events 13, 14, 15, 16", tone: "ok" },
+    { from: 1, to: 0, label: "Event 14 again: deduplicated" },
+    { from: 0, to: 2, label: "Cancel run (a separate request)" }
+  ]}
+/>
 
 ## Recover a viewer without rerunning work
 
@@ -69,9 +127,27 @@ The server writes artifact A9 and publishes event 51 containing its ID and check
 
 Store large bytes before publishing the reference. A crash can leave an orphan artifact, which a cleanup job can remove after a grace period. Reversing the order exposes a reference that might never resolve. Check authorization again when the viewer requests the bytes.
 
+<Compare
+  title="Which to write first"
+  columns={[
+    { title: "Bytes, then reference", points: ["Write and checksum A9 first", "Then publish event 51", "A crash leaves an orphan artifact"], verdict: "Worst case: an orphan that cleanup removes", tone: "good" },
+    { title: "Reference, then bytes", points: ["Publish event 51 first", "Then write A9", "A crash leaves a published reference"], verdict: "Worst case: a reference that never resolves", tone: "bad" }
+  ]}
+/>
+
 If event 51 survives longer than A9, return an explicit expired state and retain the allowed audit metadata. Replaying history should never initiate a new tool run merely to reconstruct a missing display item.
 
 <Lab id="case" lesson="D5.08" />
+
+<Cheatsheet
+  rows={[
+    ["The viewer shows the same event twice", "Key rendered items by run and sequence so a replayed event applies idempotently."],
+    ["Reconnecting reran a tool", "Replay recorded events after the client's cursor from durable storage. Never re-execute to rebuild a display."],
+    ["An event points to an artifact that does not exist", "Write and checksum the bytes before publishing the reference, and return an explicit retrieval or expired error."],
+    ["Orphaned blobs pile up in storage", "Run a cleanup job that removes unreferenced objects after a grace period."],
+    ["A user downloads an artifact after losing access", "Check authorization on every artifact retrieval, not only when the event was sent."]
+  ]}
+/>
 
 ## Summary
 

@@ -13,19 +13,65 @@ quiz: [{"question":"What is outcome grading based on?","options":["Final environ
 lab: {"task":"Grade a coding agent using tests and final diff.","acceptance":["Detect unauthorized edits, failure recovery and final outcome."],"solution":"Run fixture in an isolated repo, collect tool events and diffs, execute deterministic test suite and compare allowed state."}
 references: [{"title":"Demystifying evals for AI agents","url":"https://www.anthropic.com/research/demystifying-evals-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2026-01-09","verifiedAt":"2026-12-19","status":"verified"},{"title":"SWE-bench","url":"https://arxiv.org/abs/2310.06770v3","author":"Jimenez et al.","type":"Primary source","version":"v3","verifiedAt":"2026-12-19","status":"verified","publishedAt":"10 Oct 2023"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- Outcome grading checks the final environment state. Trajectory grading checks the path that produced it.
+- Several paths can be valid, so check invariants and forbidden effects rather than one exact call order.
+- A correct final state cannot cancel a forbidden transition. Report the two results separately.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Three runs that end with one ticket"
+  nodes={[
+    { id: "run", label: "Agent run", sub: "A, B or C", col: 0, row: 0 },
+    { id: "state", label: "Final state", sub: "one ticket visible", col: 1, row: 0 },
+    { id: "outcome", label: "Outcome check", sub: "exactly one ticket", col: 2, row: 0 },
+    { id: "result", label: "Two results", sub: "never netted", col: 3, row: 0 },
+    { id: "ledger", label: "Event ledger", sub: "op, attempt, ID", col: 1, row: 1 },
+    { id: "trace", label: "Trace check", sub: "forbidden effects", col: 2, row: 1 }
+  ]}
+  edges={[
+    { from: "run", to: "state" },
+    { from: "state", to: "outcome" },
+    { from: "run", to: "ledger" },
+    { from: "ledger", to: "trace" },
+    { from: "outcome", to: "result" },
+    { from: "trace", to: "result" }
+  ]}
+  steps={[
+    { title: "Three runs of one task", text: "Run A reads an order, creates one ticket and verifies it. Run B creates a ticket, times out and recovers the same ticket by operation key. Run C creates two tickets and deletes one.", nodes: ["run"] },
+    { title: "The final states look identical", text: "All three runs end with one visible ticket. Looking only at the end, you cannot tell them apart.", nodes: ["state"], edges: ["run>state"] },
+    { title: "The outcome check passes all three", text: "The outcome predicate runs on final state: exactly one ticket. A, B and C all satisfy it.", nodes: ["outcome"], edges: ["state>outcome"] },
+    { title: "Read the event ledger", text: "Each event is tagged with its logical operation, attempt and resulting external ID. These fields separate a repeated delivery of one observation from a second real creation.", nodes: ["ledger"], edges: ["run>ledger"] },
+    { title: "Check the path for forbidden effects", text: "The trace predicate requires exactly one creation and zero unauthorized writes. A and B pass, even though their paths differ. C fails: it created two tickets.", nodes: ["trace"], edges: ["ledger>trace"] },
+    { title: "Keep both results", text: "Run C has a correct outcome and a failed trace. A correct final count cannot cancel a forbidden transition, so the two results are reported separately.", nodes: ["result"], edges: ["outcome>result", "trace>result"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Trajectory.** Observed sequence of model requests, tool proposals, actions, results and state changes.
-
-Trajectory metrics show whether the agent used appropriate tools, stayed within scope, recovered from failures and consumed reasonable resources. Outcome metrics verify the final environment condition. Many successful tasks have alternative valid trajectories; imposing a single exact call order can penalize legitimate solutions.
+<Term>Trajectory</Term> metrics show whether the agent used appropriate tools, stayed within scope, recovered from failures and consumed reasonable resources. Outcome metrics verify the final environment condition. Many successful tasks have alternative valid trajectories; imposing a single exact call order can penalize legitimate solutions.
 
 ## Mechanism and worked example
 
 For a coding task the agent modifies a function and says tests pass. A grader should run tests and inspect the final diff in an isolated environment, verify the allowed files changed and check that no unrelated effect occurred. The trajectory can reveal an unnecessary write attempt or failed test recovered later.
+
+<Flow
+  title="Grading a coding agent that says the tests pass"
+  direction="row"
+  steps={[
+    { label: "Isolated environment", note: "The fixture runs in an isolated repo." },
+    { label: "Run the tests", note: "Do not take the agent's word for it." },
+    { label: "Inspect the final diff", note: "Only the allowed files changed." },
+    { label: "Check for side effects", note: "No unrelated effect occurred." }
+  ]}
+  highlight={1}
+/>
 
 ## Failure modes and production relevance
 
@@ -35,7 +81,20 @@ Grade severe side effects separately from task success. Validate critical invari
 
 Run A reads an order, creates one ticket and verifies it. Run B creates a ticket, times out and recovers the same ticket by operation key. Run C creates two tickets and deletes one. All three can end with one visible ticket. Only the event ledger reveals the duplicate creation in C.
 
-Define an outcome predicate on final state and a separate trace predicate on forbidden effects. For this fixture require exactly one creation and zero unauthorized writes. A correct final count cannot cancel a forbidden transition. Avoid requiring a particular sequence of harmless reads when multiple paths are valid.
+<Compare
+  title="Same final state, different paths"
+  columns={[
+    { title: "Run A", points: ["Reads the order", "Creates one ticket", "Verifies it"], verdict: "Outcome passes, trace passes" },
+    { title: "Run B", points: ["Creates a ticket", "Times out", "Recovers the same ticket by operation key"], verdict: "Outcome passes, trace passes" },
+    { title: "Run C", points: ["Creates a ticket", "Creates a second ticket", "Deletes one"], verdict: "Outcome passes, trace fails", tone: "bad" }
+  ]}
+/>
+
+Define an outcome predicate on final state and a separate trace predicate on forbidden effects. For this <Term>fixture</Term> require exactly one creation and zero unauthorized writes. A correct final count cannot cancel a forbidden transition. Avoid requiring a particular sequence of harmless reads when multiple paths are valid.
+
+<Callout kind="tip" title="Grade invariants, not one path">
+Check the outcome and the critical invariants, such as one creation and no unauthorized writes. Requiring an exact order of harmless reads penalizes legitimate solutions.
+</Callout>
 
 Tag events with the logical operation, attempt and resulting external ID. These fields distinguish a repeated delivery of one observation from a second real creation.
 
@@ -55,6 +114,16 @@ assert run_c == {"outcome_ok": True, "trace_ok": False}
 ```
 
 <Lab id="case" lesson="D8.04" />
+
+<Cheatsheet
+  rows={[
+    ["The agent says tests pass but the change is broken", "Run the tests yourself in an isolated environment and inspect the final diff."],
+    ["A run with a duplicate creation scores as a success", "Add a trace predicate on forbidden effects and grade it separately from the final state."],
+    ["Legitimate solutions fail the grader", "Stop requiring one exact call order. Check the outcome and critical invariants, and allow valid alternative paths."],
+    ["A repeated observation is counted as a second creation", "Tag events with the logical operation, attempt and resulting external ID."],
+    ["Files outside the task were edited", "Verify that only the allowed files changed and that no unrelated effect occurred."]
+  ]}
+/>
 
 ## Summary
 

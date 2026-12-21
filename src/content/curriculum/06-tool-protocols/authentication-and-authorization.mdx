@@ -13,15 +13,67 @@ quiz: [{"question":"What does PKCE bind?","options":["Authorization code exchang
 lab: {"task":"Validate issuer, audience, expiry and required resource scope with synthetic fixtures.","acceptance":["Reject wrong audience and expired claims.","Document that claim checks complement signature/introspection validation."],"solution":"Use a trusted token validation library in real code. For a mock fixture pass parsed trusted claims into a separate authorization function and verify each deny case."}
 references: [{"title":"RFC 9700 OAuth Security BCP","url":"https://www.rfc-editor.org/rfc/rfc9700","author":"IETF","type":"Primary source","version":"RFC 9700 · 2025","verifiedAt":"2026-12-19","status":"verified"},{"title":"OAuth 2.0 authorization code flow","url":"https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow","author":"Microsoft","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- Authentication establishes who the user is. Authorization decides which resources and actions are allowed. An ID token is not an access token.
+- PKCE binds the code exchange to the client instance that started it, through a verifier that only that client holds.
+- A resource server validates signature or introspection, issuer, audience, expiry and scope, and then still checks the specific object.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="A delegated document read"
+  nodes={[
+    { id: "client", label: "Client", sub: "fresh verifier", col: 0, row: 0 },
+    { id: "authz", label: "Auth server", sub: "user consents", col: 1, row: 0 },
+    { id: "code", label: "Code", sub: "to redirect URI", col: 2, row: 0 },
+    { id: "exch", label: "Token exchange", sub: "code + verifier", col: 3, row: 0 },
+    { id: "allow", label: "Read allowed", sub: "permitted document", col: 0, row: 1 },
+    { id: "perm", label: "Object check", sub: "this document?", col: 1, row: 1 },
+    { id: "api", label: "Document API", sub: "validates claims", col: 2, row: 1 },
+    { id: "token", label: "Access token", sub: "aud: docs-api", col: 3, row: 1 },
+    { id: "deny", label: "Denied", sub: "wrong aud or object", col: 1, row: 2 }
+  ]}
+  edges={[
+    { from: "client", to: "authz", label: "challenge" },
+    { from: "authz", to: "code" },
+    { from: "code", to: "exch", label: "redeem" },
+    { from: "exch", to: "token" },
+    { from: "token", to: "api" },
+    { from: "api", to: "perm", label: "valid token" },
+    { from: "api", to: "deny", label: "wrong audience" },
+    { from: "perm", to: "allow", label: "permitted" },
+    { from: "perm", to: "deny", label: "forbidden" }
+  ]}
+  steps={[
+    { title: "Start a pending transaction", text: "A user signs into a document client. The client creates a fresh high-entropy verifier and records a pending authorization transaction.", nodes: ["client"] },
+    { title: "Send the challenge", text: "The authorization request carries a challenge derived from the verifier. The verifier itself stays with the client until the exchange.", nodes: ["authz"], edges: ["client>authz"] },
+    { title: "Authenticate and consent", text: "The authorization server authenticates the person. After consent, a short-lived code goes to the client's registered redirect URI.", nodes: ["authz", "code"], edges: ["authz>code"] },
+    { title: "Redeem with the verifier", text: "The token exchange supplies the matching verifier. That binds code redemption to the client instance that started the sign-in.", nodes: ["exch"], edges: ["code>exch"] },
+    { title: "Get a token for this API", text: "The client receives an access token intended for the document API. An ID token from the sign-in identifies the user to the client and cannot stand in for it.", nodes: ["token"], edges: ["exch>token"] },
+    { title: "Validate the token", text: "The API checks signature or introspection, issuer, audience, expiry and scope. A token for api-A is rejected by api-B even when its signature is valid.", nodes: ["api", "deny"], edges: ["token>api", "api>deny"] },
+    { title: "Check the object", text: "A valid token is not the end. The API checks the requested document against the user's resource permissions, just as a read scope for invoices does not cover every invoice.", nodes: ["perm"], edges: ["api>perm"] },
+    { title: "Allowed or forbidden", text: "A valid reader gets the allowed document and is denied the forbidden one. That test separates successful authentication from per-object access.", nodes: ["allow", "deny"], edges: ["perm>allow", "perm>deny"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**OAuth.** A delegated authorization framework for limited access to protected resources.
+<Term>OAuth</Term> is a delegated authorization framework for limited access to protected resources.
 
 Authentication establishes identity; authorization determines which resources and actions are allowed. OAuth authorization code flow with PKCE links a code exchange to a client-generated verifier. OpenID Connect adds identity semantics and ID tokens over OAuth. An access token targets a protected resource; an ID token identifies an authentication result to a client.
+
+<Compare
+  title="Two tokens, two jobs"
+  columns={[
+    { title: "ID token", points: ["Added by OpenID Connect", "Identifies an authentication result to the client", "Serves the client's own session"], verdict: "Never a pass to a resource API", tone: "bad" },
+    { title: "Access token", points: ["Targets a protected resource", "Its audience names that API", "Validated by the resource server"], verdict: "What the API actually checks", tone: "good" }
+  ]}
+/>
 
 ## Mechanism and message contract
 
@@ -30,6 +82,19 @@ A client creates a high-entropy verifier and sends its derived challenge with th
 ## Worked example and failure modes
 
 A token audience for api-A must be rejected by api-B even if the signature is valid. A read scope for invoices does not grant permission to modify every invoice. A tenant's identity and ownership rules must also be checked. Use synthetic claims in labs and avoid token exposure in logs.
+
+<Flow
+  title="What the resource server checks"
+  steps={[
+    { label: "Signature or introspection", note: "Done by a trusted, audited library." },
+    { label: "Issuer", note: "Pinned to the trusted identity provider and tenant." },
+    { label: "Audience", note: "Must name this API. A valid token for api-A fails at api-B." },
+    { label: "Expiry", note: "Reject a token at or past its expiry time." },
+    { label: "Scope", note: "A read scope does not permit modification." },
+    { label: "Object policy", note: "Ownership and tenant rules for the specific record." }
+  ]}
+  highlight={2}
+/>
 
 ## Production practice
 
@@ -59,11 +124,25 @@ assert not allowed(claims, "docs-api", 100)
 
 A user signs into a document client. The client establishes a pending authorization transaction and sends the authorization server a challenge derived from a fresh verifier. After the user consents, the client receives a short-lived code at its registered redirect URI. The token exchange supplies the matching verifier. This binds code redemption to the initiating client instance.
 
-In an OpenID Connect sign-in the client can receive identity information for its own session. The document API expects an access token intended for that API. For example, a Microsoft Entra client may request a delegated permission exposed by a registered document API. A token issued for another API cannot be substituted just because the user is the same.
+In an OpenID Connect sign-in the client can receive identity information for its own session. The document API expects an access token intended for that API, as part of its access-token <Term term="Contract">contract</Term>. For example, a Microsoft Entra client may request a delegated permission exposed by a registered document API. A token issued for another API cannot be substituted just because the user is the same.
+
+<Callout kind="pitfall" title="Same user, wrong token">
+A valid signature and the right user are not enough. Reject any token whose audience is not this resource.
+</Callout>
 
 After token validation, check the requested document against the user’s resource permissions. Test a valid reader on one allowed and one forbidden document. This distinguishes successful authentication from per-object access.
 
 <Lab id="auth" />
+
+<Cheatsheet
+  rows={[
+    ["Another API's token is accepted", "Validate the audience against this resource, even when the signature is valid."],
+    ["A reader opens documents they should not see", "After token validation, check the requested object against the user's resource permissions."],
+    ["The client calls the API with an ID token", "Request an access token intended for that API. ID tokens identify the user to the client."],
+    ["A code can be redeemed by another client instance", "Use PKCE: send the derived challenge and redeem the code only with the matching verifier."],
+    ["Token values show up in logs", "Use synthetic claims in tests and keep tokens out of logs."]
+  ]}
+/>
 
 ## Summary
 

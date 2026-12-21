@@ -13,15 +13,54 @@ quiz: [{"question":"Where should source identity be retained?","options":["Every
 lab: {"task":"Parse a Markdown and PDF fixture and test update and delete.","acceptance":["Preserve headings, pages and stable IDs.","Prove old or unauthorized records cannot be returned."],"solution":"Create source and chunk tables keyed by document ID and version. Store normalized text and original offsets, stage v2 and transactionally activate it. Test deletion and ACL changes."}
 references: [{"title":"Loading Data","url":"https://developers.llamaindex.ai/python/framework/module_guides/loading/","author":"LlamaIndex","type":"Primary source","version":"Online docs","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- Every indexed record carries a stable document ID, version, source span and access metadata, so each result can be traced and cited.
+- Updates and deletions must reach every derived record, including embeddings and caches, not only the original file.
+- Test ingestion by reconstructing the meaning and location of every extracted value, such as a table row with its units.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="One policy document, from v7 to v8"
+  nodes={[
+    { id: "src", label: "Assign identity", sub: "policy.pdf, v7", col: 0, row: 0 },
+    { id: "parse", label: "Parse", sub: "OCR only if needed", col: 1, row: 0 },
+    { id: "keep", label: "Keep structure", sub: "page 4, span P-09", col: 2, row: 0 },
+    { id: "index", label: "Index records", sub: "ID, version, ACL", col: 3, row: 0 },
+    { id: "publish", label: "Publish v7", sub: "active version", col: 3, row: 1 },
+    { id: "stage", label: "Stage v8", sub: "new derived records", col: 2, row: 1 },
+    { id: "switch", label: "Atomic switch", sub: "after validation", col: 1, row: 1 },
+    { id: "retire", label: "Retire v7", sub: "tombstone + caches", col: 0, row: 1 }
+  ]}
+  edges={[
+    { from: "src", to: "parse" },
+    { from: "parse", to: "keep" },
+    { from: "keep", to: "index" },
+    { from: "index", to: "publish" },
+    { from: "publish", to: "stage", label: "v8 arrives" },
+    { from: "stage", to: "switch" },
+    { from: "switch", to: "retire" }
+  ]}
+  steps={[
+    { title: "Give the source an identity", text: "policy.pdf arrives as version 7. Assign it a stable document ID and a version checksum, so every record derived from it can be traced and later invalidated.", nodes: ["src"] },
+    { title: "Parse with a suitable extractor", text: "Detect the media type and pick an extractor. Use OCR only when the text is not otherwise accessible, because it is costly and can introduce errors.", nodes: ["parse"], edges: ["src>parse"] },
+    { title: "Preserve structure and location", text: "Keep headings, table headers, code blocks and page or line spans. Paragraph P-09 stays tied to page 4, so a citation can point back to it.", nodes: ["keep"], edges: ["parse>keep"] },
+    { title: "Index records with their origin", text: "Split the text, then embed or index it. Each record carries doc_id=policy, version=7, page=4, span=P-09, tenant=A and classification=internal.", nodes: ["index"], edges: ["keep>index"] },
+    { title: "Publish a versioned dataset", text: "The records go live as a versioned dataset, with v7 as the active version.", nodes: ["publish"], edges: ["index>publish"] },
+    { title: "A new version arrives", text: "Version 8 modifies paragraph P-09. Create new derived records for v8 and stage them under a revision ID, without touching the active version.", nodes: ["stage"], edges: ["publish>stage"] },
+    { title: "Validate, then switch atomically", text: "Switch the active pointer to v8 only after validation, as one atomic step.", nodes: ["switch"], edges: ["stage>switch"] },
+    { title: "Retire every v7 record", text: "Delete or tombstone the v7 records before results are served. Deletion must reach embeddings and caches too, not only the original file.", nodes: ["retire"], edges: ["switch>retire"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-Search quality begins before ranking. A PDF may combine text, tables and images, while Markdown and source code contain meaningful headings and structure. Ingestion converts source material into records preserving enough context to cite the original.
-
-**Ingestion.** Transforming source documents into searchable records with provenance.
+Search quality begins before ranking. A PDF may combine text, tables and images, while Markdown and source code contain meaningful headings and structure. <Term>Ingestion</Term> converts source material into records preserving enough context to cite the original. That context is each record's <Term>provenance</Term>: which document, which version and which span it came from.
 
 ## Mechanism
 
@@ -35,9 +74,23 @@ Suppose policy.pdf version 7 contains page 4 with paragraph P-09. An index recor
 
 A broken parser can invert columns or discard footnotes. Test round trips against visually inspected fixtures and preserve original artifacts. Enforce deletion for embeddings and caches, not only original files. Apply access policy at retrieval time as well as ingestion so access updates take effect.
 
+<Callout kind="pitfall" title="Deleting the file is not deleting the data">
+Removing the original file leaves its embeddings and cached results searchable. Invalidate every derived record, and check access policy again at retrieval time so revocations take effect.
+</Callout>
+
 ## Preserve a table through ingestion
 
 A PDF contains a price column labeled “USD thousands”. A parser extracts row “North, 42” but loses the header. Retrieval now supports a plausible answer that is wrong by a factor of 1,000. Store the row with its header path, units, page and bounding region. Keep raw cell text alongside normalized numeric values.
+
+<Stack
+  title="One table row and what it must carry"
+  layers={[
+    { label: "Raw cell text", value: "North, 42", note: "Kept exactly as extracted." },
+    { label: "Header and units", value: "USD thousands", note: "Lose this and the answer is wrong by a factor of 1,000." },
+    { label: "Normalized value", value: "42000", note: "Computed from the raw text and the unit scale." },
+    { label: "Location", value: "page + region", note: "Page and bounding region, so the citation resolves to the rendered page." }
+  ]}
+/>
 
 Build a fixture with a repeated page header, a merged cell and an OCR-only row. Assert row count and units, then resolve each citation back to the rendered page. Stage the new index under a revision ID and switch the active pointer after validation. If a document is revoked during processing, exclude it through the authorization layer immediately and discard the stale indexing job.
 
@@ -64,6 +117,16 @@ print(record, amount)
 ```
 
 <Lab id="ingest" />
+
+<Cheatsheet
+  rows={[
+    ["A cited number is off by a factor of 1,000", "Store each table row with its header path and units, and keep raw cell text alongside the normalized value."],
+    ["Deleted or replaced content still shows up", "Invalidate every derived record, including embeddings and caches, and tombstone the old version before serving."],
+    ["A revoked document is still returned", "Apply access policy at retrieval time as well as ingestion, and discard the stale indexing job."],
+    ["Extracted text has swapped columns or lost footnotes", "Test round trips against visually inspected fixtures and keep the original artifacts."],
+    ["A citation cannot be traced back to its page", "Keep a stable document ID, version and page or line span on every indexed record."]
+  ]}
+/>
 
 ## Summary
 

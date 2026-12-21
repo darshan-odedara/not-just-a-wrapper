@@ -13,23 +13,88 @@ quiz: [{"question":"What is pass@k?","options":["At least one success among k at
 lab: {"task":"Compare two configs on paired tasks and report uncertainty.","acceptance":["Distinguish pass@k from pass^k; include per-task results."],"solution":"Simulate independent Bernoulli trials, compare estimates and intervals, then bootstrap task-level paired differences for the evaluation fixture."}
 references: [{"title":"Demystifying evals for AI agents","url":"https://www.anthropic.com/research/demystifying-evals-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2026-01-09","verifiedAt":"2026-12-19","status":"verified"},{"title":"Confidence intervals for proportions","url":"https://www.itl.nist.gov/div898/handbook/prc/section2/prc241.htm","author":"NIST","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"},{"title":"Classification metrics","url":"https://developers.google.com/machine-learning/crash-course/classification/accuracy-precision-recall","author":"Google","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
-## Intuition and definitions
+<KeyIdeas>
 
-**Confidence interval.** A range produced by a statistical procedure with specified repeated-sampling coverage under its assumptions.
+- A headline rate hides structure. Read the confusion counts behind accuracy, precision, recall and F1.
+- pass@k asks whether at least one of k attempts succeeds; pass^k asks whether all k do. At p = 0.8 and k = 3 that is 0.992 against 0.512.
+- Report uncertainty, and group trials by task: attempts that share an environment and prompt history are not independent.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="From 1,000 reviewed cases to honest metrics"
+  nodes={[
+    { id: "cases", label: "1,000 cases", sub: "20 real incidents", col: 0, row: 0 },
+    { id: "caught", label: "Caught 16", sub: "4 incidents missed", col: 1, row: 0 },
+    { id: "flags", label: "40 flagged", sub: "24 are harmless", col: 2, row: 0 },
+    { id: "prec", label: "Precision 40%", sub: "16 of 40 flags", col: 3, row: 0 },
+    { id: "recall", label: "Recall 80%", sub: "16 of 20 incidents", col: 3, row: 1 },
+    { id: "f1", label: "F1 about 53.3%", sub: "2PR / (P + R)", col: 2, row: 1 },
+    { id: "acc", label: "Accuracy 97.2%", sub: "956 true negatives", col: 1, row: 1 },
+    { id: "naive", label: "Always harmless", sub: "98%, catches none", col: 0, row: 1 }
+  ]}
+  edges={[
+    { from: "cases", to: "caught" },
+    { from: "caught", to: "flags" },
+    { from: "flags", to: "prec" },
+    { from: "prec", to: "recall" },
+    { from: "recall", to: "f1" },
+    { from: "f1", to: "acc" },
+    { from: "acc", to: "naive" }
+  ]}
+  steps={[
+    { title: "A classifier reviews 1,000 cases", text: "Only 20 of the cases are actual incidents. The other 980 are harmless.", nodes: ["cases"] },
+    { title: "It catches 16 incidents", text: "Sixteen incidents are flagged correctly. Four are missed.", nodes: ["caught"], edges: ["cases>caught"] },
+    { title: "It also raises false alarms", text: "It flags 24 harmless cases, so 40 cases are flagged in total.", nodes: ["flags"], edges: ["caught>flags"] },
+    { title: "Precision: how many flags are real", text: "16 of the 40 flags are incidents, so precision is 16/40 = 40%.", nodes: ["prec"], edges: ["flags>prec"] },
+    { title: "Recall: how many incidents are caught", text: "16 of the 20 incidents are caught, so recall is 16/20 = 80%.", nodes: ["recall"], edges: ["prec>recall"] },
+    { title: "F1 combines the two", text: "F1 is twice the product of precision and recall divided by their sum, about 53.3%.", nodes: ["f1"], edges: ["recall>f1"] },
+    { title: "Accuracy looks excellent", text: "The 956 true negatives lift accuracy to 97.2%. Most of that comes from the harmless majority.", nodes: ["acc"], edges: ["f1>acc"] },
+    { title: "A useless model scores higher", text: "Always predicting harmless reaches 98% accuracy while missing every incident. Decide which failures matter and what review workload is feasible.", nodes: ["naive"], edges: ["acc>naive"] }
+  ]}
+/>
+
+## Intuition and definitions
 
 Success rate is successes divided by attempts. Accuracy, precision, recall and F1 measure different outcomes; use class-specific metrics for imbalance. Repeated trials estimate stochastic variation, but correlated trials and tasks violate simple independence assumptions. Pass@k asks whether at least one of k attempts succeeds; pass^k asks if all k succeed.
 
 ## Mechanism and worked example
 
-If independent attempts each have success probability 0.8, pass@3 = 1 - (0.2)^3 = 0.992 and pass^3 = 0.8^3 = 0.512. They measure distinct user experiences. For 80 successes of 100 Bernoulli trials, a normal approximation gives standard error sqrt(0.8*0.2/100)=0.04 and approximate 95% interval 0.722–0.878; Wilson or exact intervals are preferable near boundaries or with small samples.
+If independent attempts each have success probability 0.8, pass@3 = 1 - (0.2)^3 = 0.992 and pass^3 = 0.8^3 = 0.512. They measure distinct user experiences.
+
+<Compare
+  title="Three attempts at p = 0.8, two different questions"
+  columns={[
+    { title: "pass@3", points: ["Asks whether at least one of three attempts succeeds", "1 - (0.2)^3 = 0.992", "Assumes independent attempts"], verdict: "High whenever any success counts" },
+    { title: "pass^3", points: ["Asks whether all three attempts succeed", "0.8^3 = 0.512", "Assumes independent attempts"], verdict: "High only when every attempt succeeds" }
+  ]}
+/>
+
+For 80 successes of 100 Bernoulli trials, a normal approximation gives standard error sqrt(0.8*0.2/100)=0.04 and approximate 95% <Term term="Confidence interval">interval</Term> 0.722–0.878; Wilson or exact intervals are preferable near boundaries or with small samples.
+
+<Flow
+  title="From 80 of 100 to an approximate interval"
+  direction="row"
+  steps={[
+    { label: "Count successes", note: "80 of 100 Bernoulli trials." },
+    { label: "Estimate the rate", note: "80 / 100 = 0.8." },
+    { label: "Standard error", note: "sqrt(0.8 × 0.2 / 100) = 0.04." },
+    { label: "Approximate 95% interval", note: "0.722 to 0.878, normal approximation." }
+  ]}
+  highlight={3}
+/>
 
 ## Failure modes and production relevance
 
-Use paired comparisons when two configs run on identical tasks. Report uncertainty and per-stratum behavior rather than comparing single aggregate numbers. Do not treat attempts sharing environment and prompt history as independent.
+Use paired comparisons when two configs run on identical tasks. A shared <Term>fixture</Term> keeps the tasks and environment the same for both configs. Report uncertainty and per-stratum behavior rather than comparing single aggregate numbers. Do not treat attempts sharing environment and prompt history as independent.
+
+<Callout kind="pitfall" title="Retries are not independent draws">
+Multiplying probabilities assumes independent attempts. Attempts that share an environment and prompt history break that assumption, so estimate pass rates within each task before averaging.
+</Callout>
 
 ## Runnable Python fixture
 
@@ -55,6 +120,16 @@ Always predicting harmless would achieve 98% accuracy while missing every incide
 For repeated attempts on different tasks, estimate pass probabilities within each task before averaging. A mixture of always-easy and always-impossible tasks can have mean success 0.5 while retries provide no benefit.
 
 <Lab id="stats" />
+
+<Cheatsheet
+  rows={[
+    ["Accuracy looks excellent but incidents are missed", "Read the confusion counts. Here always predicting harmless scores 98% while catching nothing."],
+    ["Mean success of 0.5, yet retries never help", "Estimate pass probabilities within each task before averaging. Retries cannot rescue an always-impossible task."],
+    ["Two configs differ by a point or two", "Run them as a paired comparison on identical tasks and report uncertainty, not one aggregate number."],
+    ["The interval looks wrong for a small or extreme sample", "Use a Wilson or exact interval near 0 or 1 and with small samples."],
+    ["A higher-recall threshold floods the review queue", "Decide which failures matter and check the alert workload against available staffing."]
+  ]}
+/>
 
 ## Summary
 

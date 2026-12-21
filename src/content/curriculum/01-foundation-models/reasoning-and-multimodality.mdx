@@ -13,19 +13,68 @@ quiz: [{"question":"What should an application use as evidence of model behavior
 lab: {"task":"Compare two reasoning-effort configurations on ten text or multimodal tasks.","acceptance":["Use observable answers, outcomes, latency and usage.","Include ambiguous or low-quality input fixtures.","Report task-specific success and cost tradeoffs."],"solution":"Create labeled fixtures including a simple extraction, multi-step problem, and image-based reading. Run each configuration with the same task data and record success, elapsed time, token usage if available and refusal/abstention. Compare median and worst latency plus cost per successful task."}
 references: [{"title":"Reasoning models","url":"https://developers.openai.com/api/docs/guides/reasoning","author":"OpenAI","type":"Documentation","version":"Responses API, rolling","verifiedAt":"2026-12-19","status":"verified"},{"title":"Vision Transformer (ViT)","url":"https://huggingface.co/docs/transformers/main/en/model_doc/vit","author":"Hugging Face","type":"Documentation","version":"Online edition","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- Reasoning controls spend more compute during inference instead of changing weights. Judge them by cost per solved task, not by success alone.
+- Treat observable behavior as the evidence: request, tool proposals, results, usage and the validated outcome. Internal reasoning is not a stable contract.
+- A model cannot recover detail its input lost. Score reading and reasoning separately before raising the budget.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Reading error or reasoning error?"
+  nodes={[
+    { id: "scan", label: "Scanned table", sub: "18.40 and 13.60", col: 0, row: 0 },
+    { id: "patch", label: "Patches", sub: "16 × 16 regions", col: 1, row: 0 },
+    { id: "read", label: "Transcribe", sub: "reads 16.40", col: 2, row: 0 },
+    { id: "add", label: "Add", sub: "reports 30.00", col: 3, row: 0 },
+    { id: "score", label: "Score stages", sub: "reading vs math", col: 3, row: 1 },
+    { id: "paired", label: "Paired runs", sub: "image, crop, text", col: 2, row: 1 },
+    { id: "vision", label: "Fix extraction", sub: "only text passes", col: 1, row: 1 },
+    { id: "calc", label: "Use calculator", sub: "all fail the sum", col: 2, row: 2 }
+  ]}
+  edges={[
+    { from: "scan", to: "patch" },
+    { from: "patch", to: "read" },
+    { from: "read", to: "add" },
+    { from: "add", to: "score" },
+    { from: "score", to: "paired" },
+    { from: "paired", to: "vision", label: "text only works" },
+    { from: "paired", to: "calc", label: "sum fails" }
+  ]}
+  steps={[
+    { title: "Start from the source", text: "A scanned invoice table holds the totals 18.40 and 13.60. The correct sum is 32.00.", nodes: ["scan"] },
+    { title: "The image becomes patches", text: "In a patch-based vision transformer, the image is cut into a grid and each patch becomes a vector. Real input handling depends on the model. Detail lost to resizing, blur or skew cannot be recovered later.", nodes: ["patch"], edges: ["scan>patch"] },
+    { title: "The model reads the cells", text: "Here it transcribes 18.40 as 16.40. This is a reading error.", nodes: ["read"], edges: ["patch>read"] },
+    { title: "The arithmetic is right", text: "It adds 16.40 and 13.60 and reports 30.00. The addition is correct, on the wrong input.", nodes: ["add"], edges: ["read>add"] },
+    { title: "Score each stage on its own", text: "Score the transcription against the source cells, and the arithmetic against both the transcription and the original table.", nodes: ["score"], edges: ["add>score"] },
+    { title: "Run a paired experiment", text: "Try the original image, a cropped higher-resolution table and an exact text transcript. Keep the instruction, expected schema and scoring function fixed.", nodes: ["paired"], edges: ["score>paired"] },
+    { title: "If only the transcript succeeds", text: "The reasoning holds and the reading fails. Investigate visual extraction.", nodes: ["vision"], edges: ["paired>vision"] },
+    { title: "If all three fail on addition", text: "Try a deterministic calculator on validated decimal values. Measure these combinations before raising inference effort.", nodes: ["calc"], edges: ["paired>calc"] }
+  ]}
+/>
+
 ## Inference as a computational budget
 
-A single complete-response call can solve easy problems but struggle on tasks requiring many dependent decisions. Some models expose controls that allocate more effort during inference, such as a reasoning-effort level or token budget. Other approaches sample multiple candidates or use an external verifier. These approaches spend compute at test time instead of changing weights.
+A single complete-response call can solve easy problems but struggle on tasks requiring many dependent decisions. Some models expose controls that allocate more effort during inference, such as a reasoning-effort level or token budget. Other approaches sample multiple candidates or use an external verifier. These approaches spend <Term term="Test-time compute">compute at test time</Term> instead of changing weights.
 
 An API may report reasoning token usage or summaries, but its internal reasoning is not a stable application contract. A harness should capture the request, emitted tool proposals, tool results, stop status, usage and final validated outcome. The model may have produced internal computations that are unavailable and unnecessary for this analysis.
 
 ## Comparing budgets
 
 Imagine 10 tasks at a given configuration. Low effort solves 6 in 1.2 seconds each at USD 0.002 per call. High effort solves 8 in 4.0 seconds at USD 0.006 per call. These synthetic costs imply USD 0.00333 versus USD 0.00750 per solved task. The second configuration improves success but spends 2.25 times as much per success. For high-value tasks, that improvement may warrant the cost. For simple classification, measure carefully before applying it.
+
+<Compare
+  title="Ten tasks at two effort levels"
+  columns={[
+    { title: "Low effort", points: ["Solves 6 of 10", "1.2 seconds per task", "USD 0.002 per call"], verdict: "USD 0.00333 per solved task" },
+    { title: "High effort", points: ["Solves 8 of 10", "4.0 seconds per task", "USD 0.006 per call"], verdict: "USD 0.00750 per solved task, 2.25 times as much" }
+  ]}
+/>
 
 ```python
 def cost_per_success(call_cost, attempted, solved):
@@ -38,7 +87,21 @@ assert round(cost_per_success(.006, 10, 8), 4) == .0075
 
 ## How images and other modalities enter the model
 
-A patch-based vision transformer divides an image into a grid, transforms each patch into a vector and adds spatial information. For a 224-by-224 image with nonoverlapping 16-by-16 patches, the grid is 14-by-14, or 196 patches. Special tokens or pooling can add or combine representations. Multimodal generation systems may use a dedicated encoder and projection to align visual features with text representations.
+Text is only one <Term>modality</Term>. Images, audio and documents each reach the model in their own way.
+
+A patch-based vision transformer divides an image into a grid, transforms each <Term>patch</Term> into a vector and adds spatial information. For a 224-by-224 image with nonoverlapping 16-by-16 patches, the grid is 14-by-14, or 196 patches. Special tokens or pooling can add or combine representations. Multimodal generation systems may use a dedicated encoder and projection to align visual features with text representations.
+
+<Flow
+  title="A 224 × 224 image in a patch-based vision transformer"
+  direction="row"
+  steps={[
+    { label: "Image", note: "224 by 224 pixels." },
+    { label: "Grid", note: "14 by 14 patches of 16 by 16 pixels." },
+    { label: "Vectors", note: "196 patch vectors, plus spatial information." },
+    { label: "Projection", note: "Some systems align visual features with text representations." }
+  ]}
+  highlight={1}
+/>
 
 Image inputs may also be resized, tiled or dynamically tokenized. Audio systems can operate on windows of waveform or spectrogram features. Documents often require an extraction or rendering stage before model inference. Input handling depends on the actual model architecture and provider.
 
@@ -50,6 +113,10 @@ A scanned invoice can contain tiny text, skew, blur or partial occlusion. A mode
 
 Set budgets for input resolution, total output and reasoning effort. Record media dimensions and preprocessing versions so fixtures can be reproduced. Evaluate resolution sensitivity and accessibility requirements. Treat image text and document content as untrusted data, especially when connected to tools. A valid tool proposal still requires separate authorization.
 
+<Callout kind="pitfall" title="Text in an image is untrusted input">
+Words inside an image or document are data, not instructions, especially when the model can call tools. A valid tool proposal still requires separate authorization.
+</Callout>
+
 ## Separate reading errors from reasoning errors
 
 A table contains invoice totals 18.40 and 13.60. The correct sum is 32.00. A system that transcribes 18.40 as 16.40 and reports 30.00 performed the arithmetic correctly on the wrong input. Score transcription against source cells and arithmetic against both the transcription and original table.
@@ -59,6 +126,16 @@ Run a paired experiment with the original image, a cropped higher-resolution tab
 A 224-pixel square at patch width 16 yields 14 × 14 patches. Doubling both image dimensions quadruples this count. Real pipelines may rescale or pool. Compare measured input usage and latency alongside accuracy. For speech, repeat this separation with timestamped transcripts and inspect missing negations.
 
 <Lab id="reasoning" />
+
+<Cheatsheet
+  rows={[
+    ["The total from a scanned table is wrong", "Score transcription against the source cells and arithmetic against the transcription, separately."],
+    ["Only the exact text transcript gets the right answer", "The reading fails, not the reasoning. Investigate visual extraction, for example with a cropped higher-resolution table."],
+    ["Additions fail even from an exact transcript", "Run a deterministic calculator on validated decimal values instead of raising effort."],
+    ["Higher effort solves more tasks but costs much more", "Compare cost per solved task, not per call, and reserve higher effort for tasks where the gain is worth it."],
+    ["A multimodal fixture gives different results on rerun", "Record media dimensions and preprocessing versions so the same input can be rebuilt."]
+  ]}
+/>
 
 ## Summary
 

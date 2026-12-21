@@ -9,7 +9,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "check": "astro check",
-    "test": "node --experimental-strip-types --test tests/storage.test.ts tests/quiz.test.ts tests/cases.test.ts tests/search.test.ts",
+    "test": "node --experimental-strip-types --test tests/storage.test.ts tests/quiz.test.ts tests/cases.test.ts tests/search.test.ts tests/explainers.test.ts",
     "test:browser": "playwright test",
     "lint": "eslint src tests astro.config.mjs playwright.config.ts",
     "format": "prettier --write \"src/**/*.{ts,tsx,astro,css}\" \"tests/**/*.ts\" astro.config.mjs playwright.config.ts",

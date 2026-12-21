@@ -13,25 +13,76 @@ quiz: [{"question":"Why is continuous batching beneficial?","options":["It can f
 lab: {"task":"Benchmark local small model or documented mock workload.","acceptance":["Report workload, input/output lengths, concurrency and p50/p95 latency.","Label synthetic and measured values clearly."],"solution":"Run a fixed workload at multiple concurrency settings, record timestamps for request arrival, first token and finish. Calculate throughput and percentiles, track memory and saturation. Do not compare unlike prompt-length distributions."}
 references: [{"title":"PagedAttention","url":"https://arxiv.org/abs/2309.06180v1","author":"Kwon et al.","type":"Primary source","version":"v1","verifiedAt":"2026-12-19","status":"verified","publishedAt":"12 Sep 2023"},{"title":"vLLM user documentation","url":"https://docs.vllm.ai/en/latest/","author":"vLLM project","type":"Primary source","version":"latest (rolling)","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
+
+<KeyIdeas>
+
+- A serving engine admits, queues, prefills and decodes many requests on shared devices. Model weights plus active request state must fit in memory.
+- Continuous batching refills a slot as soon as a sequence finishes, instead of waiting for the longest one in the batch.
+- Benchmark with realistic length and arrival distributions, and report queue delay, first-token latency and throughput by request class.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Four jobs, two decode slots"
+  nodes={[
+    { id: "jobs", label: "Jobs arrive", sub: "2, 6, 2, 2 tokens", col: 0, row: 0 },
+    { id: "admit", label: "Admission", sub: "demand + queue age", col: 1, row: 0 },
+    { id: "queue", label: "Queue", sub: "adds to TTFT", col: 2, row: 0 },
+    { id: "prefill", label: "Prefill", sub: "compute-intensive", col: 3, row: 0 },
+    { id: "decode", label: "Decode tick", sub: "1 token per slot", col: 3, row: 1 },
+    { id: "free", label: "Job finishes", sub: "slot freed", col: 2, row: 1 },
+    { id: "resched", label: "Reschedule", sub: "after each tick", col: 1, row: 1 },
+    { id: "result", label: "Done at tick 6", sub: "all slots used", col: 0, row: 1 }
+  ]}
+  edges={[
+    { from: "jobs", to: "admit" },
+    { from: "admit", to: "queue" },
+    { from: "queue", to: "prefill" },
+    { from: "prefill", to: "decode" },
+    { from: "decode", to: "free" },
+    { from: "free", to: "resched" },
+    { from: "resched", to: "queue", label: "admit next" },
+    { from: "resched", to: "result" }
+  ]}
+  steps={[
+    { title: "Four jobs arrive", text: "Jobs need 2, 6, 2 and 2 tokens, in that order. The server has two decode slots. Assume one token per occupied slot per tick.", nodes: ["jobs"] },
+    { title: "Admission control", text: "The engine admits work based on active sequence demand and queue age, then enforces per-tenant budgets.", nodes: ["admit"], edges: ["jobs>admit"] },
+    { title: "Waiting in the queue", text: "Queue time adds directly to time to first token. A request that waits 100 ms gains 100 ms before its first token.", nodes: ["queue"], edges: ["admit>queue"] },
+    { title: "Prefill", text: "Each admitted job is prefilled first, which is often compute-intensive. This example ignores prefill, but in a real server it competes for compute.", nodes: ["prefill"], edges: ["queue>prefill"] },
+    { title: "Decode in ticks", text: "The first two jobs share the slots, one token each per tick. Token-by-token generation is often limited by memory bandwidth.", nodes: ["decode"], edges: ["prefill>decode"] },
+    { title: "A short job finishes", text: "The 2-token job is done after tick two, and its slot is free while the 6-token job keeps going.", nodes: ["free"], edges: ["decode>free"] },
+    { title: "Refill the free slot", text: "The scheduler reconsiders active sequences after each decode iteration. It admits the third job at tick three and the fourth at tick five.", nodes: ["resched", "queue"], edges: ["free>resched", "resched>queue"] },
+    { title: "Every slot-tick used", text: "Both slots finish at tick six, using all 12 slot-ticks. A fixed batch would take eight ticks and use 12 of 16, or 75%.", nodes: ["result"], edges: ["resched>result"] }
+  ]}
+/>
 
 ## From a model to a serving system
 
 A serving engine loads weights onto compute devices, accepts requests, allocates resources, executes prefill and decode, and returns events. The control surface includes request admission, health checks, routing, per-user quotas and cancellation. GPU memory capacity limits model weights plus active request state.
 
+<Stack
+  title="What has to fit in GPU memory"
+  layers={[
+    { label: "Model weights", value: "loaded once", note: "Quantization can reduce them when compatible kernels exist." },
+    { label: "KV cache", value: "grows per sequence", note: "Active request state. PagedAttention allocates it in fixed-size blocks." },
+    { label: "Activations and overhead", value: "runtime", note: "Activations and allocator overhead also need room." }
+  ]}
+/>
+
 For a fixed model and hardware, prefill can be compute-intensive while token-by-token generation is often limited by memory bandwidth or other bottlenecks. The exact profile varies by batch size, architecture and kernel.
 
 ## Scheduling requests
 
-Static batching groups requests for processing together. If completion lengths differ, a short request's slot may be wasted until the long request finishes. In continuous batching, the scheduler reconsiders active sequences after decode iterations and admits new work when capacity allows.
+Static batching groups requests for processing together. If completion lengths differ, a short request's slot may be wasted until the long request finishes. In <Term>continuous batching</Term>, the scheduler reconsiders active sequences after decode iterations and admits new work when capacity allows.
 
 PagedAttention manages KV cache using fixed-size logical blocks that map to physical blocks. It reduces fragmentation and supports allocation as sequences grow. Sharing cache blocks can also reduce duplicate storage for common prefixes, subject to policy and implementation.
 
 ## Worked workload
 
-Suppose a mock decoder can produce one token for each of four active sequences per 20 ms iteration. Its idealized aggregate throughput is 200 tokens per second. A single active sequence uses only 50 tokens per second. A new request waiting 100 ms in the queue adds that amount to time to first token. A real engine has different iteration durations as batch and sequence length change.
+Suppose a mock decoder can produce one token for each of four active sequences per 20 ms iteration. Its idealized aggregate <Term>throughput</Term> is 200 tokens per second. A single active sequence uses only 50 tokens per second. A new request waiting 100 ms in the queue adds that amount to time to first token. A real engine has different iteration durations as batch and sequence length change.
 
 ```python
 def ideal_tokens_per_second(active, iteration_ms):
@@ -53,9 +104,31 @@ Two decode slots receive jobs needing 2, 6, 2 and 2 tokens in order. Ignore pref
 
 Continuous admission fills the first slot again at ticks three and five. Both slots finish at tick six. Utilization rises from 75% to 100% in this simplified example. In a real server, additional prefill work competes for compute, and a long request can retain cache pages across many iterations.
 
+<Compare
+  title="Jobs of 2, 6, 2 and 2 tokens on two slots"
+  columns={[
+    { title: "Fixed batch", points: ["The last pair waits for the 6-token job", "Finishes at tick eight", "12 of 16 slot-ticks used"], verdict: "75% utilization", tone: "bad" },
+    { title: "Continuous admission", points: ["Refills the first slot at ticks three and five", "Both slots finish at tick six", "12 of 12 slot-ticks used"], verdict: "100% in this simplified example", tone: "good" }
+  ]}
+/>
+
 Replay a workload containing short chat and long document requests. Report queue delay and first-token latency by class alongside total throughput. A scheduler can improve aggregate throughput while pushing interactive requests past their deadlines. Limit input sizes and outstanding tokens as well as concurrent request count.
 
+<Callout kind="pitfall" title="Higher throughput can hide missed deadlines">
+A scheduler can raise aggregate throughput while pushing interactive requests past their deadlines. Report queue delay and first-token latency for each request class, not only the total.
+</Callout>
+
 <Lab id="batch" />
+
+<Cheatsheet
+  rows={[
+    ["Short requests sit idle until a long one finishes", "Use continuous batching, so the scheduler refills slots after each decode iteration."],
+    ["Total throughput rose but chat users miss deadlines", "Report queue delay and first-token latency by class, and limit input sizes and outstanding tokens."],
+    ["The server runs out of GPU memory under load", "Budget weights, KV cache, activations and allocator overhead, and admit by active sequence demand and queue age."],
+    ["Benchmark results do not match production", "Replay realistic prompt length, completion length and arrival distributions, and label synthetic and measured values."],
+    ["Time to first token is high though decoding is fast", "Measure queue delay and prefill separately from decode. Queue wait adds directly to first-token latency."]
+  ]}
+/>
 
 ## Summary
 

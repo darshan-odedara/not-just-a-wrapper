@@ -13,15 +13,59 @@ quiz: [{"question":"Does schema-valid output prove a price is accurate?","option
 lab: {"task":"Build typed calculator and read-only lookup tools.","acceptance":["Reject unknown tools, invalid types and unauthorized resource access.","Test results and error contracts."],"solution":"Define a registry mapping names to validators and handlers, use strict Pydantic models, authorize per resource, dispatch with timeouts, and wrap responses with call IDs. Include a malformed and unauthorized case."}
 references: [{"title":"Structured model outputs","url":"https://developers.openai.com/api/docs/guides/structured-outputs","author":"OpenAI","type":"Primary source","version":"Responses API, rolling","verifiedAt":"2026-12-19","status":"verified"},{"title":"Function calling","url":"https://developers.openai.com/api/docs/guides/function-calling","author":"OpenAI","type":"Primary source","version":"Responses API, rolling","verifiedAt":"2026-12-19","status":"verified"},{"title":"Transactions","url":"https://www.postgresql.org/docs/19/tutorial-transactions.html","author":"PostgreSQL","type":"Technical documentation","version":"19","status":"verified","verifiedAt":"2026-12-19"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- A schema checks shape, not truth. A valid object can still carry fabricated facts or request a bad action.
+- A tool call is only a proposal. The host validates it, authorizes the exact caller, action and resource, and only then executes with bounds.
+- Return machine-readable outcomes, because malformed output, a missing permission and an ambiguous timeout each need a different recovery.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="A refund proposal through the tool boundary"
+  nodes={[
+    { id: "expose", label: "Expose tools", sub: "minimal allowlist", col: 0, row: 0 },
+    { id: "propose", label: "Proposal", sub: "refund 5,000 cents", col: 1, row: 0 },
+    { id: "schema", label: "Schema check", sub: "shape passes", col: 2, row: 0 },
+    { id: "auth", label: "Authorize", sub: "tenant + resource", col: 3, row: 0 },
+    { id: "checks", label: "Host checks", sub: "3,000 refundable", col: 3, row: 1 },
+    { id: "execute", label: "Execute", sub: "with order version", col: 2, row: 1 },
+    { id: "result", label: "Typed result", sub: "tied to call ID", col: 1, row: 1 },
+    { id: "model", label: "Next request", sub: "result to model", col: 0, row: 1 },
+    { id: "reject", label: "Typed error", sub: "machine-readable", col: 2, row: 2 }
+  ]}
+  edges={[
+    { from: "expose", to: "propose" },
+    { from: "propose", to: "schema" },
+    { from: "schema", to: "auth" },
+    { from: "auth", to: "checks" },
+    { from: "checks", to: "execute", label: "passes" },
+    { from: "checks", to: "reject", label: "over balance" },
+    { from: "execute", to: "result" },
+    { from: "reject", to: "result" },
+    { from: "result", to: "model" }
+  ]}
+  steps={[
+    { title: "Expose a minimal tool set", text: "The host offers only the allowed tool descriptions and schemas. Here, a refund tool takes an order ID, an amount in cents and a currency.", nodes: ["expose"] },
+    { title: "The model proposes a call", text: "It emits a call ID, the tool name and arguments asking to refund 5,000 cents. This is a proposal, not an action.", nodes: ["propose"], edges: ["expose>propose"] },
+    { title: "Validate the shape", text: "The amount must be a positive integer, the currency allowed and no unknown properties present. An unknown tool name is rejected outright. The 5,000-cent request passes.", nodes: ["schema"], edges: ["propose>schema"] },
+    { title: "Authorize the exact action", text: "Resolve the order in the authenticated tenant and check the current permissions of this caller for this action on this resource. A sensitive write may also need approval.", nodes: ["auth"], edges: ["schema>auth"] },
+    { title: "Check the business facts", text: "The host checks currency and remaining balance. The order has only 3,000 refundable cents, so a shape-valid request is still a bad action.", nodes: ["checks"], edges: ["auth>checks"] },
+    { title: "Return a typed error", text: "The refusal is a machine-readable outcome, not a vague “try again”, so the next step can choose the right recovery path.", nodes: ["reject"], edges: ["checks>reject"] },
+    { title: "When the checks pass, execute safely", text: "The write carries the expected order version, so two simultaneous refunds cannot both spend the last 3,000 cents. An operation ID is bound to the approved parameters.", nodes: ["execute"], edges: ["checks>execute"] },
+    { title: "Return the result with its call ID", text: "Either way, a bounded, typed result tied to the original call ID goes back to the model in the next request.", nodes: ["result", "model"], edges: ["execute>result", "reject>result", "result>model"] }
+  ]}
+/>
+
 ## Two kinds of output
 
-A structured response is model-generated data constrained to a declared shape. An example is a record containing an invoice number and a nonnegative amount. A tool call is a proposal to invoke external functionality with a name and arguments. The host may call a registered function and put its result into a subsequent request.
+A structured response is model-generated data constrained to a declared shape. An example is a record containing an invoice number and a nonnegative amount. A <Term>tool call</Term> is a proposal to invoke external functionality with a name and arguments. The host may call a registered function and put its result into a subsequent request.
 
-JSON Schema defines property types, required fields, arrays and supported constraints. Constrained generation can enforce supported schema constructs in completed non-refusal outputs. Providers differ in which keywords and modes they support. Handle refusal and truncation alongside successful outputs.
+<Term>JSON Schema</Term> defines property types, required fields, arrays and supported constraints. Constrained generation can enforce supported schema constructs in completed non-refusal outputs. Providers differ in which keywords and modes they support. Handle refusal and truncation alongside successful outputs.
 
 ## The tool invocation lifecycle
 
@@ -61,15 +105,48 @@ This toy registry has a pure calculator only. A production registry must also ha
 
 An output with the correct shape can contain fabricated facts or incorrect calculations. Use rules, authoritative lookups and task-based checks after validation. An attacker can place false instructions in retrieved content or tool results; the tool host still enforces the caller's privileges. Side-effecting tools need explicit policies and reconciliation for ambiguous failures.
 
+<Callout kind="pitfall" title="Schema-valid is not correct">
+An output with the right shape can still hold fabricated facts or a wrong calculation. After validation, check it with rules, authoritative lookups and task-based checks.
+</Callout>
+
 ## A valid object can still be a bad action
 
 Consider a refund object with fields order ID, amount in cents and currency. Require a positive integer, an allowed currency and no unknown properties. An object requesting 5,000 cents can pass every shape constraint while the order has only 3,000 refundable cents.
 
 Resolve the order in the authenticated tenant. Check current permissions, currency and remaining balance in the host. Carry an expected order version into the write so two simultaneous refunds cannot both spend the last 3,000 cents. Bind an operation ID to the approved parameters. Treat changed parameters under that ID as a conflict.
 
+<Stack
+  title="Four separate checks on one refund"
+  layers={[
+    { label: "Schema", value: "shape", note: "Positive integer amount, allowed currency, no unknown properties." },
+    { label: "Business invariants", value: "≤ 3,000 cents", note: "Remaining balance and currency, checked in the host." },
+    { label: "Authority", value: "caller + resource", note: "The order resolved in the authenticated tenant, with current permissions." },
+    { label: "Effect reconciliation", value: "version + operation ID", note: "Expected order version in the write, operation ID bound to the approved parameters." }
+  ]}
+/>
+
 Return a bounded result with a machine-readable outcome. A malformed proposal may merit one corrected generation. A missing permission requires a policy decision. An ambiguous timeout requires reconciliation. Feeding every error back as “try again” collapses these different recovery paths and can repeat a write.
 
+<Compare
+  title="Three errors, three recovery paths"
+  columns={[
+    { title: "Malformed proposal", points: ["The arguments fail validation", "No effect has happened"], verdict: "May merit one corrected generation" },
+    { title: "Missing permission", points: ["The shape is fine", "The caller lacks authority"], verdict: "Needs a policy decision" },
+    { title: "Ambiguous timeout", points: ["The write may have happened", "Retrying can repeat it"], verdict: "Needs reconciliation" }
+  ]}
+/>
+
 <Lab id="schema" />
+
+<Cheatsheet
+  rows={[
+    ["The model calls a tool that does not exist", "Dispatch only through an explicit registry and reject unknown names with a typed error."],
+    ["A schema-valid refund exceeds the order balance", "After validation, check balance, currency and permissions in the host against authoritative data."],
+    ["Two simultaneous refunds both succeed", "Carry the expected order version into the write and bind an operation ID to the approved parameters."],
+    ["A caller reaches another tenant’s customer", "Authorize the exact caller, action and resource in the host. A schema can accept any string as an identifier."],
+    ["Every tool error is retried and a write repeats", "Return machine-readable outcomes: one corrected generation for malformed input, a policy decision for permissions, reconciliation for ambiguous timeouts."]
+  ]}
+/>
 
 ## Summary
 

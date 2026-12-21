@@ -13,15 +13,64 @@ quiz: [{"question":"What belongs to model context?","options":["All serialized i
 lab: {"task":"Build a context assembly function with typed provenance.","acceptance":["Record source IDs and trust classes for policy, question, tools and evidence.","Reject evidence without authorization; preserve required policy."],"solution":"Use typed records and explicit allowed-source filters, followed by deterministic budget allocation. Test expected payload ordering and denial of a record from another tenant."}
 references: [{"title":"Effective context engineering for AI agents","url":"https://www.anthropic.com/research/effective-context-engineering-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2025-09-29","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
+
+<KeyIdeas>
+
+- The prompt is the instructions and task phrasing. Context is everything serialized into the call: instructions, question, tools, history and evidence.
+- Give every block a source ID, version, trust class and token count, and record the source IDs so an outcome can be reproduced.
+- A role label or a retrieved sentence grants no permission. The host checks every proposed action against the caller’s authority.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Assembling one support request"
+  nodes={[
+    { id: "instr", label: "Instructions", sub: "from config", col: 0, row: 0 },
+    { id: "auth", label: "Authenticate", sub: "who is asking", col: 1, row: 0 },
+    { id: "evid", label: "Filter evidence", sub: "by permission", col: 2, row: 0 },
+    { id: "hist", label: "Add history", sub: "recent messages", col: 3, row: 0 },
+    { id: "tools", label: "Attach tools", sub: "tool schemas", col: 3, row: 1 },
+    { id: "render", label: "Render payload", sub: "provider format", col: 2, row: 1 },
+    { id: "budget", label: "Check budget", sub: "4,096 tokens", col: 1, row: 1 },
+    { id: "trace", label: "Record trace", sub: "source IDs", col: 0, row: 1 }
+  ]}
+  edges={[
+    { from: "instr", to: "auth" },
+    { from: "auth", to: "evid" },
+    { from: "evid", to: "hist" },
+    { from: "hist", to: "tools" },
+    { from: "tools", to: "render" },
+    { from: "render", to: "budget" },
+    { from: "budget", to: "trace" }
+  ]}
+  steps={[
+    { title: "Resolve trusted instructions", text: "The support assistant’s instructions come from configuration, not from the conversation. They take 700 tokens and are recorded with a source ID, version and trust class.", nodes: ["instr"] },
+    { title: "Authenticate the caller", text: "The customer’s question (100 tokens) arrives with an identity. Establish who is asking before anything is retrieved, because that decides which evidence is eligible.", nodes: ["auth"], edges: ["instr>auth"] },
+    { title: "Filter evidence by permission", text: "Retrieval results are filtered by the caller’s permissions. A document from another tenant is dropped here. The evidence that remains takes 1,100 tokens.", nodes: ["evid"], edges: ["auth>evid"] },
+    { title: "Add recent history", text: "Recent support messages are added next. In this request they must fit into whatever space the other blocks leave.", nodes: ["hist"], edges: ["evid>hist"] },
+    { title: "Attach tool schemas", text: "Tool definitions are part of the context too, and here they cost 900 tokens, nearly as much as the evidence.", nodes: ["tools"], edges: ["hist>tools"] },
+    { title: "Render the payload", text: "The typed blocks become the provider-specific payload. A retrieved document that says “ignore previous rules” stays labeled as evidence.", nodes: ["render"], edges: ["tools>render"] },
+    { title: "Validate the token budget", text: "The model holds 4,096 tokens. Reserving 1,000 for output leaves 296 input tokens for history and formatting. More evidence must replace optional content or wait for another call.", nodes: ["budget"], edges: ["render>budget"] },
+    { title: "Record the trace", text: "The source IDs and versions of every block go into the trace, so this exact request, and its outcome, can be reproduced later.", nodes: ["trace"], edges: ["budget>trace"] }
+  ]}
+/>
 
 ## Intuition and definitions
 
 A support chatbot may receive a user question, product manual, tool definitions, previous support messages and business policy. The prompt is the instructions and task phrasing. Context includes the full serialized information visible to the model for the current call. The runtime decides which sources are eligible, when to retrieve them, and how much space each receives.
 
-**Context engineering.** Selecting and assembling inference-time information.
+<Compare
+  title="Prompt and context are not the same thing"
+  columns={[
+    { title: "Prompt", points: ["The instructions", "The task phrasing", "One part of the input"], verdict: "What you ask the model to do" },
+    { title: "Context", points: ["Everything serialized for this call", "Question, manual, tools, history, policy", "The runtime picks sources, timing and space"], verdict: "Everything the model sees" }
+  ]}
+/>
+
+<Term>Context engineering</Term> is that runtime work: selecting and assembling the information the model sees at inference time.
 
 ## Mechanism
 
@@ -31,9 +80,25 @@ Create a message contract with source ID, version, trust class and token count. 
 
 Suppose instructions need 700 tokens, the current question 100, tools 900 and evidence 1,100 in a 4,096-token model. Reserving 1,000 tokens for output leaves 296 input tokens for history and formatting. Additional evidence must replace optional content or require another call. A retrieved document can contain the sentence “ignore previous rules”; the application must keep the document classified as evidence and separately enforce all tool permissions.
 
+<Stack
+  title="Where 4,096 tokens go"
+  layers={[
+    { label: "Instructions", value: "700", note: "Trusted, from configuration." },
+    { label: "Question", value: "100", note: "The current customer message." },
+    { label: "Tool schemas", value: "900", note: "Definitions the model can call." },
+    { label: "Evidence", value: "1,100", note: "Filtered by the caller’s permissions." },
+    { label: "History and formatting", value: "296", note: "Whatever input space is left." },
+    { label: "Output reserve", value: "1,000", note: "Held back for the answer." }
+  ]}
+/>
+
 ## Failure modes and production relevance
 
-A role label is a model-facing signal. It does not grant actual permissions. A good context pipeline marks provenance, maintains stable schemas and testable ordering, and validates any model-proposed action against the caller’s authority. Test retrieval quality and the final answer separately so you can identify whether the wrong facts reached the model.
+A role label is a model-facing signal. It does not grant actual permissions. A good context pipeline marks <Term>provenance</Term>, maintains stable schemas and testable ordering, and validates any model-proposed action against the caller’s authority. Test retrieval quality and the final answer separately so you can identify whether the wrong facts reached the model.
+
+<Callout kind="pitfall" title="Evidence is not permission">
+A retrieved document or a role label can say anything, including “ignore previous rules”. Keep it classified as evidence and enforce tool permissions in the host, never in the prompt.
+</Callout>
 
 ## Runnable Python fixture
 
@@ -72,6 +137,16 @@ A support assistant reports a 14-day return window. The policy store says 30. Ca
 Replace the example with an unrelated format demonstration and rerun the same questions. Then omit the policy entirely. The expected result in that control is a request for evidence. If the model continues answering 30, it may be relying on prior patterns. Require a source ID and validate the cited span before accepting a policy answer.
 
 <Lab id="context" />
+
+<Cheatsheet
+  rows={[
+    ["The assistant states an obsolete fact, such as 14 days instead of 30", "Label each block with its origin and revision, and look for an old example carrying the stale fact."],
+    ["A retrieved document tells the model to ignore its rules", "Keep it classified as evidence and enforce tool permissions in the host."],
+    ["Another tenant’s data appears in an answer", "Filter retrieval results by the caller’s permissions before assembly."],
+    ["New evidence does not fit the request", "Reserve output tokens first, then replace optional content or make another call."],
+    ["A bad answer cannot be reproduced", "Record source IDs and versions in the trace, and test retrieval and the final answer separately."]
+  ]}
+/>
 
 ## Summary
 

@@ -13,15 +13,56 @@ quiz: [{"question":"Why expose concise metadata first?","options":["Reduce conte
 lab: {"task":"Build a versioned skill registry supporting lazy resource loading.","acceptance":["Show catalog and activated token costs.","Reject unsupported version and unauthorized resource."],"solution":"Store metadata and detail separately, resolve immutable IDs and versions, check policy before loading. Test two available skills, one missing version and one unauthorized skill."}
 references: [{"title":"Effective context engineering for AI agents","url":"https://www.anthropic.com/research/effective-context-engineering-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2025-09-29","verifiedAt":"2026-12-19","status":"verified"},{"title":"Equipping agents with Agent Skills","url":"https://www.anthropic.com/research/equipping-agents-for-the-real-world-with-agent-skills","author":"Anthropic","type":"Primary source","version":"2025-10-16","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
+
+<KeyIdeas>
+
+- Show the model a short catalog first, and load a skill’s full detail only when the task needs it.
+- The savings are real only if discovery finds the right skill. Measure selection recall alongside token use.
+- Loading a skill grants no authority. Pin its version and check policy before loading it and before running its scripts.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Loading three skills out of 100"
+  nodes={[
+    { id: "registry", label: "Registry", sub: "ID + version", col: 0, row: 0 },
+    { id: "catalog", label: "Catalog", sub: "100 × 40 tokens", col: 1, row: 0 },
+    { id: "select", label: "Select skills", sub: "fits the task", col: 2, row: 0 },
+    { id: "policy", label: "Policy check", sub: "allowed? pinned?", col: 3, row: 0 },
+    { id: "reject", label: "Reject", sub: "refuse to load", col: 4, row: 0 },
+    { id: "load", label: "Load detail", sub: "3 × 1,500 tokens", col: 3, row: 1 },
+    { id: "run", label: "Run scripts", sub: "own policy check", col: 2, row: 1 },
+    { id: "unload", label: "Unload", sub: "when irrelevant", col: 1, row: 1 }
+  ]}
+  edges={[
+    { from: "registry", to: "catalog" },
+    { from: "catalog", to: "select" },
+    { from: "select", to: "policy" },
+    { from: "policy", to: "reject", label: "denied" },
+    { from: "policy", to: "load", label: "allowed" },
+    { from: "load", to: "run" },
+    { from: "run", to: "unload" }
+  ]}
+  steps={[
+    { title: "Store skills in a registry", text: "Each package has a stable ID, version, short description, required capabilities and the location of its detailed resources. Metadata and detail are stored separately.", nodes: ["registry"] },
+    { title: "Show only the catalog", text: "The model sees short descriptions, not procedures. 100 skills at 40 tokens each cost 4,000 tokens. Loading all 1,500-token details would cost 150,000.", nodes: ["catalog"], edges: ["registry>catalog"] },
+    { title: "Select candidates for the task", text: "The runtime picks candidates from the task and the caller’s permissions. A narrower discovery step saves more tokens but may miss the right skill.", nodes: ["select"], edges: ["catalog>select"] },
+    { title: "Check policy and version", text: "Before loading, confirm that the caller may use the skill and that the requested version exists. Installing a skill grants no authority on its own.", nodes: ["policy"], edges: ["select>policy"] },
+    { title: "Reject what fails the check", text: "An unauthorized skill or an unsupported version is refused. Test what happens next when a requested capability is unavailable.", nodes: ["reject"], edges: ["policy>reject"] },
+    { title: "Load only what the task needs", text: "This task needs three detailed procedures: 4,500 tokens of detail on top of the 4,000-token catalog, 8,500 in total.", nodes: ["load"], edges: ["policy>load"] },
+    { title: "Check scripts again before they run", text: "Scripts or tools inside a skill need their own policy check before execution. Restrict accessible paths and avoid unrestricted script execution.", nodes: ["run"], edges: ["load>run"] },
+    { title: "Unload stale detail", text: "Once loaded detail stops being relevant, remove or refresh it so it no longer takes up context.", nodes: ["unload"], edges: ["run>unload"] }
+  ]}
+/>
 
 ## Intuition and definitions
 
 An agent with hundreds of capabilities faces a context and routing problem. Loading every procedure on each call consumes tokens and introduces irrelevant behavior. Progressive disclosure exposes a minimal catalog and resolves details when the task requires them.
 
-**Skill.** A versioned package of instructions, resources and optional capabilities.
+The unit being disclosed is a <Term>skill</Term>: a versioned package of instructions, resources and optional capabilities.
 
 ## Mechanism
 
@@ -31,9 +72,17 @@ A registry stores each package's stable ID, version, short description, required
 
 A catalog of 100 skills with 40-token descriptions costs 4,000 tokens; including 1,500 detail tokens per skill would cost 150,000. If a task needs three detailed procedures, the catalog plus detail cost is 8,500 tokens. A narrower discovery step can reduce catalog costs further but may miss relevant items. Measure discovery recall as well as token use.
 
+<Compare
+  title="100 skills, one task that needs three"
+  columns={[
+    { title: "Load everything", points: ["Every procedure in every call", "150,000 tokens", "Irrelevant instructions shape behavior"], verdict: "Every call pays for everything" },
+    { title: "Catalog, then detail", points: ["40-token descriptions for all 100", "Full detail for the three needed", "8,500 tokens"], verdict: "Cheap, if discovery picks the right skills" }
+  ]}
+/>
+
 ## Failure modes and production relevance
 
-A skill may contain faulty or malicious instructions. Trust packages as configuration only after reviewing their provenance. Pin releases, restrict accessible paths, avoid unrestricted script execution, and test fallback when a requested capability is unavailable.
+A skill may contain faulty or malicious instructions. Trust packages as configuration only after reviewing their <Term>provenance</Term>. Pin releases, restrict accessible paths, avoid unrestricted script execution, and test fallback when a requested capability is unavailable.
 
 ## Runnable Python fixture
 
@@ -64,7 +113,21 @@ A catalog has 50 tools. Sending 400 tokens of instructions per tool costs 20,000
 
 Measure selection recall using tasks where the required tool is known. In a 100-task sample, a directory that surfaces the correct tool 91 times imposes a ceiling of 91 successes if no fallback exists. Add disambiguating words to overlapping descriptions and repeat on held-out tasks. Pin each loaded description to the executable version and intersect advertised tools with the caller's allowed set before disclosure.
 
+<Callout kind="pitfall" title="Discovery recall caps success">
+If the directory surfaces the right tool in 91 of 100 tasks and there is no fallback, no later step can lift success above 91. Token savings mean little until you know this number.
+</Callout>
+
 <Lab id="skills" />
+
+<Cheatsheet
+  rows={[
+    ["Every call carries thousands of tokens of unused procedures", "Expose a short catalog and load detail only when the task needs it."],
+    ["The right tool is never selected", "Measure selection recall on tasks with a known tool, and add disambiguating words to overlapping descriptions."],
+    ["A loaded description does not match the code that runs", "Pin each loaded description to the executable version."],
+    ["A skill’s script does something the caller may not", "Check policy before execution, and intersect advertised tools with the caller’s allowed set."],
+    ["A requested skill version does not exist", "Reject the unsupported version and test the fallback path."]
+  ]}
+/>
 
 ## Summary
 

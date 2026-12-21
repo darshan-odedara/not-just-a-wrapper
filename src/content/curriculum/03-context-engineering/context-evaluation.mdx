@@ -13,31 +13,82 @@ quiz: [{"question":"What does an ablation change?","options":["One context compo
 lab: {"task":"Evaluate full context, selective retrieval and compaction on fixed tasks.","acceptance":["Hold model and task fixture versions constant.","Report token usage, task success, evidence recall and failure categories."],"solution":"Run identical tasks with three context assemblers, persist source IDs, grade deterministic outcomes and compare paired results with uncertainty."}
 references: [{"title":"Effective context engineering for AI agents","url":"https://www.anthropic.com/research/effective-context-engineering-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2025-09-29","verifiedAt":"2026-12-19","status":"verified"},{"title":"Lost in the Middle","url":"https://arxiv.org/abs/2307.03172v3","author":"Liu et al.","type":"Primary source","version":"v3","verifiedAt":"2026-12-19","status":"verified","publishedAt":"6 Jul 2023"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
+
+<KeyIdeas>
+
+- Measure context changes on a fixed, labeled test set, changing one component at a time.
+- Follow the required evidence stage by stage, and attribute each miss to the earliest stage that lost it.
+- Compare paired task outcomes. An average gain can hide high-severity regressions.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Where 100 tasks lose their answers"
+  nodes={[
+    { id: "tasks", label: "Labeled tasks", sub: "100 tasks", col: 0, row: 0 },
+    { id: "index", label: "In the index", sub: "95 have evidence", col: 1, row: 0 },
+    { id: "retrieve", label: "Retrieval", sub: "finds 85", col: 2, row: 0 },
+    { id: "pack", label: "Packing", sub: "keeps 75", col: 3, row: 0 },
+    { id: "gen", label: "Generation", sub: "60 supported", col: 3, row: 1 },
+    { id: "attribute", label: "First failure", sub: "one stage per miss", col: 2, row: 1 },
+    { id: "gold", label: "Insert gold", sub: "passage directly", col: 1, row: 1 },
+    { id: "position", label: "Move position", sub: "start, middle, end", col: 0, row: 1 }
+  ]}
+  edges={[
+    { from: "tasks", to: "index" },
+    { from: "index", to: "retrieve" },
+    { from: "retrieve", to: "pack" },
+    { from: "pack", to: "gen" },
+    { from: "gen", to: "attribute" },
+    { from: "attribute", to: "gold" },
+    { from: "gold", to: "position" }
+  ]}
+  steps={[
+    { title: "Fix the test set", text: "Start from 100 labeled tasks, each with required evidence and expected behavior. The model, output settings and fixtures stay fixed throughout.", nodes: ["tasks"] },
+    { title: "Check the index", text: "The index contains the required evidence for 95 tasks. The other five are lost before any search runs.", nodes: ["index"], edges: ["tasks>index"] },
+    { title: "Check retrieval", text: "Retrieval finds the required evidence for 85 tasks, so ten more are lost at this stage.", nodes: ["retrieve"], edges: ["index>retrieve"] },
+    { title: "Check packing", text: "Packing keeps the evidence in the request for 75. Ten passages that were found never reached the model.", nodes: ["pack"], edges: ["retrieve>pack"] },
+    { title: "Check generation", text: "The generator produces 60 supported answers. Its conditional success is 60 of 75, or 80%. Raising that to 90% would give about 67 or 68, if upstream stayed fixed.", nodes: ["gen"], edges: ["pack>gen"] },
+    { title: "Count each miss once", text: "Attribute every failed task to the earliest stage that broke, so one miss is not counted as a retrieval, packing and generation failure all at once.", nodes: ["attribute"], edges: ["gen>attribute"] },
+    { title: "Insert the gold passage", text: "Put the labeled passage directly into each failed request. If performance improves, inspect retrieval and packing separately.", nodes: ["gold"], edges: ["attribute>gold"] },
+    { title: "Move it through the context", text: "If the gold passage still fails, move it between the beginning, middle and end with identical distractors, randomizing order across trials. Record the position after serialization.", nodes: ["position"], edges: ["gold>position"] }
+  ]}
+/>
 
 ## Intuition and definitions
 
 Context engineering should be measured with a test set rather than judged by attractive responses. A change to context length, evidence ordering or compaction may help one task and hurt another. Design tests that expose conflicting facts, stale records and ambiguous input.
 
-**Ablation.** Experiment that removes or changes one component to estimate its contribution.
-
 ## Mechanism
 
-Create labeled tasks, required evidence and expected behavior. Compare a baseline with one controlled context change, keeping the model, output settings and fixtures fixed. Record evidence recall, final task success, token usage, citation support and instruction adherence. Repeat trials where outputs vary and include failure categories.
+Create labeled tasks, required evidence and expected behavior. Compare a baseline with one controlled context change, keeping the model, output settings and fixtures fixed. That controlled change is an <Term>ablation</Term>: it removes or changes one component to estimate what that component contributes. Record evidence recall, final task success, token usage, citation support and instruction adherence. Repeat trials where outputs vary and include failure categories.
 
 ## Worked engineering example
 
 Consider 40 tasks with a full-context baseline solving 30 and selective retrieval solving 33. The latter uses 40% fewer input tokens. Compare paired task outcomes: if eight improve and five regress, the aggregate difference is three but the regressions may include important high-severity cases. Report those cases and use a holdout before rollout.
 
+<Compare
+  title="The same experiment, read two ways"
+  columns={[
+    { title: "Aggregate score", points: ["Baseline 30 of 40, selective 33 of 40", "Looks like a clean gain of three", "Hides which tasks got worse"], verdict: "Not enough to decide a rollout" },
+    { title: "Paired outcomes", points: ["8 tasks improve, 5 regress", "The 5 may include high-severity cases", "Report them, then check a holdout"], verdict: "What a rollout decision needs", tone: "good" }
+  ]}
+/>
+
 ## Failure modes and production relevance
 
-Evidence recall is insufficient if the generator ignores retrieved data. Conversely, a correct answer without evidence may be an accidental guess. Monitor stale-memory errors and forbidden actions separately. Lost-in-the-middle experiments illustrate why position and context distribution should be tested for your specific model.
+Evidence recall is insufficient if the generator ignores retrieved data. Conversely, a correct answer without evidence may be an accidental guess. Persist the source IDs behind every answer, so its <Term>provenance</Term> can be checked when grading citation support. Monitor stale-memory errors and forbidden actions separately. Lost-in-the-middle experiments illustrate why position and context distribution should be tested for your specific model.
 
 ## Locate the stage that lost the answer
 
 In a 100-task experiment, the index contains required evidence for 95 tasks. Retrieval finds it for 85, packing retains it for 75, and the generator produces 60 supported answers. Conditional generation success is 60/75 = 80%. Improving that stage to 90% would yield about 67 or 68 successes if upstream behavior stayed fixed.
+
+<Callout kind="tip" title="Divide by what reached the stage">
+Judge each stage against the tasks that reached it. The generator solved 60 of 100 tasks overall, but 60 of the 75 it was actually given the evidence for.
+</Callout>
 
 Substitute the labeled passage directly into each failed request. If performance improves, inspect retrieval and packing separately. If the gold passage still fails, move it between the beginning, middle and end with identical distractors. Randomize the order across trials. Record the position after serialization, since system and tool blocks also occupy space.
 
@@ -61,6 +112,16 @@ print(counts)
 <Lab id="case" lesson="D2.10" />
 
 <Lab id="eval" />
+
+<Cheatsheet
+  rows={[
+    ["A context change raises the average but breaks important tasks", "Compare paired outcomes, report high-severity regressions and check a holdout before rollout."],
+    ["Answers are wrong and nobody knows which stage failed", "Measure evidence at the index, retrieval and packing separately, and attribute each miss to the earliest failed stage."],
+    ["The evidence was in the request but the answer ignores it", "Insert the gold passage directly, then move it between beginning, middle and end with identical distractors."],
+    ["Results change from run to run", "Repeat trials where outputs vary and randomize evidence order across trials."],
+    ["A correct answer has no supporting evidence", "Grade citation support as well as the answer. It may be an accidental guess."]
+  ]}
+/>
 
 ## Summary
 

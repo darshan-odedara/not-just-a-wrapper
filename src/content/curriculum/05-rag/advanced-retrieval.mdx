@@ -13,23 +13,83 @@ quiz: [{"question":"Which task benefits from graph traversal?","options":["Multi
 lab: {"task":"Compare graph traversal versus vector search for relationship questions.","acceptance":["Provide source IDs for every traversed edge.","Report retrieval success and latency for both approaches."],"solution":"Build a small typed graph and adjacency traversal, compare results against simple vector ranking on labeled relationship and local-fact tasks."}
 references: [{"title":"From Local to Global: Graph RAG","url":"https://arxiv.org/abs/2404.16130v2","author":"Edge et al.","type":"Primary source","version":"v2","verifiedAt":"2026-12-19","status":"verified","publishedAt":"24 Apr 2024"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
+
+<KeyIdeas>
+
+- Match the structure to the question: graphs for typed relationships, SQL for exact aggregates, text retrieval for explanations.
+- Every graph edge needs provenance and freshness, and every traversal needs a depth bound.
+- Exact counts come from the right engine. Summing per-service counts double-counts shared customers.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Routing one question across three structures"
+  nodes={[
+    { id: "q", label: "Question", sub: "downstream of T", col: 0, row: 0 },
+    { id: "graph", label: "Traverse graph", sub: "typed, depth-bound", col: 1, row: 0 },
+    { id: "edges", label: "Check edges", sub: "snapshot + sources", col: 2, row: 0 },
+    { id: "sql", label: "SQL count", sub: "distinct customers", col: 3, row: 0 },
+    { id: "registry", label: "Registry lookup", sub: "one targeted try", col: 1, row: 1 },
+    { id: "answer", label: "Answer", sub: "110, qualified", col: 2, row: 1 },
+    { id: "text", label: "Text retrieval", sub: "cite design record", col: 3, row: 1 }
+  ]}
+  edges={[
+    { from: "q", to: "graph" },
+    { from: "graph", to: "edges" },
+    { from: "edges", to: "sql", label: "service IDs" },
+    { from: "edges", to: "registry", label: "service missing" },
+    { from: "sql", to: "text" },
+    { from: "text", to: "answer" },
+    { from: "registry", to: "answer", label: "gaps reported" }
+  ]}
+  steps={[
+    { title: "Read the shape of the question", text: "“How many customers use services downstream of database T?” mixes a dependency traversal with an exact count. Each part goes to the structure that fits it.", nodes: ["q"] },
+    { title: "Traverse typed dependency edges", text: "Follow typed dependency edges to service IDs, with a bounded depth. A nearest-text search may return the separate records without joining them.", nodes: ["graph"], edges: ["q>graph"] },
+    { title: "Check every edge", text: "Each edge should link to supporting documents. Verify freshness and record the graph snapshot date, because a graph extracted from documents can omit edges.", nodes: ["edges"], edges: ["graph>edges"] },
+    { title: "Fill one gap, then stop", text: "If an expected service is missing, allow one targeted lookup in the service registry. Report unresolved gaps instead of extending traversal indefinitely.", nodes: ["registry"], edges: ["edges>registry"] },
+    { title: "Count with an authorized query", text: "Pass the service IDs to a least-privilege, read-only SQL query with a validated shape and time and row limits. Count distinct authorized customer IDs in the subscription table.", nodes: ["sql"], edges: ["edges>sql"] },
+    { title: "Count distinct, never sum", text: "Service A has 80 customers, B has 50, and 20 use both. The answer is 110. Summing per-service counts would give 130.", nodes: ["sql"] },
+    { title: "Explain with cited text", text: "Use text retrieval to explain why each dependency exists, and cite the design record.", nodes: ["text"], edges: ["sql>text"] },
+    { title: "Answer with its limits", text: "Return 110 with its citations, the graph snapshot date and any unresolved gaps, so completeness is qualified.", nodes: ["answer"], edges: ["text>answer", "registry>answer"] }
+  ]}
+/>
 
 ## Intuition and definitions
 
 Vector indexes excel at local similarity. Some questions instead require linking entities, aggregating facts across records or exact computation. Graph traversal, SQL and multimodal indexes can offer better structures for those tasks.
 
-**GraphRAG.** Retrieval-augmented methods that use extracted graph relationships or graph-derived summaries.
+<Term>GraphRAG</Term> refers to retrieval-augmented methods that use extracted graph relationships or graph-derived summaries.
+
+<Compare
+  title="Three structures, three question shapes"
+  columns={[
+    { title: "Graph traversal", points: ["Multi-hop typed relationships", "Joins records along an explicit path", "Risks: entity resolution errors, missing edges"], verdict: "Relationships, every edge sourced" },
+    { title: "Relational query", points: ["Exact numeric aggregates", "Least-privilege, read-only, validated shapes", "Time and row limits"], verdict: "Exact counts and sums" },
+    { title: "Vector search", points: ["Local similarity over text", "May return separate records without joining them", "Finds the record that explains why"], verdict: "Local facts and explanations" }
+  ]}
+/>
 
 ## Mechanism
 
-Extract entities and relationships with provenance into a graph. For relationship questions, traverse typed edges and retrieve supporting records. For corpus-level summaries, graph approaches can aggregate communities or summaries. For exact numeric aggregates use an authorized relational query with bounded schemas. Multimodal retrieval may match images, captions or other representations. Agentic retrieval iterates when initial evidence is insufficient.
+Extract entities and relationships with <Term>provenance</Term> into a graph. For relationship questions, traverse typed edges and retrieve supporting records. For corpus-level summaries, graph approaches can aggregate communities or summaries. For exact numeric aggregates use an authorized relational query with bounded schemas. Multimodal retrieval may match images, captions or other representations. Agentic retrieval iterates when initial evidence is insufficient.
 
 ## Worked engineering example
 
 Given service A owns endpoint E, endpoint E writes table T, and table T contains customer attributes, a relationship query “which service affects customer data?” is naturally expressed as a path A→E→T. A nearest-text search may retrieve separate records without explicitly joining them. The graph result should link every edge to supporting documents.
+
+<Flow
+  title="The path a relationship query must join"
+  direction="row"
+  steps={[
+    { label: "Service A", note: "Owns endpoint E." },
+    { label: "Endpoint E", note: "Writes table T." },
+    { label: "Table T", note: "Contains customer attributes." },
+    { label: "Customer data", note: "Reached at depth 3, as the fixture below checks." }
+  ]}
+/>
 
 ## Failure modes and production relevance
 
@@ -66,9 +126,23 @@ assert "customer-data" in walk("service-a", 3)
 
 “How many customers use services downstream of database T?” mixes a dependency traversal with an exact count. Follow typed dependency edges to service IDs, verify their freshness, then count distinct authorized customer IDs in the subscription table. If service A has 80 customers, B has 50 and 20 use both, the answer is 110. Summing per-service counts would give 130.
 
+<Callout kind="pitfall" title="Summing counts double-counts">
+Customers shared by two services appear in both per-service counts. Count distinct authorized IDs with a relational query instead of adding totals.
+</Callout>
+
 Use text retrieval to explain why a dependency exists and cite the design record. A graph extracted from documents can omit edges. Record the graph snapshot date and qualify completeness. If an expected service is missing, allow one targeted lookup in the service registry and report unresolved gaps instead of extending traversal indefinitely.
 
 <Lab id="graph" />
+
+<Cheatsheet
+  rows={[
+    ["A relationship question returns related but unjoined records", "Route it to typed graph traversal, and link every traversed edge to supporting documents."],
+    ["A customer count comes out too high", "Count distinct authorized IDs with a relational query. Summing per-service counts double-counts shared customers."],
+    ["The graph asserts a wrong relationship", "Check entity resolution and edge provenance, and test against a simple search baseline."],
+    ["Traversal runs long or never finishes", "Bound traversal depth, allow one targeted lookup for a gap and report what stays unresolved."],
+    ["A generated SQL query reads too much data", "Use least-privilege read-only access, validated query shapes and time and row limits."]
+  ]}
+/>
 
 ## Summary
 

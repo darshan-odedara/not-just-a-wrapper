@@ -13,13 +13,53 @@ quiz: [{"question":"What characterizes a useful tool contract?","options":["Clea
 lab: {"task":"Benchmark two editing interfaces on identical synthetic tasks.","acceptance":["Report success, invalid proposals, tool calls and total tokens."],"solution":"Implement bounded fake shell and structured patch interfaces with common fixtures; inject stale context and compare outcomes."}
 references: [{"title":"SWE-agent","url":"https://arxiv.org/abs/2405.15793v3","author":"Yang et al.","type":"Primary source","version":"v3","verifiedAt":"2026-12-19","status":"verified","publishedAt":"6 May 2024"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- An agent-computer interface decides which actions a model can express and how feedback reaches it.
+- A bounded edit tool (path, expected text, replacement) can refuse a stale or ambiguous edit with an actionable error. A broad shell command may partially change state before it fails.
+- Compare interfaces on identical tasks and model configuration, and measure success, invalid actions, retries and token overhead together.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="An ambiguous patch, refused and recovered"
+  nodes={[
+    { id: "model", label: "Model", sub: "proposes an edit", col: 0, row: 0 },
+    { id: "tool", label: "Edit tool", sub: "path, old, new", col: 1, row: 0 },
+    { id: "match", label: "Count matches", sub: "expected: 1", col: 2, row: 0 },
+    { id: "apply", label: "Apply edit", sub: "revision 3 to 4", col: 3, row: 0 },
+    { id: "diff", label: "Final diff", sub: "one line changed", col: 3, row: 1 },
+    { id: "error", label: "Ambiguous", sub: "lines 1, 3 at rev 3", col: 1, row: 1 },
+    { id: "stop", label: "Stop", sub: "retry cap reached", col: 0, row: 1 }
+  ]}
+  edges={[
+    { from: "model", to: "tool", label: "proposal" },
+    { from: "tool", to: "match" },
+    { from: "match", to: "apply", label: "1 match" },
+    { from: "match", to: "error", label: "2 matches" },
+    { from: "error", to: "model", label: "actionable error" },
+    { from: "apply", to: "diff" },
+    { from: "error", to: "stop", label: "no progress" }
+  ]}
+  steps={[
+    { title: "A line that occurs twice", text: "The file holds “return ok” on lines 1 and 3, at revision 3. The model wants to change one of them to “return done”.", nodes: ["model"] },
+    { title: "A bounded proposal", text: "Instead of a shell command, the model calls an edit tool with a path, the expected old text and the replacement. Read and write are separate capabilities, and the host still enforces permission.", nodes: ["tool"], edges: ["model>tool"] },
+    { title: "Count the matches", text: "The tool counts the lines that match the expected text. The caller expects exactly one match, and there are two.", nodes: ["match"], edges: ["tool>match"] },
+    { title: "Refuse with an actionable error", text: "A generic text replacement might change both lines. The bounded tool changes nothing and returns an ambiguous status with lines 1 and 3 and the observed revision, 3.", nodes: ["error"], edges: ["match>error"] },
+    { title: "The model recovers", text: "The error says what failed and which observation resolves it, without resending the whole file. The next call adds surrounding context and an expected match count of one.", nodes: ["model"], edges: ["error>model"] },
+    { title: "Apply against the revision", text: "With exactly one match, the edit applies and the revision moves from 3 to 4.", nodes: ["tool", "match", "apply"], edges: ["model>tool", "tool>match", "match>apply"] },
+    { title: "Record the outcome", text: "Record calls, bytes returned, whether a stale edit was refused and the final diff. These are the numbers you compare against another interface.", nodes: ["diff"], edges: ["apply>diff"] },
+    { title: "Stop when retries make no progress", text: "Retries are capped. If repeated attempts leave state unchanged, the loop stops instead of trying again.", nodes: ["stop"], edges: ["error>stop"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Agent-computer interface.** Tool contracts through which an agent observes and acts on an execution environment.
+An <Term>agent-computer interface</Term> is the set of tool contracts through which an agent observes and acts on an execution environment.
 
 Agent-computer interfaces determine which actions are expressible and how feedback reaches a model. Broad shell interfaces are flexible but can create large output and unstable commands. Structured tools make operations clear, bounded and easier to validate. Good designs expose task-relevant affordances and actionable failures.
 
@@ -27,15 +67,35 @@ Agent-computer interfaces determine which actions are expressible and how feedba
 
 Compare two editing tools on a repository task: shell commands manipulating lines versus a patch operation with path, expected text and replacement. The patch tool can reject stale context with an explicit error, while a broad command may partially modify state before failing. Measure success, invalid actions, retries and token overhead.
 
+<Compare
+  title="Two ways to let an agent edit a file"
+  columns={[
+    { title: "Shell line edits", points: ["Flexible: any command is expressible", "Can produce large output and unstable commands", "May partially modify state before failing"], verdict: "Expressive, hard to validate", tone: "bad" },
+    { title: "Structured patch", points: ["Path, expected text and replacement", "Rejects stale context with an explicit error", "Clear, bounded operations"], verdict: "Easier to validate and recover from", tone: "good" }
+  ]}
+/>
+
 ## Failure modes and production relevance
 
 Use stable references, clear parameter constraints, separate read and write capabilities and cap outputs. Return enough context to recover from errors without sending huge files. Enforce permissions independently and benchmark interfaces under identical tasks.
 
+<Callout kind="pitfall" title="Change the interface, and only the interface">
+Hold the task fixtures and model configuration constant when comparing two tools. Otherwise a difference in success rate tells you nothing about the interface.
+</Callout>
+
 ## Compare interface designs on a failed patch
 
-A patch replaces a line that occurs twice. A generic text replacement might change both matches. A bounded edit tool can instead return an ambiguous-match error with two line ranges and the observed revision. The next call supplies surrounding context and an expected match count of one.
+A patch replaces a line that occurs twice. A generic text replacement might change both matches. A bounded edit tool can instead return an ambiguous-match error with two line ranges and the observed revision. The next call supplies surrounding context and an expected match count of one. The match count works as an <Term>invariant</Term> the tool checks before every write: exactly the expected number of lines matched, or nothing changes.
 
 Compare two interfaces using the same initial workspace and a stub model. Record calls, bytes returned, whether a stale edit was refused and the final diff. Reading 60,000 bytes before each of four edits transfers 240,000 bytes. Four 1,500-byte targeted reads transfer 6,000 bytes, but may omit important callers. Include a cross-file test to expose that tradeoff.
+
+<Compare
+  title="Context cost of four edits"
+  columns={[
+    { title: "Read the whole file each time", points: ["60,000 bytes before each edit", "240,000 bytes for four edits", "The full file is in view every time"], verdict: "40 times the bytes of targeted reads" },
+    { title: "Targeted reads", points: ["1,500 bytes before each edit", "6,000 bytes for four edits", "May omit important callers"], verdict: "Cheap, but needs a cross-file test" }
+  ]}
+/>
 
 An actionable error states what failed and which observation can resolve it. Cap retries and stop when repeated attempts leave state unchanged.
 
@@ -59,6 +119,16 @@ assert ok["status"] == "applied" and ok["revision"] == 4
 ```
 
 <Lab id="case" lesson="M10.X01" />
+
+<Cheatsheet
+  rows={[
+    ["One edit changed two places", "Require an expected match count and return an ambiguous error with the matching lines and current revision."],
+    ["An edit lands on a file that changed since it was read", "Bind each patch to the observed revision and reject stale context with an explicit error."],
+    ["File contents crowd out the context", "Cap outputs and use targeted reads, plus a cross-file test to catch callers they miss."],
+    ["The agent repeats the same failing edit", "Cap retries and stop when repeated attempts leave state unchanged."],
+    ["Two interfaces cannot be compared fairly", "Run identical task fixtures and model configuration, and report success, invalid actions, retries and tokens."]
+  ]}
+/>
 
 ## Summary
 

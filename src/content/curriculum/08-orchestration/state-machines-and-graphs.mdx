@@ -13,13 +13,52 @@ quiz: [{"question":"What defines allowed evolution?","options":["Transition rule
 lab: {"task":"Implement a typed graph and reproduce a small version with LangGraph.","acceptance":["Test illegal transitions and concurrent update conflicts."],"solution":"Use discriminated state types, a transition map and versioned updates; persist transition events and test terminal-state invariants."}
 references: [{"title":"langchain-ai/langgraph / libs/langgraph/langgraph/graph/state.py","url":"https://github.com/langchain-ai/langgraph/blob/a17c5dc0f228aeec0306ff935080b1a8479b1ea2/libs/langgraph/langgraph/graph/state.py","author":"langchain-ai","type":"Source code","version":"a17c5dc0f228","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- A graph models execution paths. A state machine adds named states and the only transitions allowed between them.
+- Terminal states are final: a late approval must never resume a cancelled run.
+- Choose merge semantics per field, and test reordered, repeated and stale updates.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="One run through the transition map"
+  nodes={[
+    { id: "pending", label: "pending", sub: "start", col: 0, row: 0 },
+    { id: "running", label: "running", sub: "typed updates", col: 1, row: 0 },
+    { id: "waiting", label: "waiting_approval", sub: "checkpointed", col: 2, row: 0 },
+    { id: "resumed", label: "running", sub: "after approval", col: 3, row: 0 },
+    { id: "late", label: "Late approval", sub: "event after cancel", col: 1, row: 1 },
+    { id: "cancelled", label: "cancelled", sub: "terminal", col: 2, row: 1 },
+    { id: "completed", label: "completed", sub: "terminal", col: 3, row: 1 }
+  ]}
+  edges={[
+    { from: "pending", to: "running" },
+    { from: "running", to: "waiting", label: "needs approval" },
+    { from: "waiting", to: "resumed", label: "approved" },
+    { from: "resumed", to: "completed" },
+    { from: "waiting", to: "cancelled", label: "cancel" },
+    { from: "late", to: "cancelled", label: "rejected" }
+  ]}
+  steps={[
+    { title: "Start in pending", text: "The run begins in pending. The transition map allows only two moves from here: running or cancelled.", nodes: ["pending"] },
+    { title: "Run the work", text: "pending to running. Nodes produce typed updates and reducers apply them to state: task data, version, current node, outputs and terminal status.", nodes: ["running"], edges: ["pending>running"] },
+    { title: "Pause for approval", text: "running to waiting_approval. This is a meaningful boundary, so store a durable checkpoint here.", nodes: ["waiting"], edges: ["running>waiting"] },
+    { title: "Approval resumes the run", text: "waiting_approval to running is an allowed transition, so an approval sends the run back to work.", nodes: ["waiting", "resumed"], edges: ["waiting>resumed"] },
+    { title: "Finish in a terminal state", text: "running to completed. completed allows no further transitions.", nodes: ["completed"], edges: ["resumed>completed"] },
+    { title: "Or a cancellation arrives first", text: "Replay the same run, but this time a cancellation arrives during waiting_approval. The run moves to cancelled, which is also terminal.", nodes: ["cancelled"], edges: ["waiting>cancelled"] },
+    { title: "A late approval is refused", text: "The approval then arrives. cancelled has no allowed transitions, so the transition function rejects it instead of resuming the run.", nodes: ["late", "cancelled"], edges: ["late>cancelled"] },
+    { title: "Persist every transition", text: "Record each transition event and checkpoint with the reducer version, so replay is repeatable and tests can confirm that terminal runs reject new transitions.", nodes: ["completed", "cancelled"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**State machine.** Named states and allowed event-driven transitions.
+A <Term>state machine</Term> has named states and allowed event-driven transitions.
 
 A graph models execution paths, but a state machine adds precise state semantics. State includes task data, version, current node, outputs and terminal status. Nodes produce typed updates; reducers apply transitions. Cycles require termination conditions.
 
@@ -29,7 +68,11 @@ Example: pending→running→waiting_approval→running→completed. A cancellat
 
 ## Failure modes and production relevance
 
-Store durable checkpoints at meaningful boundaries and define deterministic reducers for repeatable replay. Graph engines provide abstractions but cannot infer business invariants such as which states permit writes.
+Store durable checkpoints at meaningful boundaries and define deterministic reducers for repeatable replay. Graph engines provide abstractions but cannot infer business <Term term="Invariant">invariants</Term> such as which states permit writes.
+
+<Callout kind="pitfall" title="The engine does not know your rules">
+A graph engine provides abstractions, not your business rules. Write which states permit writes into the transition map yourself, and test illegal transitions and terminal states.
+</Callout>
 
 ## Runnable Python fixture
 
@@ -63,11 +106,30 @@ else:
 
 Two branches independently produce evidence sets [A,B] and [B,C]. Last-writer-wins can lose A or C. Concatenating lists retains B twice and changes order with delivery timing. Set union gives A, B and C for either order and remains unchanged on duplicate delivery.
 
+<Compare
+  title="Merging [A,B] and [B,C] from two branches"
+  columns={[
+    { title: "Last writer wins", points: ["Keeps only the set that arrives last", "Loses A or C, depending on order"], verdict: "Loses evidence", tone: "bad" },
+    { title: "Concatenate lists", points: ["Keeps B twice", "Order changes with delivery timing"], verdict: "Duplicates and reorders" },
+    { title: "Set union", points: ["A, B and C for either order", "Unchanged on duplicate delivery"], verdict: "Safe for this field", tone: "good" }
+  ]}
+/>
+
 A reducer combines existing state with an incoming update. For this field, set union is associative, commutative and idempotent. Those properties justify parallel delivery. They do not apply to every field. For an approval, an old grant must never overwrite a newer revocation. Compare versions and reject a conflicting update.
 
 Test all permutations of two updates and one duplicate. Compare the resulting state and verify that a terminal run rejects additional transitions. Checkpoints should include the reducer version needed for replay.
 
 <Lab id="case" lesson="D4.05" />
+
+<Cheatsheet
+  rows={[
+    ["A cancelled run resumes after a late approval", "Give terminal states no allowed transitions and test that they reject new events."],
+    ["Evidence from one branch disappears", "Replace last-writer-wins with a merge rule such as set union for that field."],
+    ["An item appears twice after redelivery", "Use an idempotent reducer, and test duplicates and every ordering of updates."],
+    ["An old grant overwrote a newer revocation", "Compare versions on that field and reject the stale update."],
+    ["Replay produces a different state", "Use deterministic reducers and store the reducer version with each checkpoint."]
+  ]}
+/>
 
 ## Summary
 

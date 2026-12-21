@@ -13,15 +13,66 @@ quiz: [{"question":"What does a request ID usually identify?","options":["A spec
 lab: {"task":"Build a provider adapter with fixture contract tests.","acceptance":["Exercise timeout before first token, midstream interruption and cancellation.","Keep partial output separate from terminal outcomes."],"solution":"Model each attempt with request ID, stable operation key, deadline and event state. Cancel the task and invoke server-side cancellation where supported. Treat interrupted or ambiguous work as an explicit recoverable status."}
 references: [{"title":"Python asyncio tasks","url":"https://docs.python.org/3/library/asyncio-task.html","author":"Python","type":"Primary source","version":"3.15.3","verifiedAt":"2026-12-19","status":"verified"},{"title":"Streaming responses","url":"https://developers.openai.com/api/docs/guides/streaming-responses","author":"OpenAI","type":"Primary source","version":"Responses API, rolling","verifiedAt":"2026-12-19","status":"verified"},{"title":"Activities","url":"https://docs.temporal.io/activities","author":"Temporal","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- A request ID names one attempt, a conversation ID names provider-managed state and an idempotency key names the logical operation. Keep them separate.
+- A timeout cancels your local wait, not necessarily the remote work. Propagate cancellation and track each outcome independently.
+- After an ambiguous failure, reconcile before retrying. Resume only from a confirmed state.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Resolving an ambiguous timeout"
+  nodes={[
+    { id: "conv", label: "Conversation", sub: "C4: open a ticket", col: 0, row: 0 },
+    { id: "op", label: "Operation O9", sub: "logical intent", col: 1, row: 0 },
+    { id: "r1", label: "Attempt R1", sub: "partial text, lost", col: 2, row: 0 },
+    { id: "stop", label: "Stop R1", sub: "cancel upstream", col: 3, row: 0 },
+    { id: "ledger", label: "Check ledger", sub: "O9 + ticket service", col: 3, row: 1 },
+    { id: "exists", label: "Ticket exists", sub: "record its ID", col: 2, row: 1 },
+    { id: "r2", label: "Attempt R2", sub: "if dedup is valid", col: 3, row: 2 },
+    { id: "recon", label: "Reconcile", sub: "outcome unknown", col: 2, row: 2 }
+  ]}
+  edges={[
+    { from: "conv", to: "op" },
+    { from: "op", to: "r1" },
+    { from: "r1", to: "stop" },
+    { from: "stop", to: "ledger" },
+    { from: "ledger", to: "exists", label: "found" },
+    { from: "ledger", to: "r2", label: "dedup holds" },
+    { from: "ledger", to: "recon", label: "no guarantee" }
+  ]}
+  steps={[
+    { title: "One conversation, one intent", text: "Conversation C4 contains a request to open one ticket.", nodes: ["conv"] },
+    { title: "Name the logical operation", text: "The application assigns operation O9. Its idempotency key lets a service that implements the contract recognize repeated delivery of the same intent.", nodes: ["op"], edges: ["conv>op"] },
+    { title: "Attempt R1 fails ambiguously", text: "The application sends attempt R1 and loses the connection after receiving partial text. Whether the ticket exists is now unknown.", nodes: ["r1"], edges: ["op>r1"] },
+    { title: "Stop and request cancellation", text: "Stop consuming the abandoned stream and request upstream cancellation if available. That request alone does not prove any effect was reversed.", nodes: ["stop"], edges: ["r1>stop"] },
+    { title: "Look up the operation", text: "Check O9 in the durable operation ledger and, when supported, at the ticket service.", nodes: ["ledger"], edges: ["stop>ledger"] },
+    { title: "If the ticket exists", text: "Record its ID and continue from that observation. No retry is needed.", nodes: ["exists"], edges: ["ledger>exists"] },
+    { title: "If duplicate suppression holds", text: "Resend the same payload under O9 as attempt R2. R2 belongs to C4 and O9 but has its own request ID.", nodes: ["r2"], edges: ["ledger>r2"] },
+    { title: "Otherwise, reconcile", text: "Without a valid guarantee, mark the operation for reconciliation instead of retrying blindly.", nodes: ["recon"], edges: ["ledger>recon"] },
+    { title: "A late success from R1", text: "R1 may still succeed after R2 has started. Accept a single terminal result under a conditional update.", nodes: ["r1", "r2"] }
+  ]}
+/>
+
 ## Identity and lifetime
 
-A request ID correlates a particular transport attempt. A conversation or response ID identifies provider-managed state when supported. An idempotency key identifies a logical operation so repeated delivery can be deduplicated by a service that implements the corresponding contract. These identifiers serve different purposes, and their lifetime depends on the provider.
+A request ID correlates a particular transport attempt. A conversation or response ID identifies provider-managed state when supported. An <Term>idempotency key</Term> identifies a logical operation so repeated delivery can be deduplicated by a service that implements the corresponding contract. These identifiers serve different purposes, and their lifetime depends on the provider.
 
-A deadline is a wall-clock budget for the whole attempt. A per-operation timeout limits one await, often the next event. A cancellation can originate from the user, system budget, or parent task. Propagate that intent down to child requests and tools.
+<Compare
+  title="Three identifiers in the ticket example"
+  columns={[
+    { title: "Request ID", points: ["Correlates one transport attempt", "R1 and R2 each have their own", "Used for tracing"], verdict: "Names an attempt" },
+    { title: "Conversation ID", points: ["Identifies provider-managed state", "Only when the provider supports it", "R1 and R2 both belong to C4"], verdict: "Names the state" },
+    { title: "Idempotency key", points: ["Identifies the logical operation", "O9 stays the same across attempts", "Deduplicated only by a service that implements it"], verdict: "Names the intent" }
+  ]}
+/>
+
+A deadline is a wall-clock budget for the whole attempt. A per-operation timeout limits one await, often the next event. A <Term>cancellation</Term> can originate from the user, system budget, or parent task. Propagate that intent down to child requests and tools.
 
 ## State machine
 
@@ -46,9 +97,22 @@ assert asyncio.run(run()) == "timed out"
 
 The timeout cancels the local await. This fixture does not contact a real provider. Remote work may continue if the service has no cancellation endpoint or if cancellation races with completion.
 
+<Callout kind="pitfall" title="Cancelling is not undoing">
+A local timeout stops your await, and a cancellation request asks the remote side to stop. Neither proves that the remote service reversed an effect, so track the outcome separately.
+</Callout>
+
 ## Retry decisions
 
 Classify errors. Invalid input and policy denials require changed input or authorization. Transient failures may permit a bounded retry with exponential backoff and jitter. Respect rate-limit hints. Retrying when no side effect happened is simpler than retrying after an ambiguous write.
+
+<Compare
+  title="Classify the error before retrying"
+  columns={[
+    { title: "Invalid input or policy denial", points: ["Not a transient failure", "Needs changed input or authorization"], verdict: "Do not retry as is" },
+    { title: "Transient failure", points: ["Bounded retry", "Exponential backoff and jitter", "Respect rate-limit hints"], verdict: "Retry within limits" },
+    { title: "Ambiguous write", points: ["A side effect may have happened", "Local failure cannot prove remote failure"], verdict: "Reconcile before retrying" }
+  ]}
+/>
 
 For an operation that generates an output, two attempts may diverge. Persist partial fragments with their attempt identifiers. If resumption is offered by the provider, honor its event IDs and retrieval semantics. Otherwise create a fresh attempt and avoid concatenating fragments from unrelated generations.
 
@@ -67,6 +131,16 @@ Test a late success from R1 arriving after R2 has started. Accept a single termi
 <Lab id="case" lesson="M02.X01" />
 
 <Lab id="stream" />
+
+<Cheatsheet
+  rows={[
+    ["A retry opened a second ticket", "Give the operation a stable idempotency key, check the ledger and service first, and resend under that key only when duplicate suppression is guaranteed."],
+    ["Remote work continues after a local timeout", "The timeout only cancelled your await. Call server-side cancellation where supported and track the outcome independently."],
+    ["The answer mixes text from two attempts", "Persist fragments with their attempt IDs, and never concatenate fragments from unrelated generations unless the provider offers resumption."],
+    ["One operation records two terminal results", "Accept a single terminal result under a conditional update, and test a late success arriving after the retry started."],
+    ["A request keeps retrying the same invalid input", "Classify errors first. Invalid input and policy denials need changed input or authorization, not backoff."]
+  ]}
+/>
 
 ## Summary
 

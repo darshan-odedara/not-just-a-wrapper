@@ -13,15 +13,56 @@ quiz: [{"question":"What should drive pagination?","options":["Provider continua
 lab: {"task":"Implement a read-only issue adapter over deterministic fixtures.","acceptance":["Test all pages, rate-limit retry and duplicate deliveries.","Avoid state-changing API calls in the lab."],"solution":"Represent a page with records and next cursor, loop with a maximum and deduplicate stable IDs. Simulate a transient error and honor the supplied retry delay."}
 references: [{"title":"GitHub API best practices","url":"https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api","author":"GitHub","type":"Primary source","version":"Rolling documentation","verifiedAt":"2026-12-19","status":"verified"},{"title":"Best practices for using webhooks","url":"https://docs.github.com/en/webhooks/using-webhooks/best-practices-for-using-webhooks","author":"GitHub","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- A successful API call is not a robust adapter. Pagination, rate limits, delivery, access scope and error handling decide that.
+- Deduplicate by delivery ID and order by source revision, never by arrival order.
+- Persist the cursor with the processed page, honor provider retry hints and run periodic scans to recover missed events.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Revisions 42, 44, 43, then 44 again"
+  nodes={[
+    { id: "hook", label: "Webhook", sub: "delivery arrives", col: 0, row: 0 },
+    { id: "verify", label: "Verify", sub: "auth + event ID", col: 1, row: 0 },
+    { id: "inbox", label: "Inbox", sub: "delivery ID seen?", col: 2, row: 0 },
+    { id: "ack", label: "Acknowledge", sub: "after durable write", col: 3, row: 0 },
+    { id: "dup", label: "Skip duplicate", sub: "no second effect", col: 2, row: 1 },
+    { id: "rev", label: "Check revision", sub: "source, not arrival", col: 3, row: 1 },
+    { id: "stale", label: "Keep current", sub: "43 loses to 44", col: 2, row: 2 },
+    { id: "apply", label: "Apply change", sub: "newer revision wins", col: 3, row: 2 }
+  ]}
+  edges={[
+    { from: "hook", to: "verify" },
+    { from: "verify", to: "inbox" },
+    { from: "inbox", to: "ack", label: "new" },
+    { from: "inbox", to: "dup", label: "seen" },
+    { from: "ack", to: "rev" },
+    { from: "rev", to: "apply", label: "newer" },
+    { from: "rev", to: "stale", label: "older" }
+  ]}
+  steps={[
+    { title: "Deliveries arrive out of order", text: "The connector receives updates carrying source revisions 42, 44 and 43, in that order, and later a repeat of 44. Revision numbers come from the source, not from arrival order.", nodes: ["hook"] },
+    { title: "Verify before handling", text: "Check the webhook's authentication and event identity before doing anything with it.", nodes: ["verify"], edges: ["hook>verify"] },
+    { title: "Record the delivery ID", text: "Each delivery ID goes into an inbox. The inbox is how the connector recognizes a delivery it has already handled.", nodes: ["inbox"], edges: ["verify>inbox"] },
+    { title: "Acknowledge once it is durable", text: "Acknowledge the delivery only after the record has been durably stored.", nodes: ["ack"], edges: ["inbox>ack"] },
+    { title: "Compare the source revision", text: "Before applying a change, compare its revision with the one already stored.", nodes: ["rev"], edges: ["ack>rev"] },
+    { title: "Newer revisions apply", text: "Revision 42 sets the issue to open. Revision 44 is newer, so it replaces 42 and sets closed.", nodes: ["apply"], edges: ["rev>apply"] },
+    { title: "Older revisions lose", text: "Revision 43 arrives after 44. It must not replace 44, so the state stays closed.", nodes: ["stale"], edges: ["rev>stale"] },
+    { title: "A repeat changes nothing", text: "The second delivery of 44 is already in the inbox, so it triggers no second logical effect. The run ends with three unique deliveries and the state closed.", nodes: ["dup"], edges: ["inbox>dup"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Webhook.** An external event notification delivered to an application endpoint.
+A <Term>webhook</Term> is an external event notification delivered to an application endpoint.
 
-Agent integrations with issue trackers, repositories and databases need more than a successful API call. Pagination, rate limits, subscription delivery, access scope and error handling determine whether an adapter is robust.
+Agent integrations with issue trackers, repositories and databases need more than a successful API call. Pagination, rate limits, subscription delivery, access scope and error handling determine whether an adapter is robust. The provider's <Term term="Contract">contract</Term> for cursors, retry hints and event delivery is what the adapter has to honor.
 
 ## Mechanism and message contract
 
@@ -30,6 +71,18 @@ Use provider-supplied continuation links or cursor tokens rather than inventing 
 ## Worked example and failure modes
 
 Three pages contain 25, 25 and 7 issues; a service must follow the final continuation and return 57 unique records. A duplicate webhook delivered twice must trigger one logical effect. If a page request receives a temporary rate limit response, wait based on provider hints rather than retrying immediately.
+
+<Flow
+  title="Reading every page: 25 + 25 + 7 issues"
+  steps={[
+    { label: "Fetch with the stored cursor", note: "Use the provider's continuation link or cursor. Never invent a page URL." },
+    { label: "Handle a rate limit", note: "Keep the cursor and wait as the provider's hints say, instead of retrying at once." },
+    { label: "Deduplicate by stable ID", note: "A record seen twice counts once." },
+    { label: "Persist the next cursor", note: "In the same transaction as the processed page, so a restart neither skips nor rescans." },
+    { label: "Stop at the last page", note: "No further cursor, or the loop's maximum. Here, 57 unique records." }
+  ]}
+  highlight={3}
+/>
 
 ## Production practice
 
@@ -41,7 +94,20 @@ A connector receives issue updates 42, 44 and 43 in that order. The numbers here
 
 If the provider exposes no reliable revision, use a notification as a hint to fetch current state. A periodic paginated scan can recover missed events. Persist the next cursor in the same transaction as the processed page so a restart neither skips data nor requires a full rescan.
 
+<Compare
+  title="Three tools for three questions"
+  columns={[
+    { title: "Delivery ID", points: ["Persisted in the inbox", "Answers: have I seen this delivery?"], verdict: "Stops duplicate effects" },
+    { title: "Source revision", points: ["Comes with the source record", "Answers: is this newer than what I hold?"], verdict: "Stops stale overwrites" },
+    { title: "Fetch current state", points: ["For providers with no reliable revision", "Treats the notification as a hint", "Periodic scans recover missed events"], verdict: "Recovers what delivery missed" }
+  ]}
+/>
+
 For a rate-limited page, retain the cursor and respect the provider’s retry guidance. Bound concurrent page fetches per installation. A busy repository should not consume the entire connector budget.
+
+<Callout kind="pitfall" title="Wait, then retry">
+On a temporary rate-limit response, keep the cursor and wait as the provider's hints say, rather than retrying immediately. Bound concurrent page fetches per installation as well.
+</Callout>
 
 ## Process reordered deliveries
 
@@ -65,6 +131,16 @@ assert len(seen) == 3 and state["label"] == "closed"
 ```
 
 <Lab id="webhook" />
+
+<Cheatsheet
+  rows={[
+    ["The adapter returns 50 of 57 issues", "Follow the provider's continuation links or cursors to the final page. Never invent page URLs."],
+    ["One webhook triggers two effects", "Record delivery IDs in a durable inbox and skip any repeat."],
+    ["An older update overwrites a newer one", "Compare source revisions before applying a change."],
+    ["A restart skips data or rescans everything", "Persist the next cursor in the same transaction as the processed page."],
+    ["Rate-limit errors keep piling up", "Honor provider retry hints, back off and bound concurrent page fetches per installation."]
+  ]}
+/>
 
 ## Summary
 

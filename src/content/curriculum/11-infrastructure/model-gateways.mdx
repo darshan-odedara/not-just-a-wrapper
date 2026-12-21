@@ -13,13 +13,54 @@ quiz: [{"question":"What must fallback preserve?","options":["Required capabilit
 lab: {"task":"Build a gateway with fake providers and policy-aware fallback.","acceptance":["Test rate limit, incompatible route, breaker opening and quota exhaustion."],"solution":"Use a typed routing table with capability predicates, token budget counters and a small circuit-breaker state machine."}
 references: [{"title":"LiteLLM","url":"https://docs.litellm.ai/docs/","author":"LiteLLM","type":"Primary source","version":"Rolling documentation","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- A gateway owns provider compatibility, credentials, quotas, rate limits, tracing and fallback behind one internal request contract.
+- Filter routes by required capability, region and permissions first, then rank by latency and price. If none qualifies, defer or reject.
+- Throughput is bounded by both the request limit and the token limit, and fallback needs reserved capacity and an evaluation gate.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Routing a tools request when route A fails"
+  nodes={[
+    { id: "request", label: "Request", sub: "tools required, EU", col: 0, row: 0 },
+    { id: "filter", label: "Filter routes", sub: "capability first", col: 1, row: 0 },
+    { id: "a", label: "Route A", sub: "rate limited", col: 2, row: 0 },
+    { id: "circuit", label: "Circuit open", sub: "after repeats", col: 3, row: 0 },
+    { id: "b", label: "Route B", sub: "no tools", col: 1, row: 1 },
+    { id: "c", label: "Route C", sub: "tools, EU, quota", col: 2, row: 1 },
+    { id: "dispatch", label: "Dispatch", sub: "estimate reserved", col: 3, row: 1 },
+    { id: "reject", label: "Reject or defer", sub: "nothing qualifies", col: 0, row: 1 }
+  ]}
+  edges={[
+    { from: "request", to: "filter" },
+    { from: "filter", to: "a", label: "first choice" },
+    { from: "a", to: "circuit", label: "keeps failing" },
+    { from: "filter", to: "b", label: "lacks tools" },
+    { from: "filter", to: "c", label: "eligible" },
+    { from: "c", to: "dispatch" },
+    { from: "filter", to: "reject", label: "no route" }
+  ]}
+  steps={[
+    { title: "A request with requirements", text: "The internal request contract says tool use is required and the request must stay in the EU region.", nodes: ["request"] },
+    { title: "Filter before ranking", text: "The gateway keeps only routes that support the required schema, region and permissions. Only then does it rank eligible routes by latency and price.", nodes: ["filter"], edges: ["request>filter"] },
+    { title: "Route A is rate limited", text: "Route A supports tools but returns a rate limit error. Count the attempt and keep its request ID distinct.", nodes: ["a"], edges: ["filter>a"] },
+    { title: "Open A’s circuit if it keeps failing", text: "During an outage, A’s circuit opens after repeated qualifying failures. Recovery probes are limited while other traffic stays on healthy routes.", nodes: ["circuit"], edges: ["a>circuit"] },
+    { title: "Skip route B", text: "B lacks tools, so falling back to it is not safe when tool use is required.", nodes: ["b"], edges: ["filter>b"] },
+    { title: "Fall back to C", text: "C supports tools, has sufficient permissions and quota, and is in the region. Fallback changes model behavior, so C must have passed an evaluation gate.", nodes: ["c"], edges: ["filter>c"] },
+    { title: "Reserve, send, reconcile", text: "Reserve a token estimate before dispatch, then reconcile it with actual usage.", nodes: ["dispatch"], edges: ["c>dispatch"] },
+    { title: "When nothing qualifies", text: "If no route qualifies, defer or reject the request explicitly.", nodes: ["reject"], edges: ["filter>reject"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Model gateway.** A service routing model requests through policy, provider adapters and capacity controls.
+A <Term>model gateway</Term> is a service routing model requests through policy, provider adapters and capacity controls.
 
 A gateway centralizes provider compatibility, model selection, credentials, per-tenant quotas, rate limits, tracing and fallback. It accepts an internal model request contract and selects a route based on required capabilities, policy, cost and available capacity. Keep provider credentials on trusted infrastructure.
 
@@ -35,13 +76,29 @@ Rate limiting protects provider and internal budgets; circuit breakers temporari
 
 Provider A accepts 60 requests per minute and 90,000 tokens per minute. With an estimated 3,000 tokens per request, the token limit constrains steady throughput to 30 requests per minute. Fifty short requests could fit the request limit while a smaller group of long ones overloads the token budget.
 
+<Flow
+  title="Steady throughput for provider A"
+  direction="row"
+  steps={[
+    { label: "Request limit", note: "60 requests per minute." },
+    { label: "Token limit", note: "90,000 tokens per minute." },
+    { label: "Divide by request size", note: "90,000 ÷ 3,000 = 30 requests per minute." },
+    { label: "Take the minimum", note: "min(60, 30) = 30 requests per minute." }
+  ]}
+  highlight={3}
+/>
+
 Reserve an estimate before dispatch and reconcile it with actual usage. A fallback provider must support the required schema, region and permissions. Check these before ranking eligible routes by latency and price. If no route qualifies, defer or reject the request explicitly.
 
 During an outage, open the affected route’s circuit after repeated qualifying failures. Limit recovery probes while other traffic stays on healthy routes. Reserve capacity for the extra load or fallback can spread the original failure.
 
+<Callout kind="pitfall" title="Fallback can spread an outage">
+When one route fails, its traffic lands on the others. Without capacity reserved for that extra load, the fallback routes fail too.
+</Callout>
+
 ## Apply both request and token quotas
 
-Take the minimum of the request limit and token-derived capacity, and filter fallbacks by required capability.
+Take the minimum of the request limit and token-derived capacity, and filter fallbacks by required capability. The <Term>fixture</Term> checks both limits, then routes a tools request past an open circuit and a route without tools.
 
 ```python
 def steady_rpm(max_rpm, max_tpm, tokens_per_request):
@@ -62,6 +119,16 @@ assert choose_route(routes, True, "EU") == "C"
 ```
 
 <Lab id="case" lesson="D7.04" />
+
+<Cheatsheet
+  rows={[
+    ["A fallback model fails on a request that needs tools", "Filter fallbacks by required capability, schema, region and permissions before ranking."],
+    ["Token limit errors while the request rate looks fine", "Plan steady throughput as the minimum of the request limit and the token limit divided by tokens per request."],
+    ["Usage drifts away from the budget counters", "Reserve an estimate before dispatch and reconcile it with actual usage."],
+    ["A failing provider keeps receiving traffic", "Open its circuit after repeated qualifying failures and limit recovery probes."],
+    ["An outage on one route overloads the others", "Reserve capacity on fallback routes for the extra load."]
+  ]}
+/>
 
 ## Summary
 

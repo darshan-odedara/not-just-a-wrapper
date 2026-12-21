@@ -13,19 +13,69 @@ quiz: [{"question":"What does overlap increase?","options":["Duplicate stored to
 lab: {"task":"Compare three chunking strategies on a fixed corpus.","acceptance":["Hold model and retrieval budget constant.","Record recall and total stored tokens, including overlap."],"solution":"Implement fixed token windows with stride=size-overlap, a paragraph-based splitter and a parent-child variant. Preserve offsets and evaluate whether retrieved chunks contain required source spans."}
 references: [{"title":"Loading Data","url":"https://developers.llamaindex.ai/python/framework/module_guides/loading/","author":"LlamaIndex","type":"Primary source","version":"Online docs","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
+
+<KeyIdeas>
+
+- Chunking trades retrieval specificity against enough surrounding context to answer a question.
+- Overlap rescues content split at a boundary, but it stores duplicate tokens and can fill the top results with near-copies.
+- Choose a strategy by measured recall at a fixed retrieval budget, never by a universal size.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Chunking 1,000 tokens with overlap"
+  nodes={[
+    { id: "doc", label: "Document", sub: "1,000 tokens", col: 0, row: 0 },
+    { id: "params", label: "Size + overlap", sub: "200 and 50", col: 1, row: 0 },
+    { id: "slide", label: "Slide window", sub: "stride 150", col: 2, row: 0 },
+    { id: "c1", label: "Chunk 1", sub: "0 to 199: split", col: 3, row: 0 },
+    { id: "c2", label: "Chunk 2", sub: "150 to 349: whole", col: 3, row: 1 },
+    { id: "cost", label: "Stored tokens", sub: "1,300, 300 repeated", col: 2, row: 1 },
+    { id: "dedup", label: "Deduplicate", sub: "merge by offset", col: 1, row: 1 },
+    { id: "measure", label: "Measure recall", sub: "fixed budget", col: 0, row: 1 }
+  ]}
+  edges={[
+    { from: "doc", to: "params" },
+    { from: "params", to: "slide" },
+    { from: "slide", to: "c1" },
+    { from: "c1", to: "c2", label: "next start: 150" },
+    { from: "c2", to: "cost" },
+    { from: "cost", to: "dedup" },
+    { from: "dedup", to: "measure" }
+  ]}
+  steps={[
+    { title: "Start with one document", text: "The document is 1,000 tokens long. A policy clause sits at positions 180 to 220.", nodes: ["doc"] },
+    { title: "Choose size and overlap", text: "Use 200-token windows with 50 tokens of overlap. The stride is size minus overlap, so 150.", nodes: ["params"], edges: ["doc>params"] },
+    { title: "Slide the window", text: "Windows start at 0, 150, 300, 450, 600, 750 and 900. That makes seven chunks, and the last one is shorter.", nodes: ["slide"], edges: ["params>slide"] },
+    { title: "The first chunk cuts the clause", text: "Chunk 1 ends at token 199, so the clause at 180 to 220 is split across its boundary.", nodes: ["c1"], edges: ["slide>c1"] },
+    { title: "Overlap catches it in the next chunk", text: "Chunk 2 starts at 150 and runs to 349, so the whole clause fits inside it.", nodes: ["c2"], edges: ["c1>c2"] },
+    { title: "Count what overlap costs", text: "The seven chunks hold 1,300 tokens in total, 300 of them repeated. Overlap enlarges the index and consumes context.", nodes: ["cost"], edges: ["c2>cost"] },
+    { title: "Deduplicate after ranking", text: "Near-duplicate chunks can take every top slot. Merge adjacent hits by source offset, or retrieve a small child and expand it to its parent.", nodes: ["dedup"], edges: ["cost>dedup"] },
+    { title: "Measure at a fixed budget", text: "Count labeled evidence spans fully contained in some chunk, then how many distinct spans survive the final token budget. The two can move in opposite directions.", nodes: ["measure"], edges: ["dedup>measure"] }
+  ]}
+/>
 
 ## Intuition and definitions
 
 Embedding a large document as one vector can blur unrelated topics. Extremely fine fragments lose explanatory context. Chunking balances retrieval specificity against enough surrounding content to answer a question.
 
-**Chunk.** A bounded piece of source material indexed as a retrieval unit.
+Each <Term>chunk</Term> is a bounded piece of source material indexed as a retrieval unit.
 
 ## Mechanism
 
-Fixed chunking divides text into uniform token windows. Recursive chunking splits at natural separators when possible. Semantic chunking uses a content similarity threshold or boundary model. Parent-child chunking indexes small passages but returns the surrounding section. Code-aware chunking respects symbol and syntax boundaries. Store source offsets and document versions.
+Fixed chunking divides text into uniform token windows. Recursive chunking splits at natural separators when possible. Semantic chunking uses a content similarity threshold or boundary model. Parent-child chunking indexes small passages but returns the surrounding section. Code-aware chunking respects symbol and syntax boundaries. Store source offsets and document versions. They are each chunk's <Term>provenance</Term>, which lets a retrieved passage be traced back to its source.
+
+<Compare
+  title="Three families of chunking"
+  columns={[
+    { title: "Fixed windows", points: ["Uniform token windows", "Stride is size minus overlap", "Can cut a clause or definition in two"], verdict: "Simple, but blind to structure" },
+    { title: "Boundary-aware", points: ["Recursive: split at natural separators", "Semantic: similarity threshold or boundary model", "Code-aware: respect symbol and syntax boundaries"], verdict: "Prefers coherent source boundaries" },
+    { title: "Parent-child", points: ["Index small passages", "Return the surrounding section after ranking", "Small search units, larger display units"], verdict: "Precise search, coherent context" }
+  ]}
+/>
 
 ## Worked engineering example
 
@@ -34,6 +84,10 @@ A 1,000-token document split into 200-token windows with 50-token overlap has st
 ## Failure modes and production relevance
 
 Overlap increases index size, can produce duplicate results and consumes context. Deduplicate retrieved spans and prefer coherent source boundaries. Evaluate with labeled questions requiring scattered evidence, exact identifiers and long explanations. Record recall at a fixed retrieval budget.
+
+<Callout kind="pitfall" title="Overlap is not free">
+Every overlapping token is stored twice and can come back twice. Near-duplicates can crowd distinct evidence out of the top results, so deduplicate retrieved spans by source offset.
+</Callout>
 
 ## Runnable Python fixture
 
@@ -62,6 +116,16 @@ Number 12 words from 0 through 11. Length-four chunks without overlap cover 0–
 Count labeled evidence spans fully contained in at least one chunk, then count how many distinct spans survive the final token budget. Overlap can raise the first measure and lower the second if near-duplicates occupy every top slot. Merge adjacent hits by source offset or retrieve a small child and expand to its parent after ranking. Keep the original offsets when expanding.
 
 <Lab id="chunk" />
+
+<Cheatsheet
+  rows={[
+    ["Answers miss half of a clause or definition", "The span crosses a chunk boundary. Add overlap or split at natural separators, then check span containment."],
+    ["The top results are near-copies of one passage", "Deduplicate retrieved spans and merge adjacent hits by source offset."],
+    ["Retrieved passages are too short to explain anything", "Index small child passages and expand to the parent section after ranking, keeping the original offsets."],
+    ["The index holds far more tokens than the corpus", "Overlap repeats tokens. Count total stored tokens, including overlap, when comparing configurations."],
+    ["A new chunk size looks better but nobody can say why", "Compare strategies on labeled questions with the model and retrieval budget held constant, and record recall."]
+  ]}
+/>
 
 ## Summary
 

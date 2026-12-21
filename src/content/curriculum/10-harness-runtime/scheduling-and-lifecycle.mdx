@@ -13,19 +13,67 @@ quiz: [{"question":"What does lease expiry permit?","options":["Another worker t
 lab: {"task":"Implement a worker lease and cancellation with fault injection.","acceptance":["Reject stale commits and prevent duplicate logical effects."],"solution":"Persist ownership epoch and expiry, update only matching epoch, renew heartbeat and test a simulated crash/reclaim."}
 references: [{"title":"Temporal Workflow","url":"https://docs.temporal.io/workflows","author":"Temporal","type":"Primary source","version":"Rolling documentation","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- Workers lease work and heartbeat while active. When a lease expires, another worker may reclaim the work with a higher fencing token, or epoch.
+- The resource receiving a write must check the current owner and epoch, so a stale worker with a plausible result is still rejected.
+- Budgets carry across retries, waiting runs release their compute slot, and per-tenant limits stop one tenant from monopolizing the queue.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="A lease failure window, second by second"
+  nodes={[
+    { id: "claim", label: "A claims", sub: "epoch 7, 30 s lease", col: 0, row: 0 },
+    { id: "renew", label: "A renews", sub: "at 10 s, to 40 s", col: 1, row: 0 },
+    { id: "pause", label: "A pauses", sub: "at 12 s, for 35 s", col: 2, row: 0 },
+    { id: "expire", label: "Lease expires", sub: "at 40 s", col: 3, row: 0 },
+    { id: "reclaim", label: "B claims", sub: "at 41 s, epoch 8", col: 3, row: 1 },
+    { id: "wake", label: "A wakes", sub: "at 47 s, epoch 7", col: 2, row: 1 },
+    { id: "reject", label: "Commit refused", sub: "stale epoch", col: 1, row: 1 },
+    { id: "hb", label: "Renew refused", sub: "B keeps the lease", col: 2, row: 2 },
+    { id: "commit", label: "B commits", sub: "epoch 8 matches", col: 3, row: 2 }
+  ]}
+  edges={[
+    { from: "claim", to: "renew" },
+    { from: "renew", to: "pause" },
+    { from: "pause", to: "expire", label: "no renewal" },
+    { from: "expire", to: "reclaim" },
+    { from: "pause", to: "wake", label: "35 s later" },
+    { from: "wake", to: "reject", label: "commit" },
+    { from: "wake", to: "hb", label: "heartbeat" },
+    { from: "reclaim", to: "commit" }
+  ]}
+  steps={[
+    { title: "Claim the lease", text: "At second 0, worker A atomically claims the job: its worker ID, a 30-second lease expiry and an incremented fencing token, epoch 7.", nodes: ["claim"] },
+    { title: "Renew while working", text: "At second 10, A renews. Renewal succeeds only because its token still matches, and the new deadline is second 40.", nodes: ["renew"], edges: ["claim>renew"] },
+    { title: "A stalls", text: "At second 12, A pauses for 35 seconds and sends no heartbeats.", nodes: ["pause"], edges: ["renew>pause"] },
+    { title: "The lease expires", text: "With no renewal, the lease lapses at second 40. Another worker may now reclaim the work under policy.", nodes: ["expire"], edges: ["pause>expire"] },
+    { title: "B takes over with a new epoch", text: "At second 41, worker B claims the job and receives epoch 8. It reconstructs from current state and checks committed effects before repeating anything.", nodes: ["reclaim"], edges: ["expire>reclaim"] },
+    { title: "A wakes with a stale token", text: "At second 47, A wakes holding epoch 7 and a plausible result. Nothing in its own process tells it the lease is gone.", nodes: ["wake"], edges: ["pause>wake"] },
+    { title: "The store refuses the commit", text: "The state store checks both current ownership and validity. Epoch 7 is no longer current, so the write fails.", nodes: ["reject"], edges: ["wake>reject"] },
+    { title: "A late heartbeat changes nothing", text: "A heartbeat sent after losing ownership must not restore the old lease. B still owns the job.", nodes: ["hb"], edges: ["wake>hb"] },
+    { title: "Only the current owner commits", text: "B's completion write compares its token, epoch 8, and succeeds. External services without fencing need their own operation keys or reconciliation.", nodes: ["commit"], edges: ["reclaim>commit"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Lease.** Time-bounded ownership of work that a worker must renew or relinquish.
+A <Term>lease</Term> is time-bounded ownership of work that a worker must renew or relinquish.
 
 A scheduler manages queued, running, waiting, succeeded, failed and cancelled runs. Workers lease tasks and heartbeat while active. A fencing token identifies the current ownership generation, helping prevent stale workers from committing after lease expiry.
 
 ## Mechanism and worked example
 
 Worker A leases task T at epoch 1 and crashes. The lease expires; B acquires epoch 2. If A returns and attempts to write using epoch 1, the store rejects its stale fencing token. External systems without fencing require idempotency or reconciliation. Cancellation stops new work and triggers cleanup.
+
+<Callout kind="pitfall" title="The lease is only as good as the write check">
+A lease decides who should run the work, but only the resource receiving the write can enforce it. If the store does not compare the fencing token, a stale worker's commit lands.
+</Callout>
 
 ## Failure modes and production relevance
 
@@ -60,11 +108,23 @@ assert lease.may_commit("B", second)
 
 A scheduler picks eligible work using availability time, priority, tenant fairness, resource requirements and cancellation state. Distinguish admitted queue size from worker active concurrency. A run waiting for approval should usually release its compute slot while preserving durable state. Maintain model-call budget, time budget, tool count and resource bounds across retries rather than resetting them on every attempt.
 
-An example control-plane claim can atomically select a queued step, set its worker ID, lease expiry and increment fencing token. The worker periodically renews its lease only if the ownership token still matches. Completion writes must also compare that token. A database transaction protects the claim and persisted state; an external tool may separately require an idempotency key.
+An example control-plane claim can atomically select a queued step, set its worker ID, lease expiry and increment fencing token. The worker periodically renews its lease only if the ownership token still matches. Completion writes must also compare that token. Together these checks hold one <Term>invariant</Term>: only the current ownership generation can change the step's persisted state. A database transaction protects the claim and persisted state; an external tool may separately require an idempotency key.
 
 ## Failure injection and fairness
 
 Inject a worker stop after leasing, after recording intent, after remote execution and after persisting the result before acknowledgement. On reassigning expired work, the new worker reconstructs from current state, checks committed effects and avoids unnecessary repetition. If the previous worker returns before observing cancellation, its stale token prevents a local commit. A remote service without fencing must enforce operation identity or reconciliation.
+
+<Flow
+  title="Four places to stop a worker in a test"
+  direction="row"
+  steps={[
+    { label: "After leasing" },
+    { label: "After recording intent" },
+    { label: "After remote execution", note: "A remote service without fencing must enforce operation identity or reconciliation." },
+    { label: "After persisting the result", note: "Stopped before acknowledgement." }
+  ]}
+  highlight={2}
+/>
 
 A single tenant sending thousands of long-running requests can monopolize a shared queue. Per-tenant admission limits and weighted scheduling improve fairness. Monitor queue age by tenant, active leases, retry counts, cancellation latency and percentage of tasks meeting the deadline. Model and GPU capacity vary with sequence length, so use measured resource demand rather than only task counts.
 
@@ -76,9 +136,27 @@ Require the state store to check both current ownership and validity when accept
 
 Shorter leases reduce recovery delay but cause more reassignments during transient pauses. Measure renewal latency, missed heartbeats and duplicate attempts. External services need separate operation keys or their own fencing mechanism.
 
+<Compare
+  title="Choosing a lease length"
+  columns={[
+    { title: "Shorter lease", points: ["Lost work is reclaimed sooner", "More reassignments during transient pauses"], verdict: "Faster recovery, more churn" },
+    { title: "Longer lease", points: ["Fewer reassignments during transient pauses", "Lost work waits longer before it is reclaimed"], verdict: "Less churn, slower recovery" }
+  ]}
+/>
+
 <Lab id="case" lesson="D5.09" />
 
 <Lab id="lease" />
+
+<Cheatsheet
+  rows={[
+    ["Two workers both committed the same step", "Increment a fencing token on every claim and have the store reject writes with a stale epoch."],
+    ["A paused worker's heartbeat revived its old lease", "Renew only when the ownership token still matches."],
+    ["An external effect happened twice after reassignment", "Give remote operations a stable operation key, or reconcile before repeating."],
+    ["One tenant's jobs starve everyone else", "Apply per-tenant admission limits and weighted scheduling, and monitor queue age by tenant."],
+    ["Retries never run out", "Carry model-call, time, tool and resource budgets across retries instead of resetting them per attempt."]
+  ]}
+/>
 
 ## Summary
 

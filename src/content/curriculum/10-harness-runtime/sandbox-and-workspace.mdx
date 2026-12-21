@@ -13,13 +13,55 @@ quiz: [{"question":"What do containers typically share?","options":["Host kernel
 lab: {"task":"Run benign commands in an isolated local fixture and test restrictions.","acceptance":["Deny outside paths, network targets and resource limit violations."],"solution":"Use a dedicated restricted execution environment; resolve paths safely, apply OS-level enforcement and test resource/time bounds."}
 references: [{"title":"Harness engineering","url":"https://openai.com/index/harness-engineering/","author":"OpenAI","type":"Primary source","version":"2026-02-11","verifiedAt":"2026-12-19","status":"verified"},{"title":"Resource constraints","url":"https://docs.docker.com/engine/containers/resource_constraints/","author":"Docker","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- A sandbox enforces limits on resources and access. Process isolation, containers and microVMs differ in strength, and configuration decides how much any of them protects.
+- Resolve every path, including symlinks, against the workspace root before opening it. A string prefix check is not enough.
+- Every execution ends with a known status: kill the whole process group on timeout, collect only allowlisted outputs, and leave publishing to a separate decision.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="A build job in a disposable workspace"
+  nodes={[
+    { id: "ws", label: "Workspace", sub: "ephemeral", col: 0, row: 0 },
+    { id: "limits", label: "OS limits", sub: "CPU, memory, 60s", col: 1, row: 0 },
+    { id: "run", label: "Run build", sub: "nonprivileged", col: 2, row: 0 },
+    { id: "collect", label: "Collect", sub: "allowlist + size", col: 3, row: 0 },
+    { id: "publish", label: "Publish", sub: "its own approval", col: 4, row: 0 },
+    { id: "reject", label: "Reject read", sub: "../secret.txt", col: 2, row: 1 },
+    { id: "timeout", label: "Timeout", sub: "kill the group", col: 3, row: 1 },
+    { id: "cleanup", label: "Clean up", sub: "keep shared IDs", col: 4, row: 1 }
+  ]}
+  edges={[
+    { from: "ws", to: "limits" },
+    { from: "limits", to: "run" },
+    { from: "run", to: "reject", label: "path escape" },
+    { from: "run", to: "timeout", label: "past 60 s" },
+    { from: "run", to: "collect", label: "exit status" },
+    { from: "collect", to: "publish", label: "selected files" },
+    { from: "collect", to: "cleanup" },
+    { from: "timeout", to: "cleanup" }
+  ]}
+  steps={[
+    { title: "A disposable workspace", text: "The build gets an ephemeral workspace: a read-only source snapshot, a separate writable output directory and explicit mounts. Host secrets stay out of files and environment variables the job can see.", nodes: ["ws"] },
+    { title: "Enforce limits at the OS boundary", text: "A nonprivileged identity, CPU, memory and process limits, a 60-second wall deadline, a storage allowance and a network policy are enforced by the operating system.", nodes: ["limits"], edges: ["ws>limits"] },
+    { title: "Run the job", text: "The build gets source, approved dependencies provided beforehand, temporary disk and time. It has no need to publish a release.", nodes: ["run"], edges: ["limits>run"] },
+    { title: "Reject a path escape", text: "A tool asks to read ../secret.txt. The executor resolves the path, including symlinks, against the workspace root and rejects it before opening the file. A prefix string match would miss sibling directories and symlink escapes.", nodes: ["reject"], edges: ["run>reject"] },
+    { title: "Time out the whole group", text: "If the job passes 60 seconds, the worker terminates its whole process group, reports timeout as the cause and returns no artifacts.", nodes: ["timeout"], edges: ["run>timeout"] },
+    { title: "Collect only what was selected", text: "On success, with a known exit status and bounded output, only allowlisted files under the size limit are kept: dist.whl stays, secret.env does not. The kept bytes are still untrusted.", nodes: ["collect"], edges: ["run>collect"] },
+    { title: "Clean up, but keep shared artifacts", text: "Transient resources are released after success, timeout or cancellation. Shared artifacts survive, because ownership is tracked by immutable IDs, not by workspace paths.", nodes: ["cleanup"], edges: ["collect>cleanup", "timeout>cleanup"] },
+    { title: "Publish as a separate decision", text: "Release is its own step. It evaluates approval and provenance before granting access to the release destination.", nodes: ["publish"], edges: ["collect>publish"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Sandbox.** Enforced limits on an execution environment's resources and access.
+A <Term>sandbox</Term> enforces limits on an execution environment's resources and access.
 
 Tool execution can run code or commands with side effects. Process isolation, containers and microVMs provide different isolation properties. Containers usually share a host kernel; stronger boundaries may use virtualized kernels. Security depends on configuration, host exposure and threat model.
 
@@ -35,19 +77,32 @@ A tool proposes reading ../secret.txt from a workspace root. The executor resolv
 
 Process-level isolation separates address spaces but may leave filesystem, network and OS credentials shared. Containers restrict namespaces and resources; misconfigured mounts or privileged capabilities can remove those restrictions. MicroVMs add a virtualized boundary, but still need credential, storage, orchestration and networking controls. Choose the boundary to match whether the code is trusted, untrusted or potentially adversarial.
 
+<Compare
+  title="Three isolation boundaries"
+  columns={[
+    { title: "Process isolation", points: ["Separates address spaces", "May leave filesystem, network and OS credentials shared"], verdict: "Memory is separate, other access may not be" },
+    { title: "Containers", points: ["Restrict namespaces and resources", "Usually share the host kernel", "Misconfigured mounts or privileged capabilities remove the restrictions"], verdict: "Only as strong as their configuration" },
+    { title: "MicroVMs", points: ["Add a virtualized boundary", "Still need credential, storage, orchestration and networking controls"], verdict: "Stronger boundary, same other controls" }
+  ]}
+/>
+
 At the API boundary, declare allowed workspace roots and command capability. At the OS boundary, enforce identity, mounts, read/write access, CPU/memory/process limits, timeouts and network policy. Avoid placing secrets in files or environment variables visible to arbitrary child processes. Use isolated, ephemeral inputs and collect only intended artifacts. If the process can spawn descendants, cancellation must terminate or contain the whole execution group.
 
 ## Verification and cleanup
 
 Test a read of a known workspace fixture, an attempted traversal, a symlink reference outside the root, oversized output and a task exceeding a synthetic deadline. A path normalization helper can catch mistakes but should not substitute for the operating system's enforced access rules. Handle Windows and POSIX path semantics explicitly, especially case sensitivity, reparse points and device paths.
 
-A successful execution ends with known exit status, bounded stdout/stderr and declared artifacts. A timed-out execution records an explicit incomplete result and performs cleanup. Shared artifacts should not be deleted during cleanup simply because a temporary work directory references them. Track artifact ownership and immutable IDs separately from disposable workspace paths.
+A successful execution ends with known exit status, bounded stdout/stderr and declared artifacts. A timed-out execution records an explicit incomplete result and performs cleanup. Make this an <Term>invariant</Term> of the executor: no execution ends without either a known exit status or an explicit incomplete result. Shared artifacts should not be deleted during cleanup simply because a temporary work directory references them. Track artifact ownership and immutable IDs separately from disposable workspace paths.
 
 ## Separate build outputs from publication authority
 
 An automated build needs source, dependencies, temporary disk and time. It typically has no need to publish a release. Use a disposable workspace with a read-only source snapshot and a separate writable output directory. Provide approved dependencies before execution where feasible.
 
 Give the job a 60-second wall deadline and a storage allowance. Test a benign fixture that exceeds each limit independently. Verify the worker terminates its process group, reports the correct cause and releases the workspace. A timeout returned to the caller is insufficient if the process keeps consuming resources.
+
+<Callout kind="pitfall" title="A timeout message is not a stopped process">
+If the job can spawn descendants, killing only the parent leaves them running. Terminate or contain the whole process group, then confirm the workspace was released.
+</Callout>
 
 Collect only explicitly selected output files after checking location, type and size. Treat output bytes as untrusted. A separate publication step can evaluate approval and provenance before granting access to the release destination.
 
@@ -73,6 +128,16 @@ assert collect_outputs({"dist.whl": 500}, {"dist.whl"}, 1000, 61, 60)["status"] 
 ```
 
 <Lab id="case" lesson="D5.04" />
+
+<Cheatsheet
+  rows={[
+    ["A tool read a file outside the workspace", "Resolve paths and symlinks against the root before opening, and rely on OS-enforced access rules rather than string prefixes."],
+    ["A timed-out job keeps using CPU", "Terminate the whole process group, record an explicit timeout and release the workspace."],
+    ["A secret file appeared in the build outputs", "Collect only allowlisted files after checking location, type and size."],
+    ["Cleanup deleted an artifact another run needed", "Track artifact ownership by immutable IDs, separate from disposable workspace paths."],
+    ["A build job was able to publish a release", "Keep publication as a separate step that checks approval and provenance."]
+  ]}
+/>
 
 ## Summary
 

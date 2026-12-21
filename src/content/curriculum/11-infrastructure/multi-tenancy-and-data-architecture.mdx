@@ -13,13 +13,54 @@ quiz: [{"question":"Where must tenant scope apply?","options":["State, retrieval
 lab: {"task":"Test cross-tenant access denial and deletion cascade in a synthetic database.","acceptance":["Prove unauthorized rows, artifact URLs and retrieval records are unavailable."],"solution":"Use composite tenant/resource keys and RLS policies with scoped roles, plus integration tests covering reads, writes and deletion."}
 references: [{"title":"Row Security Policies","url":"https://www.postgresql.org/docs/19/ddl-rowsecurity.html","author":"PostgreSQL","type":"Primary source","version":"19","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- Derive tenant scope from the authenticated request and apply it to every store: rows, caches, artifact paths and retrieval.
+- Row-level security is one layer. Test it with the application role, for writes as well as reads, and with alternating tenants on one pooled connection.
+- Isolation covers capacity too: a per-tenant ceiling stops one busy tenant from taking every worker slot.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="One tenant scope, applied to every store"
+  nodes={[
+    { id: "slots", label: "Worker slots", sub: "cap 6 of 10", col: 1, row: 0 },
+    { id: "req", label: "Request", sub: "authenticated as A", col: 0, row: 1 },
+    { id: "scope", label: "Tenant scope", sub: "from identity", col: 1, row: 1 },
+    { id: "storage", label: "Artifact store", sub: "tenant in path", col: 1, row: 2 },
+    { id: "deletion", label: "Deletion", sub: "rows to caches", col: 0, row: 2 },
+    { id: "db", label: "Database", sub: "row policy", col: 2, row: 0 },
+    { id: "cache", label: "Object cache", sub: "key (A, 42)", col: 2, row: 1 },
+    { id: "vector", label: "Vector search", sub: "tenant filter", col: 2, row: 2 }
+  ]}
+  edges={[
+    { from: "req", to: "scope" },
+    { from: "scope", to: "db", label: "tenant_id" },
+    { from: "scope", to: "cache", label: "cache key" },
+    { from: "scope", to: "vector", label: "filter" },
+    { from: "scope", to: "storage", label: "path" },
+    { from: "scope", to: "slots", label: "ceiling" },
+    { from: "scope", to: "deletion", label: "retention" }
+  ]}
+  steps={[
+    { title: "Authenticate the request", text: "A request arrives authenticated for tenant A. Scope is derived from that authenticated request, not from anything the request asks for.", nodes: ["req"] },
+    { title: "Derive the tenant scope", text: "A trusted identity mapping turns the authenticated request into tenant A. Every store below receives this scope.", nodes: ["scope"], edges: ["req>scope"] },
+    { title: "The database checks tenant_id", text: "A asks for run B-123, which belongs to B. The row policy checks tenant_id and returns no row. Test it with the application role, because owners normally bypass row security.", nodes: ["db"], edges: ["scope>db"] },
+    { title: "Cache keys carry the tenant", text: "Tenant A and tenant B both have a document 42. A cache keyed by 42 alone could hand A the wrong document, so the key includes the tenant.", nodes: ["cache"], edges: ["scope>cache"] },
+    { title: "Vector search filters by tenant", text: "Retrieval restricts candidates to tenant A, and its results are cached by tenant too.", nodes: ["vector"], edges: ["scope>vector"] },
+    { title: "Storage paths include the tenant", text: "Artifact paths include tenant scope, and object storage references are authorized before retrieval.", nodes: ["storage"], edges: ["scope>storage"] },
+    { title: "Capacity is isolated too", text: "With ten worker slots and a per-tenant ceiling of six, one busy tenant cannot take every slot.", nodes: ["slots"], edges: ["scope>slots"] },
+    { title: "Deletion follows the same map", text: "Retention and deletion cover relational rows, embeddings, artifacts and caches.", nodes: ["deletion"], edges: ["scope>deletion"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Tenant isolation.** Preventing one organization's data or resource access from crossing into another scope.
+<Term>Tenant isolation</Term> prevents one organization's data or resource access from crossing into another scope.
 
 Data architecture must scope runs, messages, artifacts, indexes, cache keys and usage to authenticated tenants. Database row-level security can enforce allowed rows using access policies; application-level checks and separate credentials complement it. Object storage references require authorization before retrieval.
 
@@ -35,13 +76,25 @@ Use tenant-scoped unique constraints and quotas to reduce noisy-neighbor effects
 
 Tenant A and tenant B both have document 42. A database lookup scoped by tenant and ID can still leak a result if the object cache uses only 42. Include tenant and relevant access scope in cache keys, storage paths and retrieval filters. Derive scope from the authenticated request.
 
+<Compare
+  title="Two cache keys for document 42"
+  columns={[
+    { title: "Key: 42", points: ["A stores “alpha”, B stores “beta”", "Both land on the same cache entry", "The database lookup was scoped, the cache was not"], verdict: "One tenant can be served the other’s document", tone: "bad" },
+    { title: "Key: (tenant, 42)", points: ["A reads “alpha”, B reads “beta”", "Tenant C reads nothing", "Tenant comes from the authenticated request"], verdict: "Colliding IDs stay separate", tone: "good" }
+  ]}
+/>
+
 In PostgreSQL, test row policies using the application role. Owners normally bypass row security unless forced, and privileged roles have special behavior. Exercise insert and update policies as well as reads. With a connection pool, keep request-specific settings transaction-local and test alternating tenants on one connection.
+
+<Callout kind="pitfall" title="Owners bypass row security">
+In PostgreSQL, table owners normally bypass row security unless it is forced. A policy tested as the owner proves nothing, so test with the application role.
+</Callout>
 
 Isolation also concerns capacity. With ten worker slots and a per-tenant ceiling of six, one busy tenant cannot consume all slots. Decide whether idle capacity may be borrowed and how quickly it must be returned.
 
 ## Prevent colliding IDs across tenants
 
-Include tenant scope in cache keys and enforce per-tenant slot caps.
+Include tenant scope in cache keys and enforce per-tenant slot caps. The <Term>fixture</Term> stores document 42 for two tenants and checks that each reads only its own copy.
 
 ```python
 cache = {}
@@ -59,6 +112,16 @@ assert get_doc("C", 42) is None
 ```
 
 <Lab id="case" lesson="D7.07" />
+
+<Cheatsheet
+  rows={[
+    ["A tenant sees another tenant’s document with the same ID", "Include tenant and access scope in cache keys, storage paths and retrieval filters."],
+    ["Row policies pass tests but leak in production", "Test policies with the application role, since owners normally bypass row security unless forced."],
+    ["A request sees the previous tenant’s data on a pooled connection", "Keep request-specific settings transaction-local and test alternating tenants on one connection."],
+    ["One busy tenant starves the others", "Set a per-tenant ceiling on worker slots and decide how borrowed capacity is returned."],
+    ["Deleted tenant data still turns up in search", "Apply retention and deletion across relational rows, embeddings, artifacts and caches."]
+  ]}
+/>
 
 ## Summary
 

@@ -13,19 +13,62 @@ quiz: [{"question":"What should an agent grader inspect?","options":["Actual out
 lab: {"task":"Create ten tasks and deterministic graders with synthetic state.","acceptance":["Grade actual effects and terminal states; reproduce runs from fixture IDs."],"solution":"Define a fixture and grader interface; reset environment per trial and aggregate pass counts, failure types, latency and tool calls."}
 references: [{"title":"Demystifying evals for AI agents","url":"https://www.anthropic.com/research/demystifying-evals-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2026-01-09","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- An evaluation defines a task, a trial that runs it under one configuration, a trace of the actions and a grader that measures the outcome.
+- Grade the actual final state. A persuasive final message earns no credit when the expected effect is missing.
+- Check the grader on known good and bad states before comparing systems, and reset the environment between trials.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Grading one trial of the ticket task"
+  nodes={[
+    { id: "task", label: "Define task", sub: "1 ticket, order 17", col: 0, row: 0 },
+    { id: "fixture", label: "Reset fixture", sub: "empty ticket table", col: 1, row: 0 },
+    { id: "trial", label: "Run trial", sub: "fixed config", col: 2, row: 0 },
+    { id: "state", label: "Final state", sub: "the ticket table", col: 3, row: 0 },
+    { id: "trace", label: "Keep trace", sub: "for diagnosis", col: 2, row: 1 },
+    { id: "grader", label: "Grader", sub: "queries the table", col: 3, row: 1 },
+    { id: "fail", label: "Fail", sub: "empty or duplicate", col: 2, row: 2 },
+    { id: "pass", label: "Pass", sub: "one correct row", col: 3, row: 2 }
+  ]}
+  edges={[
+    { from: "task", to: "fixture" },
+    { from: "fixture", to: "trial" },
+    { from: "trial", to: "state" },
+    { from: "trial", to: "trace" },
+    { from: "state", to: "grader" },
+    { from: "grader", to: "pass", label: "all checks hold" },
+    { from: "grader", to: "fail", label: "any check fails" }
+  ]}
+  steps={[
+    { title: "Define the task", text: "The task is to create exactly one ticket for order 17. It fixes the inputs and the goal, so the expected result is known before any run.", nodes: ["task"] },
+    { title: "Reset the fixture", text: "Every trial starts from the same state: an empty ticket table. Without a reset, a ticket left by an earlier successful trial can make a failed agent look effective.", nodes: ["fixture"], edges: ["task>fixture"] },
+    { title: "Run one trial", text: "A trial is one execution of the task under a fixed configuration. What is evaluated is the whole agent system: the model plus prompts, tools, state and runtime.", nodes: ["trial"], edges: ["fixture>trial"] },
+    { title: "Keep the trace", text: "The trace records the actions the agent took. It is not the score, but it explains failures, for example a timeout followed by reconciliation.", nodes: ["trace"], edges: ["trial>trace"] },
+    { title: "Read the final state", text: "The grader does not trust the agent's final message. It looks at the ticket table the trial left behind.", nodes: ["state"], edges: ["trial>state"] },
+    { title: "Grade the table", text: "The grader queries the final table and checks the order, tenant, count and required fields.", nodes: ["grader"], edges: ["state>grader"] },
+    { title: "Pass on one correct row", text: "The trial passes only when the table holds exactly one correct ticket for order 17.", nodes: ["pass"], edges: ["grader>pass"] },
+    { title: "Fail on anything else", text: "A persuasive final message with an empty table fails. So does a correct row plus a duplicate.", nodes: ["fail"], edges: ["grader>fail"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Grader.** A test or assessment that maps an observed outcome to an evaluation result.
-
-An evaluation defines a task, expected behavior, environment, trial, trace and outcome. A task specifies inputs and goals; a trial executes a specific configuration; the trace records actions; the grader measures outcome. An agent system evaluation covers the model plus prompts, tools, state and runtime.
+An evaluation defines a task, expected behavior, environment, trial, trace and outcome. A task specifies inputs and goals; a trial executes a specific configuration; the trace records actions; the <Term>grader</Term> measures outcome. An agent system evaluation covers the model plus prompts, tools, state and runtime.
 
 ## Mechanism and worked example
 
-For a calculator agent, fixtures include valid addition, malformed arguments and an unreachable goal. Graders compare final output, denied unsafe actions and termination under step budget. An answer saying “done” without the expected result fails. Repeat tasks with fixed configurations and independent environment resets.
+For a calculator agent, <Term term="Fixture">fixtures</Term> include valid addition, malformed arguments and an unreachable goal. Graders compare final output, denied unsafe actions and termination under step budget. An answer saying “done” without the expected result fails. Repeat tasks with fixed configurations and independent environment resets.
+
+<Callout kind="pitfall" title="“Done” is not a result">
+An agent's claim of success is not evidence of success. Grade the actual effects and terminal state, and give no credit when the expected result is missing.
+</Callout>
 
 ## Failure modes and production relevance
 
@@ -52,9 +95,31 @@ Define the task as creating exactly one ticket for order 17. The fixture starts 
 
 Run the grader against deliberately constructed good, missing, duplicate and wrong-tenant states before using it to compare systems. Reset the environment between trials. A previous successful trial can make a failed agent appear effective if its ticket remains visible.
 
+<Flow
+  title="Test the grader before you trust it"
+  direction="row"
+  steps={[
+    { label: "Construct known states", note: "Good, missing, duplicate and wrong tenant." },
+    { label: "Run the grader on each", note: "Same query as in a real trial." },
+    { label: "Only the good state passes", note: "Any other pass is a grader bug." },
+    { label: "Then compare systems", note: "With resets between trials." }
+  ]}
+  highlight={2}
+/>
+
 Keep the trace for diagnosis. A timeout followed by reconciliation can satisfy the same outcome as a direct success. Report recovery rate and cost separately from task completion.
 
 <Lab id="case" lesson="D8.01" />
+
+<Cheatsheet
+  rows={[
+    ["The agent says “done” but nothing changed", "Grade the final environment state, not the final message. Claimed success earns no credit."],
+    ["A failed agent scores a pass", "Reset the environment between trials. A ticket left by an earlier trial can look like this trial's success."],
+    ["A duplicate or wrong-tenant row passes", "Run the grader on constructed good, missing, duplicate and wrong-tenant states before comparing systems."],
+    ["Holdout scores look too good", "Do not use training or prompt-tuning examples as your only holdout. Keep versioned fixture definitions."],
+    ["A recovered timeout looks like a clean success", "Keep the trace, and report recovery rate and cost separately from task completion."]
+  ]}
+/>
 
 ## Summary
 

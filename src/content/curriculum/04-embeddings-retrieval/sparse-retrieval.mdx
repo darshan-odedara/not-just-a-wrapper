@@ -13,15 +13,54 @@ quiz: [{"question":"What does an inverted index map?","options":["Terms to posti
 lab: {"task":"Implement or use BM25 and test exact identifiers.","acceptance":["Show postings and score decomposition.","Test rare terms, repeated terms and long documents."],"solution":"Build a term frequency map and document frequency map. Apply the IDF and BM25 multipliers using corpus average length, then sort scores. Include an exact code identifier fixture."}
 references: [{"title":"Similarity settings","url":"https://www.elastic.co/docs/reference/elasticsearch/index-settings/similarity","author":"Elastic","type":"Primary source","version":"Online reference","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- An inverted index maps each term to postings of document IDs and frequencies, so search never scans documents that lack the term.
+- BM25 rewards rare terms, saturates repeated ones and adjusts for document length, governed by k1 and b.
+- The analyzer decides what can match exactly. An identifier split into common pieces cannot be recovered by tuning weights.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Ranking “cache miss” with BM25"
+  nodes={[
+    { id: "docs", label: "Three titles", sub: "docs 1, 2, 3", col: 0, row: 0 },
+    { id: "analyze", label: "Analyze", sub: "case, stemming", col: 1, row: 0 },
+    { id: "post", label: "Postings", sub: "cache: (1,1) (2,2)", col: 2, row: 0 },
+    { id: "lookup", label: "Query lookup", sub: "“cache miss”", col: 3, row: 0 },
+    { id: "idf", label: "Rarity (IDF)", sub: "miss: 1 doc only", col: 3, row: 1 },
+    { id: "tf", label: "Saturate counts", sub: "toward k1 + 1", col: 2, row: 1 },
+    { id: "len", label: "Length norm", sub: "b and avgdl", col: 1, row: 1 },
+    { id: "rank", label: "Sum and rank", sub: "doc 1 first", col: 0, row: 1 }
+  ]}
+  edges={[
+    { from: "docs", to: "analyze" },
+    { from: "analyze", to: "post" },
+    { from: "post", to: "lookup" },
+    { from: "lookup", to: "idf" },
+    { from: "idf", to: "tf" },
+    { from: "tf", to: "len" },
+    { from: "len", to: "rank" }
+  ]}
+  steps={[
+    { title: "Index three titles", text: "Document 1 is “cache miss”, document 2 is “cache cache hit” and document 3 is “network fault”.", nodes: ["docs"] },
+    { title: "Analyze into terms", text: "The analyzer decides case, punctuation, stemming and how identifiers split. Whatever it produces is all that can ever match.", nodes: ["analyze"], edges: ["docs>analyze"] },
+    { title: "Build the postings", text: "Each term maps to (document ID, frequency) pairs. Cache has (1,1) and (2,2). Miss has only (1,1).", nodes: ["post"], edges: ["analyze>post"] },
+    { title: "Look up the query terms", text: "The query “cache miss” reads only the postings for cache and miss. Document 3 is never examined.", nodes: ["lookup"], edges: ["post>lookup"] },
+    { title: "Weight terms by rarity", text: "IDF grows as fewer documents contain a term. Miss appears in one document and cache in two, so miss counts for more.", nodes: ["idf"], edges: ["lookup>idf"] },
+    { title: "Saturate repeated terms", text: "Document 2 has cache twice. BM25 lets repetition raise the term multiplier only toward k1 + 1, never without bound.", nodes: ["tf"], edges: ["idf>tf"] },
+    { title: "Adjust for document length", text: "With b above zero, a document longer than the corpus average gets a smaller contribution for the same frequency.", nodes: ["len"], edges: ["tf>len"] },
+    { title: "Sum and rank", text: "Sum each document's per-term scores. The rare term moves document 1 above document 2, despite its smaller cache count.", nodes: ["rank"], edges: ["len>rank"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-Lexical retrieval finds documents containing query terms. It is especially effective for exact API names, error codes and IDs. Instead of examining every document, an inverted index maps a term to a list of document IDs and frequencies.
-
-**Inverted index.** A mapping from indexed terms to matching document postings.
+Lexical retrieval finds documents containing query terms. It is especially effective for exact API names, error codes and IDs. Instead of examining every document, an <Term>inverted index</Term> maps a term to a list of document IDs and frequencies. Because every posting names a document ID, each hit can be traced back to its source, its <Term>provenance</Term>.
 
 ## Mechanism
 
@@ -31,9 +70,25 @@ TF-IDF combines term occurrence in a document with rarity across the corpus. BM2
 
 With N=100, df=5, IDF is log(1+95.5/5.5)≈2.91. A term appearing twice in an average-length document with k1=1.2 and b=0.75 gets multiplier 2*2.2/(2+1.2)=1.375, for about 4.00. Repeating the term 100 times increases the multiplier only toward 2.2.
 
+<Flow
+  title="One BM25 term, worked through"
+  steps={[
+    { label: "Rarity", note: "N=100 and df=5 give an IDF of about 2.91." },
+    { label: "Frequency", note: "f=2 in an average-length document, with k1=1.2 and b=0.75." },
+    { label: "Term multiplier", note: "2 × 2.2 / (2 + 1.2) = 1.375." },
+    { label: "Term score", note: "2.91 × 1.375 is about 4.00." },
+    { label: "Saturation", note: "Even 100 repeats push the multiplier only toward 2.2." }
+  ]}
+  highlight={4}
+/>
+
 ## Failure modes and production relevance
 
 Token analysis affects case, punctuation, stemming and identifiers. A field containing exact request IDs may require a keyword index rather than a standard text analyzer. Measure selected relevance metrics and avoid using raw scores from different indexes as directly comparable probabilities.
+
+<Callout kind="pitfall" title="Weights cannot restore a lost identifier">
+If the analyzer splits an error identifier into common pieces, no amount of BM25 tuning restores the exact match. Keep a separate exact field for identifiers.
+</Callout>
 
 ## Runnable Python fixture
 
@@ -69,6 +124,16 @@ Index three titles “cache miss”, “cache cache hit” and “network fault�
 Hold frequency fixed and append unrelated text to document 1. With positive length normalization its score contribution can shrink. Set b to zero to isolate that effect. Recompute the corpus average whenever you change lengths. If an error identifier is split into common pieces by the analyzer, no amount of weight tuning restores the lost exact match. Preserve a separate exact field.
 
 <Lab id="rank" />
+
+<Cheatsheet
+  rows={[
+    ["Searching an error code returns unrelated documents", "The analyzer may be splitting the identifier. Index it in a separate exact or keyword field."],
+    ["Long documents rank lower than expected", "Length normalization is at work. Set b to zero to isolate the effect before tuning it."],
+    ["Scores drift after documents are added or edited", "Recompute the corpus average length whenever document lengths change."],
+    ["Lexical and vector scores are merged by raw value", "Raw scores from different indexes are not comparable probabilities. Compare measured relevance metrics instead."],
+    ["Tuning k1 and b does not fix a bad ranking", "Inspect tokenization, postings and length statistics first."]
+  ]}
+/>
 
 ## Summary
 

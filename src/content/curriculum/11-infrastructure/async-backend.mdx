@@ -13,13 +13,50 @@ quiz: [{"question":"What does await permit?","options":["Cooperative scheduling 
 lab: {"task":"Implement bounded concurrent requests and cancellation tests.","acceptance":["Assert active work never exceeds the configured limit and cleanup happens on cancellation."],"solution":"Use asyncio.TaskGroup, a semaphore and asyncio.timeout around fake I/O; inject a failure and verify sibling cancellation and resource cleanup."}
 references: [{"title":"Coroutines and tasks","url":"https://docs.python.org/3/library/asyncio-task.html","author":"Python","type":"Primary source","version":"3.15.3","verifiedAt":"2026-12-19","status":"verified"},{"title":"Resource constraints","url":"https://docs.docker.com/engine/containers/resource_constraints/","author":"Docker","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- Coroutines yield at await points, so I/O waits overlap. Blocking or CPU-heavy calls stall every other coroutine on the loop.
+- Bound concurrency with a semaphore or bounded queue, and bound the waiting queue as carefully as active work.
+- Cancellation must release permits and leave no child task running without an owner.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Ten requests through two permits"
+  nodes={[
+    { id: "requests", label: "Ten requests", sub: "200 ms wait each", col: 0, row: 0 },
+    { id: "admit", label: "Admission", sub: "before accepting", col: 1, row: 0 },
+    { id: "sem", label: "Semaphore", sub: "2 permits", col: 2, row: 0 },
+    { id: "active", label: "Await I/O", sub: "loop runs others", col: 3, row: 0 },
+    { id: "release", label: "Release", sub: "in cleanup", col: 3, row: 1 },
+    { id: "queue", label: "Waiting queue", sub: "bounded, aged", col: 2, row: 1 }
+  ]}
+  edges={[
+    { from: "requests", to: "admit" },
+    { from: "admit", to: "sem" },
+    { from: "sem", to: "active", label: "permit" },
+    { from: "sem", to: "queue", label: "no permit" },
+    { from: "active", to: "release" },
+    { from: "release", to: "sem", label: "next one" }
+  ]}
+  steps={[
+    { title: "Ten requests arrive", text: "Each request waits 200 ms on I/O. Processed one after another, they take roughly 2 s.", nodes: ["requests"] },
+    { title: "Decide admission first", text: "Admission decisions are applied before excess work is accepted, so the backlog cannot grow without limit.", nodes: ["admit"], edges: ["requests>admit"] },
+    { title: "Take a permit", text: "A semaphore with 2 permits bounds active work. Instead of one unbounded task per item, at most two requests hold a permit at once.", nodes: ["sem"], edges: ["admit>sem"] },
+    { title: "The rest wait in line", text: "Requests without a permit wait. Bound this queue too, and measure how long work has been waiting in it.", nodes: ["queue"], edges: ["sem>queue"] },
+    { title: "Await yields the loop", text: "An active request awaits its I/O. While it waits, the event loop runs other coroutines, so the waits overlap.", nodes: ["active"], edges: ["sem>active"] },
+    { title: "Release in cleanup", text: "When the wait ends, or the request is cancelled, the permit is released in cleanup and the next waiting request takes it.", nodes: ["release", "sem"], edges: ["active>release", "release>sem"] },
+    { title: "Five waves, about 1 s", text: "With 2 permits, ten requests run in five waves and take roughly 1 s with no overhead. A limit of ten takes 200 ms, but may exceed upstream capacity.", nodes: ["sem", "active"], edges: ["sem>active"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Backpressure.** A mechanism that limits incoming work to the ability of consumers to process it.
+<Term>Backpressure</Term> is a mechanism that limits incoming work to the ability of consumers to process it.
 
 An asynchronous Python event loop schedules coroutines that cooperatively yield at await points. I/O waits can overlap; CPU-heavy or blocking synchronous operations can stall other coroutines. A FastAPI handler can await model API and database operations without dedicating one blocking thread per request. Use bounded concurrency instead of launching an unbounded task per item.
 
@@ -33,7 +70,9 @@ Cancel child tasks when parent scope ends, handle task exceptions, and isolate C
 
 ## Runnable Python fixture
 
-Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the <Term>fixture</Term>.
+
+It replaces real I/O with a 10 ms sleep, so the check that no more than two requests are ever active is repeatable.
 
 ```python
 import asyncio
@@ -65,11 +104,33 @@ asyncio.run(demo())
 
 Three independent reads each spend 10 ms preparing a request and 90 ms waiting. A blocking implementation holds the event loop for 300 ms. With cooperative asynchronous waits, the first request starts waiting at 10 ms, the second at 20 and the third at 30. Ignoring response processing, they finish around 100, 110 and 120 ms.
 
+<Compare
+  title="Three reads: 10 ms of preparation, 90 ms of waiting each"
+  columns={[
+    { title: "Blocking calls", points: ["Each read holds the event loop for its whole 100 ms", "The loop is held for 300 ms", "Other coroutines stall meanwhile"], verdict: "Waits add up one after another", tone: "bad" },
+    { title: "Cooperative awaits", points: ["Each read yields once its request is prepared", "Waits start at 10, 20 and 30 ms", "Reads finish around 100, 110 and 120 ms"], verdict: "Waits overlap on one loop", tone: "good" }
+  ]}
+/>
+
 Declaring an endpoint async does not turn a blocking library call into a cooperative wait. Use an asynchronous client or a bounded worker pool for blocking I/O. Moving work to threads shifts the queue, so limit admitted work and measure queue age.
+
+<Callout kind="pitfall" title="An async signature does not make a call cooperative">
+A blocking library call inside an async endpoint still holds the event loop. Switch to an asynchronous client, or send the call to a bounded worker pool.
+</Callout>
 
 Test cancellation while waiting for capacity and while a request is active. Release permits in cleanup and verify no child task survives the request unless durable ownership was transferred.
 
 <Lab id="case" lesson="D7.01" />
+
+<Cheatsheet
+  rows={[
+    ["One slow handler delays every request", "Find blocking or CPU-heavy calls on the event loop. Use an async client, a bounded worker pool or process isolation."],
+    ["The upstream service rejects bursts", "Bound active requests with a semaphore or bounded queue instead of one task per item."],
+    ["Latency grows while active requests stay flat", "Measure queue age and bound the waiting queue, not only active work."],
+    ["Tasks keep running after the request ends", "Cancel child tasks when the parent scope ends, and release permits in cleanup."],
+    ["Moving work to threads did not help", "Threads shift the queue. Limit admitted work and measure queue age."]
+  ]}
+/>
 
 ## Summary
 

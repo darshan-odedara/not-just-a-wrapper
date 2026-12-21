@@ -13,9 +13,52 @@ quiz: [{"question":"Is a streamed text fragment valid JSON automatically?","opti
 lab: {"task":"Implement an adapter consuming mock SSE events with fragmented JSON.","acceptance":["Test split boundaries, incomplete streams, error events and cancellation.","Validate final output before use."],"solution":"Use an incremental UTF-8 decoder, buffer until complete SSE records, decode provider event payloads and maintain an explicit running/completed/failed/cancelled state. Never commit output from an incomplete stream."}
 references: [{"title":"Streaming API responses","url":"https://developers.openai.com/api/docs/guides/streaming-responses","author":"OpenAI","type":"Primary source","version":"Responses API, rolling","verifiedAt":"2026-12-19","status":"verified"},{"title":"Using server-sent events","url":"https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events","author":"MDN contributors","type":"Primary source","version":"Living documentation","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
+
+<KeyIdeas>
+
+- A network chunk, an SSE event and a generated token are three different units. Decode and frame the bytes before parsing anything.
+- Only a terminal success event, followed by validation, makes a response final. Everything before it is provisional.
+- Map every ending explicitly, from normal stop to cancellation. Dropping the connection does not always stop server-side work.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="From bytes to a committed answer"
+  nodes={[
+    { id: "bytes", label: "Byte chunks", sub: "arbitrary splits", col: 0, row: 0 },
+    { id: "utf8", label: "UTF-8 decoder", sub: "incremental", col: 1, row: 0 },
+    { id: "sse", label: "SSE framing", sub: "blank line = event", col: 2, row: 0 },
+    { id: "payload", label: "Provider event", sub: "typed payload", col: 3, row: 0 },
+    { id: "accum", label: "Accumulate", sub: "“Hel” + “lo”", col: 3, row: 1 },
+    { id: "terminal", label: "Terminal?", sub: "completed or error", col: 2, row: 1 },
+    { id: "validate", label: "Validate", sub: "final output", col: 1, row: 1 },
+    { id: "commit", label: "Commit", sub: "persist “Hello”", col: 0, row: 1 },
+    { id: "cut", label: "Interrupted", sub: "keep for diagnosis", col: 2, row: 2 }
+  ]}
+  edges={[
+    { from: "bytes", to: "utf8" },
+    { from: "utf8", to: "sse" },
+    { from: "sse", to: "payload" },
+    { from: "payload", to: "accum", label: "delta" },
+    { from: "accum", to: "terminal" },
+    { from: "terminal", to: "validate", label: "completed" },
+    { from: "validate", to: "commit" },
+    { from: "terminal", to: "cut", label: "ended early" }
+  ]}
+  steps={[
+    { title: "Bytes arrive in arbitrary chunks", text: "A network read can end halfway through the UTF-8 encoding of a character. The next read can hold the rest of it plus parts of two events.", nodes: ["bytes"] },
+    { title: "Decode UTF-8 incrementally", text: "An incremental decoder holds an incomplete character until its remaining bytes arrive, so no character is split or garbled.", nodes: ["utf8"], edges: ["bytes>utf8"] },
+    { title: "Frame SSE events", text: "Buffer lines until a blank line dispatches the event. Fields such as event, data and id describe it, and multiple data lines are joined by newlines.", nodes: ["sse"], edges: ["utf8>sse"] },
+    { title: "Decode the provider event", text: "The data becomes a typed event: a text delta, a function-argument delta, a terminal status or an error.", nodes: ["payload"], edges: ["sse>payload"] },
+    { title: "Accumulate deltas", text: "The text fragments “Hel” and “lo” arrive. The browser may show “Hel” at once and update to “Hello”. Accumulate by item and call identity.", nodes: ["accum"], edges: ["payload>accum"] },
+    { title: "Wait for a terminal event", text: "A terminal success event completes the response, and an error event fails it. Until then the text is provisional.", nodes: ["terminal"], edges: ["accum>terminal"] },
+    { title: "Validate, then commit", text: "Validate the final output before use, then persist “Hello” to the conversation history.", nodes: ["validate", "commit"], edges: ["terminal>validate", "validate>commit"] },
+    { title: "When the stream ends early", text: "If the connection drops after “Hel”, the state is interrupted. Record the partial response and trace IDs for diagnosis, but never store “Hel” as a completed answer.", nodes: ["cut"], edges: ["terminal>cut"] }
+  ]}
+/>
 
 ## Model request boundaries
 
@@ -25,13 +68,28 @@ A request can end through normal stop, maximum output budget, refusal, invalid s
 
 ## Streaming transport
 
-Server-sent events transport UTF-8 lines over HTTP using the text/event-stream format. Fields such as event, data and id describe an event. A blank line dispatches the accumulated event. Multiple data lines are joined by newlines. Byte chunks delivered by a TCP connection or browser fetch reader have arbitrary boundaries; they do not necessarily align with text characters, SSE records or JSON.
+<Term term="SSE">Server-sent events</Term> transport UTF-8 lines over HTTP using the text/event-stream format. Fields such as event, data and id describe an event. A blank line dispatches the accumulated event. Multiple data lines are joined by newlines. Byte chunks delivered by a TCP connection or browser fetch reader have arbitrary boundaries; they do not necessarily align with text characters, SSE records or JSON.
 
-The application may receive text deltas, function-argument deltas, terminal status and error events. Do not parse growing function arguments as completed JSON until the provider signals completion.
+The application may receive text <Term term="Delta">deltas</Term>, function-argument deltas, terminal status and error events. Do not parse growing function arguments as completed JSON until the provider signals completion.
 
 ## Worked example
 
 A synthetic event sequence sends text fragments "Hel" and "lo", then a terminal success event. The browser may display "Hel" immediately and update to "Hello". If the connection drops after the first delta, the final state is interrupted. Persisting "Hel" as a completed answer would corrupt the conversation history.
+
+<Sequence
+  title="A stream that completes, as the adapter sees it"
+  actors={["App", "Adapter", "Provider"]}
+  messages={[
+    { from: 0, to: 1, label: "Messages" },
+    { from: 1, to: 2, label: "Request with model ID" },
+    { from: 2, to: 1, label: "Delta “Hel”" },
+    { from: 1, to: 0, label: "Show “Hel” (provisional)" },
+    { from: 2, to: 1, label: "Delta “lo”" },
+    { from: 1, to: 0, label: "Update to “Hello”" },
+    { from: 2, to: 1, label: "Completed", tone: "ok" },
+    { from: 1, to: 0, label: "Validated final answer", tone: "ok" }
+  ]}
+/>
 
 ```python
 def consume(events):
@@ -56,15 +114,37 @@ The example consumes parsed fixture events. A real adapter must also parse SSE f
 
 Distinguish a timeout awaiting the first event from a timeout between events. If the transport fails, record the partial response, preserve trace IDs and surface recovery options. Some APIs support retrieving or cancelling server-side work using stable response IDs; an ordinary client disconnect does not universally halt execution. Retrying a generation can produce different output, and repeating model-driven tool effects needs idempotency.
 
+<Compare
+  title="Stopping the client versus stopping the work"
+  columns={[
+    { title: "Client disconnect", points: ["The transport is aborted", "Server-side execution may continue", "Not a universal halt"], verdict: "Stops rendering, not necessarily the work" },
+    { title: "Provider cancellation", points: ["Uses a stable response ID", "Only where the API supports it", "Targets the server-side work itself"], verdict: "Request it in addition to aborting" }
+  ]}
+/>
+
 ## Parse a stream without confusing boundaries
 
 A network read might end halfway through the UTF-8 encoding of a character. A second read might contain the rest of that character and parts of two events. Use an incremental decoder, then buffer lines until an SSE event boundary. Join multiple data lines according to SSE framing before decoding the provider payload. A network chunk, an SSE event and a generated token are three different units.
 
 Suppose the first event starts a tool argument, the next closes a string and the connection ends before the provider indicates completion. Preserve the text for diagnostics where allowed. Do not call the tool. Even a syntactically complete argument can be superseded or belong to another output item. Accumulate by item and call identity.
 
+<Callout kind="pitfall" title="Do not act on a growing argument">
+A tool argument that looks complete is not final. Wait for the provider to signal completion before parsing it or calling the tool.
+</Callout>
+
 Test the same byte sequence split at every possible boundary. A correct parser emits the same events each time. A truncated final event should never cause a successful completion transition.
 
 <Lab id="stream" />
+
+<Cheatsheet
+  rows={[
+    ["Garbled characters appear where chunks meet", "Decode with an incremental UTF-8 decoder that holds incomplete characters until the rest arrives."],
+    ["Parsed events change depending on how bytes are split", "Buffer lines until the blank-line event boundary, and test the same byte sequence split at every possible boundary."],
+    ["A half-finished answer ends up in the conversation history", "Commit only after a terminal success event and validation. Mark a stream that ends early as interrupted."],
+    ["A tool runs with broken or stale arguments", "Wait for the provider’s completion signal, and accumulate arguments by item and call identity."],
+    ["Generation keeps running after the user cancels", "Abort the transport and request provider cancellation with the stable response ID where supported."]
+  ]}
+/>
 
 ## Summary
 

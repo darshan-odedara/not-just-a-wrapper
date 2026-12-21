@@ -13,15 +13,65 @@ quiz: [{"question":"What distinguishes tools from resources?","options":["Tools 
 lab: {"task":"Implement discovery and typed invocation with unsupported-feature tests.","acceptance":["Validate tool schemas and capability metadata.","Verify unavailable or forbidden features are denied."],"solution":"Create a fake discovery response and registry filtered by host policy; test invocation success, unknown capability, malformed args and cross-scope resources."}
 references: [{"title":"MCP Tools","url":"https://modelcontextprotocol.io/specification/2026-07-28/server/tools","author":"MCP project","type":"Primary source","version":"2026-07-28","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- Tools are invocable operations with input schemas, resources are addressable data and prompts are reusable templates. Exact methods depend on the pinned revision.
+- Discovery does not grant access. Expose only the operations host policy allows, even when more are listed.
+- An inventory can be paginated and can change. Follow every cursor, reject repeats and revalidate the chosen tool at dispatch.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Discovering a two-page inventory"
+  nodes={[
+    { id: "caps", label: "Capabilities", sub: "tools, no resources", col: 0, row: 0 },
+    { id: "page1", label: "Page 1", sub: "search + cursor", col: 1, row: 0 },
+    { id: "page2", label: "Page 2", sub: "export, no cursor", col: 2, row: 0 },
+    { id: "inv", label: "Inventory", sub: "server + revision", col: 3, row: 0 },
+    { id: "cycle", label: "Repeat cursor", sub: "fail explicitly", col: 2, row: 1 },
+    { id: "filter", label: "Policy filter", sub: "allowed tools only", col: 3, row: 1 },
+    { id: "dispatch", label: "Dispatch", sub: "revalidate first", col: 2, row: 2 },
+    { id: "model", label: "Model", sub: "proposes a call", col: 3, row: 2 }
+  ]}
+  edges={[
+    { from: "caps", to: "page1", label: "tools/list" },
+    { from: "page1", to: "page2", label: "follow cursor" },
+    { from: "page2", to: "inv", label: "complete" },
+    { from: "page2", to: "cycle", label: "cursor seen" },
+    { from: "inv", to: "filter" },
+    { from: "filter", to: "model" },
+    { from: "model", to: "dispatch", label: "tools/call" }
+  ]}
+  steps={[
+    { title: "Read what the server supports", text: "The server advertises tool support but no resource support. The client omits resource actions before any invocation. Capability support only says an operation can be expressed.", nodes: ["caps"] },
+    { title: "List page one", text: "tools/list returns search and an opaque continuation cursor. Showing this page as the whole inventory would falsely report that export is unavailable.", nodes: ["page1"], edges: ["caps>page1"] },
+    { title: "Follow the cursor", text: "Page two returns export and no further cursor. Discovery is complete: search and export.", nodes: ["page2"], edges: ["page1>page2"] },
+    { title: "Reject a repeated cursor", text: "If a page hands back a cursor already seen, discovery fails explicitly instead of looping forever.", nodes: ["cycle"], edges: ["page2>cycle"] },
+    { title: "Record the inventory", text: "Store the list with its server, authorized identity, protocol revision and a local generation number, keeping each tool's provenance and schema.", nodes: ["inv"], edges: ["page2>inv"] },
+    { title: "Filter by host policy", text: "Expose only allowed operations to the model. A read-only user permitted search_docs never sees create_ticket, even though the server publishes both.", nodes: ["filter"], edges: ["inv>filter"] },
+    { title: "The model proposes a call", text: "The model picks from the allowed tools only.", nodes: ["model"], edges: ["filter>model"] },
+    { title: "Revalidate at dispatch", text: "Before tools/call, compare the tool's current schema with the one displayed. If its meaning or scope changed while an approval dialog was open, require a new decision.", nodes: ["dispatch"], edges: ["model>dispatch"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Capability declaration.** Structured metadata advertising a supported feature under a protocol revision.
+A <Term>capability declaration</Term> is structured metadata advertising a supported feature under a protocol revision.
 
-Tool discovery supplies named operations and input schemas. Resources provide addressable data, while prompts provide reusable prompt templates. Their exact methods, metadata and extension contracts depend on the pinned MCP revision. Modern 2026-07-28 protocol messages carry version and capability metadata per request; legacy revisions negotiated them during initialization.
+Tool discovery supplies named operations and input schemas. Resources provide addressable data, while prompts provide reusable prompt templates. Their exact methods, metadata and extension <Term term="Contract">contracts</Term> depend on the pinned MCP revision. Modern 2026-07-28 protocol messages carry version and capability metadata per request; legacy revisions negotiated them during initialization.
+
+<Compare
+  title="Three kinds of server feature"
+  columns={[
+    { title: "Tools", points: ["Named operations with input schemas", "Discovered with tools/list, invoked with tools/call"], verdict: "Operations the model can ask to run" },
+    { title: "Resources", points: ["Addressable data", "Only usable when the server declares resource support"], verdict: "Data to read" },
+    { title: "Prompts", points: ["Reusable prompt templates", "Exact methods depend on the pinned revision"], verdict: "Templates to reuse" }
+  ]}
+/>
 
 ## Mechanism and message contract
 
@@ -30,6 +80,10 @@ Load descriptions for available features, retain their provenance and schemas, a
 ## Worked example and failure modes
 
 A server publishes search_docs and create_ticket. A read-only user is permitted search_docs only, even if the other tool is discoverable. An extension requiring a client capability should be selected only if the current client supports it. For older server-initiated sampling, elicitation or roots, consult that revision instead of assuming legacy message directions apply to modern MCP.
+
+<Callout kind="pitfall" title="Listed is not allowed">
+Discovery tells you what a server can do, not what this caller may do. Filter the inventory by host policy before the model sees it.
+</Callout>
 
 ## Production practice
 
@@ -70,6 +124,16 @@ else:
 ```
 
 <Lab id="case" lesson="D6.04" />
+
+<Cheatsheet
+  rows={[
+    ["The client reports a tool missing that the server has", "Follow every continuation cursor before treating the inventory as complete."],
+    ["Discovery never finishes", "Track seen cursors and fail explicitly on a repeat."],
+    ["A read-only user can call create_ticket", "Filter the inventory by host policy. Discovery does not grant access."],
+    ["A user approved an older version of a tool", "Tie the inventory to a generation number and require a new decision when a schema's meaning or scope changes."],
+    ["Every failure looks the same", "Return distinct errors for unsupported feature, invalid parameters, authorization denial and execution failure."]
+  ]}
+/>
 
 ## Summary
 

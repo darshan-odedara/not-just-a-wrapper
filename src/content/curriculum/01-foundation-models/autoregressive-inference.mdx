@@ -13,9 +13,51 @@ quiz: [{"question":"What occurs during prefill?","options":["Compute prompt repr
 lab: {"task":"Compare sampling settings on structured extraction fixtures with repeated trials.","acceptance":["Use a fixed fixture set and multiple seeds.","Report validity rate and exact extraction accuracy separately.","Compare at least two settings and record model/configuration."],"solution":"Use 10 labeled inputs, run each setting over several trials and validate each returned record with a schema and expected values. Record invalid JSON separately from wrong values, then report trial-level success and latency. Use paired inputs for fair comparison."}
 references: [{"title":"Generation","url":"https://huggingface.co/docs/transformers/main_classes/text_generation","author":"Hugging Face","type":"Documentation","version":"Online edition","verifiedAt":"2026-12-19","status":"verified"},{"title":"Efficient Memory Management with PagedAttention","url":"https://arxiv.org/abs/2309.06180v1","author":"Kwon et al.","type":"Paper","version":"v1","verifiedAt":"2026-12-19","status":"verified","publishedAt":"12 Sep 2023"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
+
+<KeyIdeas>
+
+- Generation is a loop: compute a distribution for the next token, choose one token, append it and repeat until a stop condition.
+- Prefill processes the whole prompt at once and builds the key/value cache. Decoding then adds one token at a time.
+- Temperature reshapes the distribution and top-p trims it. To reproduce a run, record the distribution, the draw and the stop reason.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="One token, from prompt to append"
+  nodes={[
+    { id: "prompt", label: "Serialize", sub: "tokenize prompt", col: 0, row: 0 },
+    { id: "prefill", label: "Prefill", sub: "prompt + K/V cache", col: 1, row: 0 },
+    { id: "logits", label: "Logits", sub: "ln 6, ln 3, ln 1", col: 2, row: 0 },
+    { id: "probs", label: "Softmax", sub: "0.6, 0.3, 0.1", col: 3, row: 0 },
+    { id: "topp", label: "Top-p 0.8", sub: "keep 2, renormalize", col: 3, row: 1 },
+    { id: "draw", label: "Draw", sub: "0.71 picks token 2", col: 2, row: 1 },
+    { id: "append", label: "Append token", sub: "decode next", col: 1, row: 1 },
+    { id: "stop", label: "Stop", sub: "EOS or budget", col: 0, row: 1 }
+  ]}
+  edges={[
+    { from: "prompt", to: "prefill" },
+    { from: "prefill", to: "logits" },
+    { from: "logits", to: "probs" },
+    { from: "probs", to: "topp" },
+    { from: "topp", to: "draw" },
+    { from: "draw", to: "append" },
+    { from: "append", to: "logits", label: "cached K/V" },
+    { from: "append", to: "stop" }
+  ]}
+  steps={[
+    { title: "Serialize and tokenize", text: "Instructions and messages are serialized into one prompt and tokenized. Everything after this works on token IDs.", nodes: ["prompt"] },
+    { title: "Prefill the prompt", text: "The model processes all prompt positions concurrently and computes key/value caches for them. The output at the last position supplies the first-token logits.", nodes: ["prefill"], edges: ["prompt>prefill"] },
+    { title: "Read the logits", text: "Suppose three candidates have logits ln(6), ln(3) and ln(1). Logits are unnormalized scores, not probabilities yet.", nodes: ["logits"], edges: ["prefill>logits"] },
+    { title: "Apply softmax at temperature one", text: "Exponentiate and divide by the sum: 0.6, 0.3 and 0.1. At temperature 0.5 the weights would become 36, 9 and 1 instead.", nodes: ["probs"], edges: ["logits>probs"] },
+    { title: "Keep the nucleus", text: "With top-p at 0.8, the first two tokens survive, because their cumulative mass first reaches the threshold at 0.9. Renormalize them to 2/3 and 1/3.", nodes: ["topp"], edges: ["probs>topp"] },
+    { title: "Draw a token", text: "A uniform draw of 0.71 selects the second token. At temperature 0.5 the first token would hold 0.8 of the nucleus, and the same draw takes a different path.", nodes: ["draw"], edges: ["topp>draw"] },
+    { title: "Append and decode the next position", text: "The chosen token joins the prefix. Its next position is decoded using cached keys and values, and the distribution is recomputed before drawing again.", nodes: ["append", "logits"], edges: ["draw>append", "append>logits"] },
+    { title: "Stop for a recorded reason", text: "Generation ends after EOS, a stopping criterion, cancellation or the output budget. Keep the stop reason: an end token and an exhausted budget can look the same.", nodes: ["stop"], edges: ["append>stop"] }
+  ]}
+/>
 
 ## Generating a sequence
 
@@ -24,16 +66,24 @@ Autoregressive language generation estimates a conditional distribution for the 
 ## Prefill and decode
 
 1. Serialize instructions and messages and tokenize them.
-2. Prefill the model on the prompt. This computes activations and key/value caches for prompt positions. The output at the last position supplies first-token logits.
+2. Prefill the model on the prompt. This computes activations and key/value caches for prompt positions. The output at the last position supplies first-token <Term term="Logit">logits</Term>.
 3. Convert logits to probabilities, apply any configured constraints or sampling rules, and choose a token.
 4. Append the chosen token and decode its next position using cached keys and values.
-5. Stop after EOS, configured stopping criteria, cancellation or output budget.
+5. Stop after <Term>EOS</Term>, configured stopping criteria, cancellation or output budget.
 
 Prefill processes many positions concurrently, whereas decoding must wait for preceding sampled tokens. Time to first token (TTFT) includes request handling, queue delay and prefill. Inter-token latency describes the gaps during generation.
 
+<Compare
+  title="Two phases with different costs"
+  columns={[
+    { title: "Prefill", points: ["Processes every prompt position at once", "Computes key/value caches for the prompt", "Produces the first-token logits"], verdict: "Counts toward time to first token" },
+    { title: "Decode", points: ["Adds one position per step", "Waits for the preceding sampled token", "Reuses cached keys and values"], verdict: "Sets the inter-token latency" }
+  ]}
+/>
+
 ## Probability and sampling
 
-For logits z and temperature T greater than zero, the next-token probability is
+For logits z and <Term>temperature</Term> T greater than zero, the next-token probability is
 
 $$
 p_i=\frac{e^{z_i/T}}{\sum_j e^{z_j/T}}.
@@ -42,6 +92,18 @@ $$
 Consider logits [3,2,1,0]. At temperature 1, softmax yields roughly [0.644,0.237,0.087,0.032]. Higher temperature flattens the probabilities, while lower temperature concentrates them. Greedy decoding selects the largest logit; implementations typically expose that separately from positive-temperature sampling.
 
 Top-p retains the smallest descending set whose mass reaches p and then normalizes its retained probabilities. At p=0.8 the first two candidates survive, with probabilities roughly 0.731 and 0.269.
+
+<Flow
+  title="Top-p on logits [3, 2, 1, 0] at temperature 1"
+  direction="row"
+  steps={[
+    { label: "Scale by temperature", note: "Divide each logit by T, here 1." },
+    { label: "Softmax", note: "Roughly 0.644, 0.237, 0.087, 0.032." },
+    { label: "Keep mass to p", note: "The first two reach 0.8." },
+    { label: "Renormalize", note: "Roughly 0.731 and 0.269." }
+  ]}
+  highlight={2}
+/>
 
 ```python
 import math
@@ -70,6 +132,10 @@ Random sampling makes different outputs possible even with identical inputs. A f
 
 Use structured outputs when the task specifies a schema, validate semantic values against authoritative data and retain the stop reason. A truncated response may be well-formed prose but incomplete JSON. Treat a stream as provisional until the final structured response passes validation. Estimate latency from input length, output length, queue behavior and model configuration separately.
 
+<Callout kind="pitfall" title="Truncated output can look finished">
+A response cut off by the output budget may read as well-formed prose but be incomplete JSON. Keep the stop reason and validate the final structured response before using it.
+</Callout>
+
 ## Reconstruct a sampled continuation
 
 Choose logits ln(6), ln(3) and ln(1). At temperature one, exponentiation and division by the sum give 0.6, 0.3 and 0.1. A nucleus threshold of 0.8 keeps the first two tokens because their cumulative probability first reaches the threshold at 0.9. Renormalize to 2/3 and 1/3. A uniform draw of 0.71 selects the second token.
@@ -79,6 +145,16 @@ At temperature 0.5 the unnormalized weights become 36, 9 and 1. The leading toke
 Log the model revision, sampling order, stop reason and raw output length. An end token and an exhausted length budget can yield the same visible final character. Only one gives evidence that generation ended voluntarily.
 
 <Lab id="sampling" />
+
+<Cheatsheet
+  rows={[
+    ["Repeated calls with the same input give different outputs", "Expect it under random sampling. Fix the seed and configuration for local replays, and do not treat greedy decoding as a cross-system guarantee."],
+    ["A JSON response stops mid-object", "Retain the stop reason and treat the stream as provisional until the final structured response passes validation."],
+    ["You cannot tell whether generation ended on its own", "Log the stop reason and raw output length. An end token and an exhausted budget can end on the same visible character."],
+    ["The first token arrives slowly", "Measure time to first token separately: it includes request handling, queue delay and prefill of the whole prompt."],
+    ["A sampled continuation cannot be reproduced", "Record the model revision, sampling order, distribution, draw and stopping rule for each step."]
+  ]}
+/>
 
 ## Summary
 

@@ -13,13 +13,58 @@ quiz: [{"question":"What does a harness provide?","options":["Execution, policy,
 lab: {"task":"Define interfaces and build a minimal runtime skeleton.","acceptance":["Wire fake model, registry, permission policy, event log and terminal checks."],"solution":"Implement dependency-injected adapters and a run state machine, then test an end-to-end calculator request and denial case."}
 references: [{"title":"Harness engineering","url":"https://openai.com/index/harness-engineering/","author":"OpenAI","type":"Primary source","version":"2026-02-11","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- The harness is everything around the model: adapters, context assembly, the loop, tool registry, permission policy, sandbox, state, event stream, artifacts and evaluation.
+- A tool proposal is validated and authorized before anything executes, and permission is never inferred from message content.
+- Accept a result only on independent evidence: reread the workspace, run the tests and check executor call counts, instead of trusting what a tool reports.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="One repository repair run"
+  nodes={[
+    { id: "run", label: "Create run", sub: "ID + budget", col: 0, row: 0 },
+    { id: "context", label: "Load context", sub: "scoped state", col: 1, row: 0 },
+    { id: "model", label: "Call model", sub: "proposes edit P3", col: 2, row: 0 },
+    { id: "policy", label: "Check policy", sub: "validate + allow", col: 3, row: 0 },
+    { id: "deny", label: "Deny", sub: "executor not run", col: 4, row: 0 },
+    { id: "exec", label: "Execute", sub: "in the sandbox", col: 3, row: 1 },
+    { id: "persist", label: "Persist", sub: "state + diff", col: 2, row: 1 },
+    { id: "verify", label: "Verify", sub: "reread + tests", col: 1, row: 1 },
+    { id: "done", label: "Complete run", sub: "verified result", col: 0, row: 1 }
+  ]}
+  edges={[
+    { from: "run", to: "context" },
+    { from: "context", to: "model", label: "context" },
+    { from: "model", to: "policy", label: "proposal" },
+    { from: "policy", to: "deny", label: "denied" },
+    { from: "policy", to: "exec", label: "allowed" },
+    { from: "exec", to: "persist" },
+    { from: "persist", to: "verify" },
+    { from: "verify", to: "context", label: "observed result" },
+    { from: "verify", to: "done", label: "accepted" }
+  ]}
+  steps={[
+    { title: "An API creates the run", text: "A repository repair task becomes run R2, with a stable ID, an authenticated principal, a deadline and a resource budget.", nodes: ["run"] },
+    { title: "Load scoped context", text: "The runtime checks the deadline and remaining budget, then assembles context from versioned artifacts, trusted instructions, allowed tools and untrusted data. It never infers permission from a message.", nodes: ["context"], edges: ["run>context"] },
+    { title: "The model proposes an edit", text: "The provider call is recorded with its attempt ID and usage. The model returns proposal P3: edit a file.", nodes: ["model"], edges: ["context>model"] },
+    { title: "Validate and authorize", text: "P3 is resolved to the tool registry and its arguments are validated. Policy is rechecked for the exact workspace, expected file revision and permitted action.", nodes: ["policy"], edges: ["model>policy"] },
+    { title: "A denial never reaches the executor", text: "If policy denies P3, the executor is not called. A test asserts its call count stays at zero, whatever the final answer claims.", nodes: ["deny"], edges: ["policy>deny"] },
+    { title: "Execute in the sandbox", text: "If policy allows P3, the harness records the execution intent and the executor runs the edit in a constrained environment. It returns a typed outcome with the observed new revision.", nodes: ["exec"], edges: ["policy>exec"] },
+    { title: "Persist state and diff", text: "The result, run state and diff are persisted, so a lost worker does not take the task's progress with it.", nodes: ["persist"], edges: ["exec>persist"] },
+    { title: "Verify the effect independently", text: "A verifier rereads the workspace and runs the tests instead of trusting the executor's report. An executor that says “ok” but left the file unchanged is caught here.", nodes: ["verify"], edges: ["persist>verify"] },
+    { title: "Loop, or accept the final answer", text: "Observed results go back into context for the next model call. A final answer completes the run only after task-specific acceptance checks pass.", nodes: ["verify", "context", "done"], edges: ["verify>context", "verify>done"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Agent harness.** The runtime environment and control logic around model calls and tools.
+An <Term>agent harness</Term> is the runtime environment and control logic around model calls and tools.
 
 The harness turns a probabilistic model's responses into controlled application execution. It contains model adapters, context assembly, loop, tool registry, permission policy, execution environment, state, event stream, artifacts and evaluation. Workflow definitions describe task-level paths; the harness supplies their execution primitives.
 
@@ -35,6 +80,10 @@ Separate capabilities from permissions and control from model content. Track mod
 
 A run has a stable ID, authenticated principal, tenant, task definition, revision, deadline, resource budget and current lifecycle state. A step is one attempt at a bounded action. Keep the request and response discriminants in typed adapter structures: final answer, proposed tool call, provider error, interruption or cancellation. The context builder is a deterministic or measurable function over selected state and applicable policy. It must never infer permission from a message.
 
+<Callout kind="tip" title="Permission lives in the runtime, not the prompt">
+Separate capabilities from permissions and control from model content. A tool being registered says what can run. Only the policy boundary decides what may run.
+</Callout>
+
 The execution path should follow an explicit sequence:
 
 1. Load run state and verify that its workflow/model configuration is supported.
@@ -45,7 +94,7 @@ The execution path should follow an explicit sequence:
 6. Record the execution intent, execute in a constrained environment, reconcile uncertainty if necessary and persist the result.
 7. Rebuild model context using observed results. On final output, run task-specific acceptance checks before completing the run.
 
-A model adapter abstracts provider response formats. A workflow engine decides when a step is scheduled. A tool gateway authorizes and dispatches actions. Each can be replaced as long as its caller-facing invariants remain valid.
+A model adapter abstracts provider response formats. A workflow engine decides when a step is scheduled. A tool gateway authorizes and dispatches actions. Each can be replaced as long as its caller-facing <Term term="Invariant">invariants</Term> remain valid.
 
 ## Bound the failure domains
 
@@ -56,6 +105,18 @@ Test a harness end to end with fake providers: a pure calculator, malformed argu
 ## Specify the boundary between loop and executor
 
 A model proposes a file edit. The loop creates proposal P3 under run R2 and passes the requested operation to policy. A decision should identify the exact workspace, expected file revision and permitted action. The executor consumes that decision and returns a typed outcome with the observed new revision.
+
+<Sequence
+  title="An executor that reports success without an effect"
+  actors={["Loop", "Policy", "Executor", "Verifier"]}
+  messages={[
+    { from: 0, to: 1, label: "P3 under run R2: edit file" },
+    { from: 1, to: 2, label: "Decision: workspace, revision, action" },
+    { from: 2, to: 0, label: "Reports “ok”" },
+    { from: 0, to: 3, label: "Check P3's effect" },
+    { from: 3, to: 0, label: "File unchanged: unverified", tone: "fail" }
+  ]}
+/>
 
 Now replace the executor with one that reports success but leaves the file unchanged. If your harness only checks the return message, the task passes incorrectly. A verifier should reread the workspace and compare the desired content and test results. Store the observed diff as evidence linked to P3.
 
@@ -89,6 +150,16 @@ assert calls == 1
 ```
 
 <Lab id="case" lesson="D5.01" />
+
+<Cheatsheet
+  rows={[
+    ["A task passes but the file never changed", "Have a verifier reread the workspace and compare the desired content and test results, not the executor's return message."],
+    ["A denied edit still touched the workspace", "Enforce policy before dispatch and assert the executor's call count stays at zero on denial."],
+    ["A lost worker takes the task with it", "Keep the current task and observable progress in the control plane, and persist state and diffs after each step."],
+    ["Recovery repeats an external operation", "Classify provider outages, tool timeouts and denials separately, and give external operations a stable idempotency key."],
+    ["The harness demos well but real tasks fail", "Measure it with real task outcomes and end-to-end fake-provider tests, not isolated model responses."]
+  ]}
+/>
 
 ## Summary
 

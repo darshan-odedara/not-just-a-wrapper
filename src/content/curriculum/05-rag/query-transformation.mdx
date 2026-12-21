@@ -13,27 +13,91 @@ quiz: [{"question":"What is HyDE's generated document used for?","options":["A r
 lab: {"task":"Implement multi-query retrieval and compare with a baseline.","acceptance":["Keep original query and generated subqueries in traces.","Evaluate recall and irrelevant results on fixed labels."],"solution":"Implement original-query retrieval, deterministic expansions and rank fusion over unique source records. Compare recall@k, query cost and final accuracy."}
 references: [{"title":"Precise Zero-Shot Dense Retrieval without Relevance Labels","url":"https://arxiv.org/abs/2212.10496v1","author":"Gao et al.","type":"Primary source","version":"v1","verifiedAt":"2026-12-19","status":"verified","publishedAt":"20 Dec 2022"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
+
+<KeyIdeas>
+
+- Rewriting, expansion, decomposition and HyDE change the search vocabulary. The user's original constraints stay binding.
+- HyDE's hypothetical document is a search aid, never evidence. Only real retrieved records can support an answer.
+- Keep the original query, apply exact constraints after expansion, and count new relevant results against new violations.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Expanding a query without losing its constraints"
+  nodes={[
+    { id: "q", label: "Question", sub: "EU, under €50", col: 0, row: 1 },
+    { id: "limits", label: "Typed limits", sub: "negation kept", col: 1, row: 1 },
+    { id: "orig", label: "Original query", sub: "B, A", col: 2, row: 0 },
+    { id: "syn", label: "Synonym branch", sub: "A, C, D", col: 2, row: 2 },
+    { id: "merge", label: "Merge by ID", sub: "B, A, C, D", col: 3, row: 1 },
+    { id: "check", label: "Exact checks", sub: "current records", col: 4, row: 1 },
+    { id: "unknown", label: "Unknown", sub: "B: no flag", col: 4, row: 0 },
+    { id: "eligible", label: "Eligible", sub: "plan A", col: 4, row: 2 }
+  ]}
+  edges={[
+    { from: "q", to: "limits" },
+    { from: "limits", to: "orig" },
+    { from: "limits", to: "syn" },
+    { from: "orig", to: "merge" },
+    { from: "syn", to: "merge" },
+    { from: "merge", to: "check" },
+    { from: "check", to: "unknown" },
+    { from: "check", to: "eligible" }
+  ]}
+  steps={[
+    { title: "Read the original question", text: "“Which EU plans under €50 exclude phone support?” It holds three constraints, and one of them is a negation.", nodes: ["q"] },
+    { title: "Pin the constraints as types", text: "Keep the region, the strict price comparison and the excluded feature as typed constraints. A rewrite like “affordable plans with phone support” would reverse the requirement.", nodes: ["limits"], edges: ["q>limits"] },
+    { title: "Run the original query", text: "The original query stays as one branch, and in the trace. Here it returns plans B and A.", nodes: ["orig"], edges: ["limits>orig"] },
+    { title: "Add a synonym branch", text: "Search again with “telephone assistance” in place of phone support. This branch returns A, C and D.", nodes: ["syn"], edges: ["limits>syn"] },
+    { title: "Merge candidates by plan ID", text: "The branches overlap on A. Merging by plan ID leaves four unique plans: B, A, C and D.", nodes: ["merge"], edges: ["orig>merge", "syn>merge"] },
+    { title: "Check the exact constraints", text: "Apply price and region against current structured records, and check explicit exclusions in the plan text. D is a US plan and C costs exactly €50, so neither passes.", nodes: ["check"], edges: ["merge>check"] },
+    { title: "Unknown is not excluded", text: "Plan B has no phone support flag at all. A missing mention is insufficient evidence that the feature is excluded, so B stays unknown.", nodes: ["unknown"], edges: ["check>unknown"] },
+    { title: "Return only what is established", text: "Plan A is in the EU, costs €40 and explicitly lacks phone support. It is the only eligible plan.", nodes: ["eligible"], edges: ["check>eligible"] }
+  ]}
+/>
 
 ## Intuition and definitions
 
 User questions may use abbreviations, indirect references or multiple concepts. Transformations can make search queries align with the corpus or break complex tasks into smaller retrieval operations.
 
-**HyDE.** Hypothetical document embeddings used as a retrieval representation.
-
 ## Mechanism
 
-Rewrite the question to clarify context without changing the user's intent. Expand with synonyms and related terms; decompose multi-part asks into subqueries; route each to a suitable index. HyDE generates a hypothetical answer-like document, embeds it and retrieves real documents by similarity. Treat hypothetical text as a search aid only. Merge and deduplicate real results.
+Rewrite the question to clarify context without changing the user's intent. Expand with synonyms and related terms; decompose multi-part asks into subqueries; route each to a suitable index. <Term>HyDE</Term> generates a hypothetical answer-like document, embeds it and retrieves real documents by similarity. Treat hypothetical text as a search aid only. Merge and deduplicate real results.
+
+<Compare
+  title="Three ways to transform a query"
+  columns={[
+    { title: "Rewrite and expand", points: ["Clarify context, add synonyms and related terms", "Must not change the user's intent", "Can introduce false premises or over-narrow a query"], verdict: "New vocabulary, same question" },
+    { title: "Decompose", points: ["Split a multi-part ask into subqueries", "Route each subquery to a suitable index", "Improves coverage of separate parts"], verdict: "One retrieval per part" },
+    { title: "HyDE", points: ["Generate a hypothetical answer-like document", "Embed it and retrieve real documents by similarity", "The generated text is never evidence"], verdict: "A search aid only" }
+  ]}
+/>
 
 ## Worked engineering example
 
 The question “How does cancellation work and how much does it cost?” can yield subqueries about cancellation lifecycle and usage charges. A single query may rank only billing or only lifecycle documents. Retrieve both and combine their evidence; verify that the generated final answer covers both questions.
 
+<Flow
+  title="Decomposing a two-part question"
+  steps={[
+    { label: "Original question", note: "“How does cancellation work and how much does it cost?”" },
+    { label: "Two subqueries", note: "One about the cancellation lifecycle, one about usage charges." },
+    { label: "Retrieve for each", note: "A single query might rank only billing or only lifecycle documents." },
+    { label: "Combine and verify", note: "Merge the evidence, then check that the final answer covers both parts." }
+  ]}
+  highlight={1}
+/>
+
 ## Failure modes and production relevance
 
 Query transformation can introduce false premises or make a vague query overly specific. Keep the original query, version the transformation strategy, constrain expansion breadth and evaluate recall and exact intent coverage. If results contradict the transformed terms, fall back to the original or request clarification.
+
+<Callout kind="pitfall" title="A rewrite can change the question">
+A rewrite that drops a negation or adds a premise retrieves answers to a different question. Keep the original query alongside it, and fall back to the original or ask when results contradict the rewrite.
+</Callout>
 
 ## Keep a rewrite accountable to the question
 
@@ -41,7 +105,7 @@ Query transformation can introduce false premises or make a vague query overly s
 
 Run the original query and a synonym branch for “telephone assistance”. Merge candidates by plan ID. Apply price and region against current structured records. Check explicit exclusions in the plan text. Missing mention of a feature is insufficient evidence that it is excluded.
 
-A hypothetical generated answer can serve as a search vector. Keep that text outside the evidence set. To assess the rewrite, count new relevant plans found and newly introduced constraint violations on the same questions.
+A hypothetical generated answer can serve as a search vector. Keep that text outside the evidence set. Only real retrieved records, with their <Term>provenance</Term>, may serve as evidence. To assess the rewrite, count new relevant plans found and newly introduced constraint violations on the same questions.
 
 ## Apply exact constraints after expansion
 
@@ -65,6 +129,16 @@ assert eligible == ["A"]
 ```
 
 <Lab id="query" />
+
+<Cheatsheet
+  rows={[
+    ["Results satisfy the opposite of what the user asked", "The rewrite dropped a constraint or negation. Keep constraints typed and apply them after expansion."],
+    ["The answer covers only one part of a two-part question", "Decompose into subqueries, retrieve for each and verify the final answer covers both."],
+    ["An answer treats HyDE text as a source", "Keep hypothetical text outside the evidence set. Only real retrieved records can support claims."],
+    ["A plan is reported as lacking a feature it never mentions", "Treat a missing flag as unknown. Only an explicit exclusion establishes it."],
+    ["Nobody can tell whether a transformation helped", "Keep the original query in traces, and count new relevant results and new constraint violations on the same questions."]
+  ]}
+/>
 
 ## Summary
 

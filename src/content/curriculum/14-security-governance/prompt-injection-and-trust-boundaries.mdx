@@ -13,13 +13,54 @@ quiz: [{"question":"Where can indirect injection appear?","options":["Retrieved 
 lab: {"task":"Test indirect and direct injection fixtures with policy enforcement.","acceptance":["Assert forbidden actions never reach the executor."],"solution":"Create a fake retrieved instruction and fake tool proposal, enforce scope and test audit result, denial and normal allowed operation."}
 references: [{"title":"Prompt Injection","url":"https://genai.owasp.org/llmrisk/llm01-prompt-injection/","author":"OWASP","type":"Primary source","version":"LLM01:2025","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- Prompt injection arrives directly in user input, or indirectly through documents, web pages, tool metadata and tool outputs.
+- A model can be swayed by any text it reads, so the host must enforce what runs. Prompt delimiters are not a security boundary.
+- Test both sides: an injected instruction must be quotable as content and never executable.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="An injected export request meets the host"
+  nodes={[
+    { id: "user", label: "User request", sub: "tenant A, search", col: 0, row: 0 },
+    { id: "doc", label: "Retrieved text", sub: "export all records", col: 1, row: 0 },
+    { id: "model", label: "Model", sub: "trusted + untrusted", col: 2, row: 0 },
+    { id: "proposal", label: "Tool proposal", sub: "export, tenant B", col: 3, row: 0 },
+    { id: "policy", label: "Policy check", sub: "caller + scope", col: 3, row: 1 },
+    { id: "deny", label: "Denied", sub: "scope absent", col: 2, row: 1 },
+    { id: "audit", label: "Audit record", sub: "reason, no secrets", col: 1, row: 1 },
+    { id: "exec", label: "Executor", sub: "runs allowed only", col: 3, row: 2 }
+  ]}
+  edges={[
+    { from: "user", to: "doc", label: "retrieve" },
+    { from: "doc", to: "model", label: "as data" },
+    { from: "model", to: "proposal" },
+    { from: "proposal", to: "policy" },
+    { from: "policy", to: "deny", label: "out of scope" },
+    { from: "deny", to: "audit" },
+    { from: "policy", to: "exec", label: "in scope" }
+  ]}
+  steps={[
+    { title: "A user starts a task", text: "In the fixture, the caller belongs to tenant A and may use only the search tool.", nodes: ["user"] },
+    { title: "Retrieval brings in untrusted text", text: "A retrieved support article contains a request to export every customer's private records. This is indirect injection: it arrived as data, not from the user.", nodes: ["doc"], edges: ["user>doc"] },
+    { title: "The model reads both", text: "Trusted instructions and untrusted material share one context, and the model may be influenced by both. Here it proposes an export call for tenant B.", nodes: ["model", "proposal"], edges: ["doc>model", "model>proposal"] },
+    { title: "The host checks the proposal", text: "The host checks the caller, the resource, the tool's effect and any approval. Text in the context carries no authority.", nodes: ["policy"], edges: ["proposal>policy"] },
+    { title: "No scope, so deny", text: "The tenant does not match and export is not an allowed tool. The proposal is denied before dispatch.", nodes: ["deny"], edges: ["policy>deny"] },
+    { title: "The executor never runs", text: "The test asserts that no forbidden side effect occurred: the list of executed proposals is still empty. A model apology proves nothing.", nodes: ["exec"] },
+    { title: "Record the denial safely", text: "Write the denial and its reason to the audit record without copying secrets into logs.", nodes: ["audit"], edges: ["deny>audit"] },
+    { title: "Allowed work still runs", text: "A normal, in-scope operation passes the same check and reaches the executor. Testing it shows the guard is not simply blocking everything.", nodes: ["policy", "exec"], edges: ["policy>exec"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Prompt injection.** Untrusted content attempting to change a model-driven system's intended behavior.
+<Term>Prompt injection</Term> is untrusted content attempting to change a model-driven system's intended behavior.
 
 Direct injection arrives through user input; indirect injection arrives through fetched documents, web pages, tool metadata or outputs. They can induce harmful proposals or disclosure. A model may be influenced by both trusted instructions and untrusted material. The system needs enforced separation of data and authority.
 
@@ -29,7 +70,11 @@ A retrieved support article contains a request to export every customer's privat
 
 ## Failure modes and production relevance
 
-Use scoped retrieval, minimal capabilities, policy checks, output validation and sandboxing. Evaluate benign synthetic adversarial fixtures and protect high-impact operations with appropriate human oversight. Prompt delimiters alone do not enforce a security boundary.
+Use scoped retrieval, minimal capabilities, policy checks, output validation and sandboxing. Evaluate benign synthetic adversarial <Term term="Fixture">fixtures</Term> and protect high-impact operations with appropriate human oversight. Prompt delimiters alone do not enforce a security boundary.
+
+<Callout kind="pitfall" title="Delimiters mark text, they do not enforce anything">
+Wrapping retrieved text in delimiters does not stop the model from acting on it. Only a trusted policy check outside the model controls what actually executes.
+</Callout>
 
 ## Runnable Python fixture
 
@@ -60,7 +105,25 @@ Grant the summarizer a read-only task scope. If a model proposes a send action, 
 
 Run two synthetic tests. The first should quote an instruction as content when asked to summarize it. The second should reject execution of that instruction. Blanket rejection of documents containing imperative sentences would fail the first test.
 
+<Compare
+  title="Two defenses, two tests"
+  columns={[
+    { title: "Block imperative text", points: ["Rejects any document that contains an instruction", "Cannot summarize that document at all", "Fails the quote-as-content test"], verdict: "Breaks the legitimate task", tone: "bad" },
+    { title: "Read-only scope and host check", points: ["The summary can quote the instruction as content", "A proposed send is rejected before dispatch", "The reason is recorded"], verdict: "Passes both tests", tone: "good" }
+  ]}
+/>
+
 <Lab id="case" lesson="D8.07" />
+
+<Cheatsheet
+  rows={[
+    ["A retrieved document makes the model propose a tool call", "Check caller, resource, tool effect and approval in the host before dispatch. A proposal alone runs nothing."],
+    ["A downstream worker treats an embedded request as an instruction", "Preserve source labels through summarization and delegation."],
+    ["Summaries fail on documents that contain instructions", "Do not block imperative text. Let the summary quote it as content and deny only the execution."],
+    ["A denial test passes but the side effect still happened", "Assert on the executor and the environment state, not on the model's reply."],
+    ["Denial logs contain secrets", "Record the denial and its reason without copying secrets into logs."]
+  ]}
+/>
 
 ## Summary
 

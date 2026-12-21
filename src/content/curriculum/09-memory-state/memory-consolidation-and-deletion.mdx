@@ -13,13 +13,52 @@ quiz: [{"question":"What should happen to conflicting facts?","options":["Retain
 lab: {"task":"Implement versioned memory and deletion.","acceptance":["Test conflicts, expiry and removal of derived records."],"solution":"Store fact versions with source IDs, select current eligible records, atomically mark deletion and schedule derivative cleanup with verification."}
 references: [{"title":"MemGPT","url":"https://arxiv.org/abs/2310.08560v2","author":"Packer et al.","type":"Primary source","version":"v2","verifiedAt":"2026-12-19","status":"verified","publishedAt":"12 Oct 2023"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- Consolidation derives summaries and facts from source events and keeps links back to them. A generated fact is a candidate until checked against scope and evidence.
+- A correction adds a new version with its provenance and marks the old one superseded. It does not overwrite.
+- Deletion is complete only when every derived copy and every serving path respects it, including late jobs and restored backups.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Withdrawing preference P1 from every store"
+  nodes={[
+    { id: "withdraw", label: "Withdrawal", sub: "user deletes P1", col: 0, row: 0 },
+    { id: "marker", label: "Deletion marker", sub: "P1 ineligible", col: 1, row: 0 },
+    { id: "summary", label: "Profile summary", sub: "marked stale", col: 2, row: 0 },
+    { id: "recompute", label: "Recompute", sub: "eligible sources", col: 3, row: 0 },
+    { id: "vector", label: "Vector index", sub: "entries removed", col: 1, row: 1 },
+    { id: "cache", label: "Cached answer", sub: "invalidated", col: 2, row: 1 },
+    { id: "late", label: "Late index job", sub: "older revision", col: 0, row: 1 }
+  ]}
+  edges={[
+    { from: "withdraw", to: "marker" },
+    { from: "marker", to: "summary", label: "mark stale" },
+    { from: "summary", to: "recompute" },
+    { from: "marker", to: "vector", label: "remove" },
+    { from: "marker", to: "cache", label: "invalidate" },
+    { from: "late", to: "marker", label: "check first" }
+  ]}
+  steps={[
+    { title: "P1 has spread", text: "Preference P1 appears in a source event, a profile summary, an embedding index and a cached answer. Deleting only the source row would leave three paths for it to reappear.", nodes: ["summary", "vector", "cache"] },
+    { title: "The user withdraws P1", text: "Because dependencies were recorded when each representation was derived, the system knows every place P1 reached.", nodes: ["withdraw"] },
+    { title: "Make P1 ineligible at once", text: "Before any cleanup finishes, mark P1 ineligible for reads. Every serving path respects this marker.", nodes: ["marker"], edges: ["withdraw>marker"] },
+    { title: "Mark summaries stale", text: "Summaries that depend on P1 are marked stale until they can be recomputed.", nodes: ["summary"], edges: ["marker>summary"] },
+    { title: "Remove vector entries", text: "Embedding entries derived from P1 are removed from the index, so retrieval cannot find it.", nodes: ["vector"], edges: ["marker>vector"] },
+    { title: "Invalidate cached answers", text: "Cached answers that used P1 are invalidated.", nodes: ["cache"], edges: ["marker>cache"] },
+    { title: "Recompute from eligible sources", text: "Rebuild the profile summary from the sources that are still eligible, so P1 does not return through it.", nodes: ["recompute"], edges: ["summary>recompute"] },
+    { title: "Late jobs check the marker", text: "A delayed indexing job carrying an older revision must check the current deletion marker before publishing anything.", nodes: ["late", "marker"], edges: ["late>marker"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Consolidation.** Deriving durable summaries or facts from prior records while retaining linkable provenance.
+<Term>Consolidation</Term> derives durable summaries or facts from prior records while retaining linkable provenance.
 
 Episodic records preserve what happened; semantic facts summarize what might remain useful; procedural records capture methods. Consolidation should reconcile conflicts and retain links to source events. A newly generated fact is a candidate until checked against scope and evidence.
 
@@ -27,9 +66,25 @@ Episodic records preserve what happened; semantic facts summarize what might rem
 
 A memory record says the user's timezone is T1; a later user correction specifies T2. Store a new version with correction provenance, mark T1 superseded and update the index. If the user requests deletion, remove the persisted records and invalidate derived caches under the retention policy.
 
+<Flow
+  title="Correcting a fact without losing its history"
+  direction="row"
+  steps={[
+    { label: "Record says T1", note: "The stored timezone." },
+    { label: "User corrects to T2", note: "Store a new version with correction provenance." },
+    { label: "Mark T1 superseded", note: "The old version is kept, not overwritten." },
+    { label: "Update the index", note: "Retrieval now returns T2." }
+  ]}
+  highlight={1}
+/>
+
 ## Failure modes and production relevance
 
 Define which fields may be remembered, for what purpose and for how long. Consolidation must not invent facts or silently combine tenants. Deletion should follow references into all derivative stores, including embeddings. Audit deletion by IDs rather than retaining sensitive text in logs.
+
+<Callout kind="tip" title="Audit by ID, not by content">
+A deletion log that repeats the deleted text keeps the very data it records removing. Log the record IDs instead.
+</Callout>
 
 ## Runnable Python fixture
 
@@ -59,9 +114,32 @@ A user preference P1 appears in a source event, a profile summary, an embedding 
 
 On withdrawal, make P1 ineligible for reads immediately. Mark dependent summaries stale, remove vector entries and invalidate cached answers. Recompute summaries from still-eligible sources. A delayed indexing job carrying an older revision must check the current deletion marker before publishing anything.
 
+The <Term>invariant</Term> after a withdrawal is that no serving path returns P1, whatever state its cleanup job is in.
+
 Test restoration from a backup taken before withdrawal. Reapply the deletion ledger before enabling reads and verify the old preference is absent from retrieval and answers. Define separate retention policies for backup copies and minimal audit records.
 
+<Flow
+  title="Restoring a backup taken before the withdrawal"
+  direction="row"
+  steps={[
+    { label: "Restore the backup", note: "It still contains P1." },
+    { label: "Reapply the deletion ledger", note: "Before reads are enabled." },
+    { label: "Verify P1 is absent", note: "Check retrieval and answers." }
+  ]}
+  highlight={1}
+/>
+
 <Lab id="case" lesson="M09.X01" />
+
+<Cheatsheet
+  rows={[
+    ["A deleted preference reappears in answers", "Invalidate cached answers and remove vector entries, not just the source row."],
+    ["A summary still mentions a withdrawn fact", "Mark dependent summaries stale and recompute them from still-eligible sources."],
+    ["Deleted data returns after an indexing job runs", "Make delayed jobs check the current deletion marker before publishing anything."],
+    ["A restored backup brings back deleted data", "Reapply the deletion ledger before enabling reads, then verify absence in retrieval and answers."],
+    ["Two conflicting values both look current", "Store a new version with correction provenance and mark the old one superseded."]
+  ]}
+/>
 
 ## Summary
 

@@ -13,23 +13,82 @@ quiz: [{"question":"Where should stdio server logs go?","options":["stderr","std
 lab: {"task":"Test both supported local transport fixtures or one transport and a documented contrast.","acceptance":["Reject malformed messages without dispatching actions.","Handle disconnect, cancel and clean shutdown."],"solution":"Use a local subprocess mock for newline frames and HTTP fixture for request-scoped events; inject malformed UTF-8, missing metadata and unexpected EOF."}
 references: [{"title":"MCP transport overview","url":"https://modelcontextprotocol.io/specification/2026-07-28/basic/transports","author":"MCP project","type":"Primary source","version":"2026-07-28","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- A transport binding frames and delivers protocol messages. stdio carries newline-delimited JSON-RPC over a subprocess's standard input and output; Streamable HTTP POSTs to a single endpoint.
+- Logs belong on stderr. One human-readable line on stdout can break framing.
+- Abandoning a request is not a rollback. Neither a cancellation notification nor a closed stream proves the server stopped, so reconcile before retry.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Abandoning request 17 on each transport"
+  nodes={[
+    { id: "client", label: "Client", sub: "lookup, ID 17", col: 0, row: 0 },
+    { id: "stdio", label: "stdio", sub: "request as one line", col: 1, row: 0 },
+    { id: "cancel", label: "Cancel notice", sub: "for request 17", col: 2, row: 0 },
+    { id: "server", label: "Server", sub: "may have written", col: 3, row: 0 },
+    { id: "http", label: "Streamable HTTP", sub: "POST, one endpoint", col: 1, row: 1 },
+    { id: "close", label: "Close stream", sub: "abandon signal", col: 2, row: 1 },
+    { id: "unknown", label: "Outcome unknown", sub: "reconcile first", col: 3, row: 1 }
+  ]}
+  edges={[
+    { from: "client", to: "stdio" },
+    { from: "stdio", to: "cancel", label: "abandon" },
+    { from: "cancel", to: "server" },
+    { from: "client", to: "http" },
+    { from: "http", to: "close", label: "abandon" },
+    { from: "close", to: "server" },
+    { from: "server", to: "unknown" }
+  ]}
+  steps={[
+    { title: "A long lookup starts", text: "The client sends a lookup with JSON-RPC ID 17. Its version metadata travels with the request, and over HTTP also in the MCP-Protocol-Version header.", nodes: ["client"] },
+    { title: "On stdio, one line per message", text: "The request is one newline-delimited UTF-8 JSON-RPC line on the subprocess's standard input. Diagnostic logs go to stderr, because a log line on stdout can break framing.", nodes: ["stdio"], edges: ["client>stdio"] },
+    { title: "Cancel over stdio", text: "To abandon the request, the client sends the cancellation notification for request 17, notifications/cancelled.", nodes: ["cancel", "server"], edges: ["stdio>cancel", "cancel>server"] },
+    { title: "On Streamable HTTP, one POST", text: "The same request is a POST to a single endpoint. The reply is either a JSON object or a response stream scoped to this request.", nodes: ["http"], edges: ["client>http"] },
+    { title: "Cancel over HTTP", text: "Closing that response stream signals abandonment.", nodes: ["close", "server"], edges: ["http>close", "close>server"] },
+    { title: "Neither signal is a rollback", text: "The server may have recorded an effect just before the client gave up. Abandonment does not prove the server stopped before writing.", nodes: ["server"] },
+    { title: "Show an uncertain outcome", text: "The client marks request 17 as unknown, keeps the logical operation ID separate from the transport ID and reconciles against saved state before any retry.", nodes: ["unknown"], edges: ["server>unknown"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Streamable HTTP.** MCP transport binding using HTTP requests and JSON or request-scoped SSE responses.
+<Term>Streamable HTTP</Term> is the MCP transport binding that uses HTTP requests and JSON or request-scoped SSE responses.
 
 The transport binding frames and delivers protocol messages. In the 2026-07-28 MCP revision, stdio carries newline-delimited UTF-8 JSON-RPC over a subprocess's standard input and output; logging belongs on stderr. Streamable HTTP sends messages via POST to a single endpoint and returns JSON or request-scoped SSE. Modern requests carry their own protocol metadata.
 
+<Compare
+  title="Two bindings in the 2026-07-28 revision"
+  columns={[
+    { title: "stdio", points: ["Newline-delimited UTF-8 JSON-RPC on standard input and output", "Logging goes to stderr", "Abandon with notifications/cancelled"], verdict: "A stray stdout line breaks framing" },
+    { title: "Streamable HTTP", points: ["POST to a single endpoint", "Reply is JSON or a request-scoped SSE stream", "Abandon by closing the response stream"], verdict: "A closed stream is not a rollback" }
+  ]}
+/>
+
 ## Mechanism and message contract
 
-Legacy transport implementations can support sessions and initialization and may expose older HTTP+SSE transport behavior. Keep those labeled by revision. A modern client sends a request with its version metadata (also the MCP-Protocol-Version header over HTTP), then handles a result, error or request-scoped stream. Transport cancellation and termination follow the selected binding's contract.
+Legacy transport implementations can support sessions and initialization and may expose older HTTP+SSE transport behavior. Keep those labeled by revision. A modern client sends a request with its version metadata (also the MCP-Protocol-Version header over HTTP), then handles a result, error or request-scoped stream. Transport cancellation and termination follow the selected binding's <Term term="Contract">contract</Term>.
 
 ## Worked example and failure modes
 
 If a subprocess prints a debug message to stdout amid JSON-RPC records, the client may misparse the frame. If an HTTP stream disconnects after a tool action, the client cannot infer that the action failed. Record request and operation IDs and reconcile effects before retry.
+
+<Sequence
+  title="A disconnect after the effect"
+  actors={["Client", "Server", "Saved state"]}
+  messages={[
+    { from: 0, to: 1, label: "POST tool action, ID 17" },
+    { from: 1, to: 2, label: "Record effect" },
+    { from: 1, to: 0, label: "Stream disconnects", tone: "fail" },
+    { from: 0, to: 2, label: "Reconcile: was it written?" },
+    { from: 2, to: 0, label: "Effect found, skip retry", tone: "ok" }
+  ]}
+/>
 
 ## Production practice
 
@@ -42,6 +101,10 @@ Consider a long lookup with JSON-RPC ID 17. Under the July 2026 transport rules,
 With Streamable HTTP, one POST can return a JSON object or a response stream scoped to the request. Closing that response stream signals abandonment. It does not prove the server stopped before writing. Preserve the logical operation ID independently of the transport ID.
 
 Test with a fake server that records an effect just before disconnection. The client should show an uncertain outcome and reconcile against saved state. Do not assume a generic SSE reconnect restores a protocol session.
+
+<Callout kind="pitfall" title="A reconnect is not a session">
+A generic SSE reconnect does not restore a protocol session. Treat a dropped stream as an unresolved request and reconcile it.
+</Callout>
 
 ## Distinguish transport cancellation signals
 
@@ -62,6 +125,16 @@ assert pending[17] == "unknown"
 ```
 
 <Lab id="protocol" />
+
+<Cheatsheet
+  rows={[
+    ["The client intermittently fails to parse stdio output", "Send server logs to stderr. stdout carries only newline-delimited JSON-RPC."],
+    ["A retried tool action ran twice", "Record request and operation IDs, and reconcile effects before any retry."],
+    ["A dropped stream is reported as a failure", "Show an uncertain outcome and check saved state before deciding."],
+    ["The abandon signal does not match the binding", "Use notifications/cancelled on stdio, and close the request's response stream on Streamable HTTP."],
+    ["Requests are rejected after an upgrade", "Send version metadata on each request, plus the MCP-Protocol-Version header over HTTP, and label legacy transports by revision."]
+  ]}
+/>
 
 ## Summary
 

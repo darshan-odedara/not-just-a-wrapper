@@ -13,9 +13,50 @@ quiz: [{"question":"What scales cache memory linearly in the simplified formula?
 lab: {"task":"Calculate and record cache footprint across context sizes and batches.","acceptance":["Correctly compare estimates and actual memory usage if available.","Measure TTFT separately from decode rate."],"solution":"Calculate 2 × layers × length × KV heads × head size × bytes, then multiply by active sequences. Benchmark short and long prompts at a fixed output length and compare queue, prefill and per-token times."}
 references: [{"title":"Cache strategies","url":"https://huggingface.co/docs/transformers/main/en/kv_cache","author":"Hugging Face","type":"Primary source","version":"main (rolling)","verifiedAt":"2026-12-19","status":"verified"},{"title":"PagedAttention","url":"https://arxiv.org/abs/2309.06180v1","author":"Kwon et al.","type":"Primary source","version":"v1","verifiedAt":"2026-12-19","status":"verified","publishedAt":"12 Sep 2023"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
+
+<KeyIdeas>
+
+- The context window holds the whole serialized request and the generation. Reserve output space first, then allocate the rest.
+- The KV cache trades memory for speed. Each cached token costs 2 × layers × KV heads × head size × bytes.
+- Admit work by token demand, including growth during decoding, and measure time to first token separately from decode rate.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Counting cache memory, one token up"
+  nodes={[
+    { id: "tok", label: "New token", sub: "attends to history", col: 0, row: 0 },
+    { id: "cache", label: "KV cache", sub: "keys + values", col: 1, row: 0 },
+    { id: "per", label: "Per token", sub: "131,072 bytes", col: 2, row: 0 },
+    { id: "seq", label: "One sequence", sub: "4,096 → 512 MiB", col: 3, row: 0 },
+    { id: "batch", label: "16 sequences", sub: "8 GiB of cache", col: 3, row: 1 },
+    { id: "grow", label: "Growth", sub: "+1,024 tokens each", col: 2, row: 1 },
+    { id: "admit", label: "Admission", sub: "by token demand", col: 1, row: 1 },
+    { id: "paged", label: "Paged allocator", sub: "less unused space", col: 0, row: 1 }
+  ]}
+  edges={[
+    { from: "tok", to: "cache" },
+    { from: "cache", to: "per" },
+    { from: "per", to: "seq", label: "× 4,096" },
+    { from: "seq", to: "batch", label: "× 16" },
+    { from: "batch", to: "grow" },
+    { from: "grow", to: "admit" },
+    { from: "admit", to: "paged" }
+  ]}
+  steps={[
+    { title: "A new token attends to history", text: "During decode, the query for a new token attends to the keys and values of earlier tokens. In a causal model those do not change when later positions are appended.", nodes: ["tok"] },
+    { title: "Store keys and values once", text: "The KV cache keeps them instead of recomputing every earlier position on each decode step. The factor 2 in the formula covers keys and values.", nodes: ["cache"], edges: ["tok>cache"] },
+    { title: "Multiply out one token", text: "With 32 layers, 8 KV heads, 128 numbers per head and 2 bytes per number: 2 × 32 × 8 × 128 × 2 = 131,072 bytes per token.", nodes: ["per"], edges: ["cache>per"] },
+    { title: "One sequence", text: "A sequence of 4,096 tokens occupies 536,870,912 bytes, or 512 MiB.", nodes: ["seq"], edges: ["per>seq"] },
+    { title: "Many sequences at once", text: "Sixteen such sequences need 8 GiB of cache before generating a single additional token. Model weights and runtime overhead come on top.", nodes: ["batch"], edges: ["seq>batch"] },
+    { title: "Plan for growth", text: "If every sequence may grow by 1,024 tokens, reserve another 2 GiB.", nodes: ["grow"], edges: ["batch>grow"] },
+    { title: "Admit by token demand", text: "A scheduler that admits work against only the initial footprint can run out of memory during decoding. Limit admission by token demand, not only request count.", nodes: ["admit"], edges: ["grow>admit"] },
+    { title: "Allocate in pages", text: "A paged allocator reduces unused space and can share eligible prefixes. A final partial page still consumes capacity.", nodes: ["paged"], edges: ["admit>paged"] }
+  ]}
+/>
 
 ## A finite working set
 
@@ -23,9 +64,19 @@ The context window limits the tokens that a model can accept or process together
 
 Suppose a model has a 32,768-token context and needs a generation reserve of 4,096 tokens. If instructions and tools use 3,000 and the user message uses 500, the remaining capacity is 25,172 tokens before additional serialization overhead. Allocate it to relevant evidence and recent history.
 
+<Stack
+  title="Splitting a 32,768-token context"
+  layers={[
+    { label: "Instructions and tools", value: "3,000", note: "Fixed cost of every request." },
+    { label: "User message", value: "500", note: "The current request." },
+    { label: "Evidence and history", value: "25,172", note: "What remains, before extra serialization overhead." },
+    { label: "Generation reserve", value: "4,096", note: "Set aside first, so the answer has room." }
+  ]}
+/>
+
 ## Why a cache is necessary
 
-During decode, the query for a new token can attend to prior tokens' keys and values. Those keys and values depend on earlier activations and are unchanged when future positions are appended to a causal model. A key/value (KV) cache stores them instead of recomputing all earlier positions during each decode step.
+During decode, the query for a new token can attend to prior tokens' keys and values. Those keys and values depend on earlier activations and are unchanged when future positions are appended to a causal model. A <Term term="KV cache">key/value (KV) cache</Term> stores them instead of recomputing all earlier positions during each decode step.
 
 For a conventional dense KV cache, the approximate footprint in bytes per sequence is
 
@@ -50,9 +101,22 @@ Some architectures store a reduced representation, share heads, use a sliding wi
 
 An exact-prefix cache reuses server-side computation when a new request has matching preceding tokens. A response cache returns a prior output for an equivalent request and needs a correctness-aware key. A semantic cache uses similarity and may substitute an answer for a meaningfully different request. Version all cache keys by model and relevant policy.
 
+<Compare
+  title="Three caches that reuse different things"
+  columns={[
+    { title: "Exact-prefix cache", points: ["Matches identical preceding tokens", "Reuses server-side computation", "The model still generates a new answer"], verdict: "Speeds up prefill, not the answer" },
+    { title: "Response cache", points: ["Matches an equivalent request", "Returns a prior output", "Needs a correctness-aware key"], verdict: "Reuses an answer" },
+    { title: "Semantic cache", points: ["Matches by similarity", "May answer a meaningfully different request"], verdict: "Riskiest substitution", tone: "bad" }
+  ]}
+/>
+
 ## Production implications
 
-Measure time to first token, queue duration, output generation rate, memory high-water marks and cache reuse independently. Limit admitted requests by token demand, not only request count. Avoid treating a long advertised window as proof that the model handles all evidence equally well. Reserve capacity for important constraints and generation.
+Measure <Term term="TTFT">time to first token</Term>, queue duration, output generation rate, memory high-water marks and cache reuse independently. Limit admitted requests by token demand, not only request count. Avoid treating a long advertised window as proof that the model handles all evidence equally well. Reserve capacity for important constraints and generation.
+
+<Callout kind="pitfall" title="A long window is not even attention">
+An advertised context size is not proof that the model handles all evidence in it equally well. Keep room for important constraints and the generation instead of filling every token.
+</Callout>
 
 ## Budget the next decode step
 
@@ -63,6 +127,16 @@ If every sequence may grow by 1,024 tokens, reserve another 2 GiB or enforce an 
 Measure time to first token separately from time between tokens. A prompt cache hit can avoid repeated prefix processing while the next token still attends to retained history. Plot both metrics against prefix length with cache hits and misses separated.
 
 <Lab id="kv" />
+
+<Cheatsheet
+  rows={[
+    ["Requests hit the context limit", "Reserve the generation budget first, subtract instructions, tools and the user message, then fill the remainder with relevant evidence and recent history."],
+    ["The server runs out of memory partway through decoding", "Admit work against token demand including expected growth, not only the initial cache footprint."],
+    ["Measured cache memory exceeds the estimate", "Account for padding, fragmentation, block allocation and partial pages. Weights and runtime overhead are extra."],
+    ["A cached answer comes back for a different question", "Key response caches on correctness-aware fields, version keys by model and policy, and treat semantic matches with care."],
+    ["Long prompts start slowly but stream quickly", "Measure time to first token separately from time between tokens, and plot both against prefix length with cache hits and misses separated."]
+  ]}
+/>
 
 ## Summary
 

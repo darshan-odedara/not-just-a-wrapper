@@ -13,23 +13,62 @@ quiz: [{"question":"How calculate token charge?","options":["Token counts times 
 lab: {"task":"Measure workload and compare caching, batching and model routing.","acceptance":["Normalize costs and report p50/p95 latency and cost per accepted outcome."],"solution":"Use a synthetic usage ledger, rate table and task grader; calculate total spend, latency percentiles and cost per successful task."}
 references: [{"title":"Service Level Objectives","url":"https://sre.google/sre-book/service-level-objectives/","author":"Google SRE","type":"Primary source","version":"2016","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
-## Intuition and definitions
+<KeyIdeas>
 
-**TTFT.** Time from request initiation until first generated token arrives.
+- Token cost is token counts times per-token rates. Tools, infrastructure and storage add to it.
+- Divide total spend, failed attempts included, by accepted successes: 1.20 spent for 90 successes is about 0.0133 each, not 0.010.
+- Report p50, p95 and p99 end-to-end latency separately from TTFT, and never average percentiles across groups.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="The price of one completed task"
+  nodes={[
+    { id: "input", label: "Input tokens", sub: "2,000 at 2/M", col: 0, row: 0 },
+    { id: "output", label: "Output tokens", sub: "500 at 8/M", col: 0, row: 1 },
+    { id: "model", label: "Model cost", sub: "0.004 + 0.004", col: 1, row: 0 },
+    { id: "attempt", label: "Per attempt", sub: "0.010", col: 2, row: 0 },
+    { id: "tool", label: "Tool fee", sub: "0.002 per attempt", col: 2, row: 1 },
+    { id: "spend", label: "Total spend", sub: "120 attempts: 1.20", col: 3, row: 0 },
+    { id: "unit", label: "Per success", sub: "1.20 / 90 ≈ 0.0133", col: 3, row: 1 }
+  ]}
+  edges={[
+    { from: "input", to: "model" },
+    { from: "output", to: "model" },
+    { from: "model", to: "attempt" },
+    { from: "tool", to: "attempt" },
+    { from: "attempt", to: "spend" },
+    { from: "spend", to: "unit", label: "90 successes" }
+  ]}
+  steps={[
+    { title: "Price the input tokens", text: "Each attempt sends 2,000 input tokens at 2 per million. Normalize the rate per token first: 2,000 × 2 / 1,000,000 = 0.004.", nodes: ["input"] },
+    { title: "Price the output tokens", text: "Each attempt returns 500 output tokens at 8 per million, another 0.004.", nodes: ["output"] },
+    { title: "Add up the model cost", text: "Model cost is 0.004 + 0.004 = 0.008 currency units per attempt.", nodes: ["model"], edges: ["input>model", "output>model"] },
+    { title: "Add the tool fee", text: "A tool fee of 0.002 brings each attempt to 0.010.", nodes: ["tool", "attempt"], edges: ["model>attempt", "tool>attempt"] },
+    { title: "Count every attempt", text: "The workload makes 120 attempts, so total spend is 1.20. Failed attempts are paid for too.", nodes: ["spend"], edges: ["attempt>spend"] },
+    { title: "Divide by accepted successes", text: "Only 90 tasks meet the acceptance criteria, so the effective cost is 1.20/90 ≈ 0.0133 per success.", nodes: ["unit"], edges: ["spend>unit"] }
+  ]}
+/>
+
+## Intuition and definitions
 
 Model cost includes input and output token usage multiplied by respective rates, plus tools, infrastructure and storage fees. Normalize rates per token before multiplying. Measure cost per successful task as total workload spend divided by outcomes that meet acceptance criteria.
 
 ## Mechanism and worked example
 
-If a call uses 1,000 input tokens priced USD 2 per million and 400 output tokens priced USD 8 per million, token cost is USD 0.002 + USD 0.0032 = USD 0.0052. Twenty such attempts with 15 successes cost USD 0.104, or about USD 0.00693 per success. Any tools add cost. Report p50/p95/p99 end-to-end and TTFT separately.
+If a call uses 1,000 input tokens priced USD 2 per million and 400 output tokens priced USD 8 per million, token cost is USD 0.002 + USD 0.0032 = USD 0.0052. Twenty such attempts with 15 successes cost USD 0.104, or about USD 0.00693 per success. Any tools add cost. Report p50/p95/p99 end-to-end and <Term>TTFT</Term> separately.
 
 ## Failure modes and production relevance
 
-Caching, batching and routing change latency profiles and sometimes quality. Measure usage and outcome under a fixed workload before optimizing. Do not average per-request percentiles across groups without combining underlying distributions.
+Caching, batching and routing change latency profiles and sometimes quality. Measure usage and outcome under a fixed workload before optimizing. A <Term>fixture</Term> gives that workload a controlled, repeatable input and environment. Do not average per-request percentiles across groups without combining underlying distributions.
+
+<Callout kind="pitfall" title="Percentiles do not average">
+The mean of two groups' p95 values is not the p95 of the combined traffic. Combine the underlying distributions, then take the percentile.
+</Callout>
 
 ## Runnable Python fixture
 
@@ -53,7 +92,29 @@ For latency, sort 100 end-to-end observations. Under the nearest-rank convention
 
 A faster first token can improve perceived responsiveness while total completion slows. Track first output, generation cadence and verified completion separately.
 
+<Flow
+  title="Three latencies inside one request"
+  direction="row"
+  steps={[
+    { label: "Request starts", note: "The clock starts here." },
+    { label: "First token", note: "TTFT: perceived responsiveness." },
+    { label: "Generation", note: "The cadence of the output that follows." },
+    { label: "Verified completion", note: "End-to-end: when the task is done." }
+  ]}
+  highlight={3}
+/>
+
 <Lab id="cost" />
+
+<Cheatsheet
+  rows={[
+    ["Cost per request looks fine but the budget overruns", "Divide total spend, including failed attempts and tool fees, by accepted successful tasks."],
+    ["p95 jumps while the median holds", "Look for retries, and record timeout counts and explicit censoring rules for requests with no completion time."],
+    ["A combined p95 across groups looks wrong", "Combine the underlying distributions instead of averaging per-group percentiles."],
+    ["The first token is faster but tasks finish later", "Track TTFT, generation cadence and verified completion separately."],
+    ["An optimization cut cost but quality slipped", "Measure usage and outcome under a fixed workload before and after caching, batching or routing changes."]
+  ]}
+/>
 
 ## Summary
 

@@ -13,19 +13,67 @@ quiz: [{"question":"Why is a local DB transaction insufficient for a remote tick
 lab: {"task":"Recover a workflow after injected crashes at every boundary.","acceptance":["Finish with one ticket or explicit unresolved status; no silent duplication."],"solution":"Store intent and operation key before the remote call, fake a provider supporting key lookup, reconcile on lease expiration and test all crash phases."}
 references: [{"title":"Temporal Workflow","url":"https://docs.temporal.io/workflows","author":"Temporal","type":"Primary source","version":"Rolling documentation","verifiedAt":"2026-12-19","status":"verified"},{"title":"Activities","url":"https://docs.temporal.io/activities","author":"Temporal","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"},{"title":"Event History","url":"https://docs.temporal.io/encyclopedia/event-history","author":"Temporal","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- Durable execution persists workflow state so a worker can crash and recover, but no local transaction can include a remote service.
+- Record the intent and a unique operation key before the remote call, then reconcile by that key after a crash instead of creating again.
+- Replay reconstructs state and never redoes completed side effects. Compensation is a new side effect with its own durable state.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="A crash between create and commit"
+  nodes={[
+    { id: "queued", label: "Queued", sub: "ticket run", col: 0, row: 0 },
+    { id: "leased", label: "Leased", sub: "worker 1", col: 1, row: 0 },
+    { id: "intent", label: "Record intent", sub: "operation key", col: 2, row: 0 },
+    { id: "create", label: "Remote create", sub: "ticket T-1", col: 3, row: 0 },
+    { id: "crash", label: "Crash", sub: "before result", col: 4, row: 0 },
+    { id: "expire", label: "Lease expires", sub: "run is free", col: 4, row: 1 },
+    { id: "reconcile", label: "Reconcile", sub: "by operation key", col: 3, row: 1 },
+    { id: "persist", label: "Persist result", sub: "T-1 stored", col: 2, row: 1 },
+    { id: "done", label: "Completed", sub: "one ticket", col: 1, row: 1 }
+  ]}
+  edges={[
+    { from: "queued", to: "leased" },
+    { from: "leased", to: "intent" },
+    { from: "intent", to: "create", label: "same key" },
+    { from: "create", to: "crash" },
+    { from: "crash", to: "expire" },
+    { from: "expire", to: "reconcile", label: "worker 2" },
+    { from: "reconcile", to: "persist", label: "returns T-1" },
+    { from: "persist", to: "done" }
+  ]}
+  steps={[
+    { title: "Queue the run", text: "A run that must create one support ticket waits in the queue.", nodes: ["queued"] },
+    { title: "Lease it to a worker", text: "Worker 1 takes a lease on the run. Fencing on lease ownership stops a worker that has lost its lease from acting later.", nodes: ["leased"], edges: ["queued>leased"] },
+    { title: "Record the intent first", text: "Before calling the ticket service, persist the execution intent with a unique operation key, here run-7/create-ticket.", nodes: ["intent"], edges: ["leased>intent"] },
+    { title: "Create the remote ticket", text: "The service creates ticket T-1 under that key. This call is outside any local transaction.", nodes: ["create"], edges: ["intent>create"] },
+    { title: "The worker crashes", text: "Worker 1 dies before writing the result. Locally, the outcome is unknown, and retrying create blindly could make a second ticket.", nodes: ["crash"], edges: ["create>crash"] },
+    { title: "The lease expires", text: "Nobody renews the lease, so a new worker can take over the run.", nodes: ["expire"], edges: ["crash>expire"] },
+    { title: "Reconcile by operation key", text: "Worker 2 calls with the same key. The service supports idempotency, so it returns T-1 instead of creating another ticket. Without that contract, use an authoritative lookup or require intervention.", nodes: ["reconcile"], edges: ["expire>reconcile"] },
+    { title: "Persist the result", text: "The recovered ticket ID is stored. Replay rebuilds state from these records rather than redoing completed actions.", nodes: ["persist"], edges: ["reconcile>persist"] },
+    { title: "Complete with one ticket", text: "The run completes with exactly one logical ticket. If the outcome cannot be established, the run ends with an explicit unresolved status, never a silent duplicate.", nodes: ["done"], edges: ["persist>done"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Idempotency.** Repeated delivery of the same logical operation has the intended single effect under a service contract.
+<Term>Idempotency</Term> means repeated delivery of the same logical operation has the intended single effect under a service contract.
 
 Durable execution persists workflow state so a worker can crash and recover. Checkpointed state, retries and replay must be designed around external effects. A local transaction cannot atomically include an arbitrary remote service.
 
 ## Mechanism and worked example
 
 A ticket run follows queued→leased→intent recorded→remote ticket created→worker crashes→lease expires→new worker reconciles by operation key→result persisted→completed. Without protection, retrying create can make a second ticket. With a provider-supported idempotency key and result reconciliation, repeated delivery returns one logical ticket. Unknown outcomes must be explicit.
+
+<Callout kind="tip" title="Write the intent before the call">
+Persist the execution intent and its operation key before the remote call. After a crash, reconcile with that key instead of creating again.
+</Callout>
 
 ## Failure modes and production relevance
 
@@ -59,9 +107,28 @@ A booking workflow reserves a room and then requests payment. The room service c
 
 Persist the completed reservation and the pending payment key separately. Reconcile payment first. A confirmed charge permits completion. A definitive refusal triggers a compensating release of R8. An unknown result stays pending with a deadline and operator escalation. If release itself fails, record that obligation and retry it under its own operation key.
 
-Test a crash between each remote confirmation and its local commit. Inspect actual room and payment records after recovery. A locally successful workflow with two charges fails the business invariant.
+<Compare
+  title="Three outcomes of reconciling the payment"
+  columns={[
+    { title: "Charge confirmed", points: ["Reservation R8 stands", "The workflow completes"], verdict: "Finish" },
+    { title: "Definitive refusal", points: ["Release R8 as compensation", "The release has its own operation key", "A failed release is recorded and retried"], verdict: "Compensate, and track it" },
+    { title: "Outcome unknown", points: ["The payment stays pending", "A deadline is set", "An operator is escalated"], verdict: "Never guess" }
+  ]}
+/>
+
+Test a crash between each remote confirmation and its local commit. Inspect actual room and payment records after recovery. A locally successful workflow with two charges fails the business <Term>invariant</Term>.
 
 <Lab id="durable" />
+
+<Cheatsheet
+  rows={[
+    ["A retry after a crash created a second ticket", "Record the intent and a unique operation key before the call, and reconcile by that key on recovery."],
+    ["The remote service has no idempotency key", "Reconcile through an authoritative lookup, or require operator intervention."],
+    ["A worker keeps acting after its lease expired", "Fence lease ownership so only the current holder can commit."],
+    ["A payment timed out and nobody knows if it was charged", "Keep it pending with a deadline and operator escalation. Do not repeat both calls."],
+    ["A compensating release failed and was forgotten", "Record the obligation and retry it under its own operation key."]
+  ]}
+/>
 
 ## Summary
 

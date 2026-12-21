@@ -13,19 +13,71 @@ quiz: [{"question":"What is a plan?","options":["A revisable action hypothesis",
 lab: {"task":"Compare direct execution and plan-execute on fixed tasks.","acceptance":["Report success, number of model calls and total cost."],"solution":"Define a deterministic planner fixture, executor and verifier; impose a depth and branching budget and compare with direct attempts."}
 references: [{"title":"Tree of Thoughts","url":"https://arxiv.org/abs/2305.10601v2","author":"Yao et al.","type":"Primary source","version":"v2","verifiedAt":"2026-12-19","status":"verified","publishedAt":"17 May 2023"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- A plan is a revisable hypothesis about what will succeed, not a completed outcome.
+- Search cost grows quickly with branching and depth, so drop infeasible plans first and spend a fixed expansion budget on the best ones.
+- When evidence invalidates an assumption, replan from observed state. Never compare branches with real writes.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Three plans, one expansion budget"
+  nodes={[
+    { id: "goal", label: "Policy question", sub: "the goal", col: 0, row: 0 },
+    { id: "propose", label: "Propose plans", sub: "A, B and C", col: 1, row: 0 },
+    { id: "filter", label: "Filter feasible", sub: "drop plan C", col: 2, row: 0 },
+    { id: "rank", label: "Rank by score", sub: "A 7, B 5", col: 3, row: 0 },
+    { id: "expand", label: "Expand top two", sub: "3 refinements each", col: 3, row: 1 },
+    { id: "verify", label: "Verify", sub: "deterministic check", col: 2, row: 1 },
+    { id: "execute", label: "Execute", sub: "verified steps", col: 1, row: 1 },
+    { id: "replan", label: "Replan", sub: "from observed state", col: 0, row: 1 }
+  ]}
+  edges={[
+    { from: "goal", to: "propose" },
+    { from: "propose", to: "filter", label: "3 candidates" },
+    { from: "filter", to: "rank" },
+    { from: "rank", to: "expand", label: "keep 2" },
+    { from: "expand", to: "verify" },
+    { from: "verify", to: "execute", label: "passes" },
+    { from: "execute", to: "replan", label: "doc withdrawn" },
+    { from: "replan", to: "propose" }
+  ]}
+  steps={[
+    { title: "Start from a goal", text: "A planner must answer a policy question. Whatever it proposes is a hypothesis about what will succeed, not an outcome.", nodes: ["goal"] },
+    { title: "Propose candidate plans", text: "The planner proposes three plans: A scores 7, B scores 5 and C scores 9. Scoring each one costs an evaluation, so 3 of the budget are already spent.", nodes: ["propose"], edges: ["goal>propose"] },
+    { title: "Filter cheap constraints first", text: "Plan C scores highest but is not allowed, so it is dropped before any refinement. Plans that need unavailable tools or prohibited data go here, however fluent they look.", nodes: ["filter"], edges: ["propose>filter"] },
+    { title: "Rank what remains", text: "Sort the feasible plans by score: A at 7, then B at 5. Keep the best two, which preserves one alternative when scores are noisy.", nodes: ["rank"], edges: ["filter>rank"] },
+    { title: "Expand within the budget", text: "Each plan has three refinements. With a budget of 9, expanding A and B uses 3 + 6 = 9. With a budget of 6, only A fits.", nodes: ["expand"], edges: ["rank>expand"] },
+    { title: "Verify before committing", text: "A deterministic verifier checks the refinements and prunes branches that exceed the budget or fail constraints. A model's confidence score alone is not a reliable measure.", nodes: ["verify"], edges: ["expand>verify"] },
+    { title: "Execute verified steps", text: "Validate each step against actual state, keep actions bounded and persist verified intermediate results.", nodes: ["execute"], edges: ["verify>execute"] },
+    { title: "Replan when evidence changes", text: "A lookup reveals that the assumed document was withdrawn. Invalidate the steps that depended on it and propose again from observed state.", nodes: ["replan", "propose"], edges: ["execute>replan", "replan>propose"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-**Plan.** A proposed sequence of actions that may be revised using evidence.
+A <Term>plan</Term> is a proposed sequence of actions that may be revised using evidence.
 
 Planning decomposes a goal into subtasks and dependencies. Plan-execute separates proposing actions from executing them; replanning adapts when the environment changes. Search explores several candidate actions rather than committing immediately. A plan is a hypothesis about what will succeed.
 
 ## Mechanism and worked example
 
 A route-finding task has three candidates with estimated values 7,5,2. Expand the best two, run a deterministic verifier and prune branches if they exceed budget or fail constraints. Search costs grow quickly with branching factor and depth: three branches at each of four levels yield up to 81 leaves.
+
+<Stack
+  title="Three branches per level, four levels deep"
+  layers={[
+    { label: "Level 1", value: "3", note: "The first candidate actions." },
+    { label: "Level 2", value: "9", note: "Each candidate branches three ways." },
+    { label: "Level 3", value: "27", note: "Growth multiplies with every level." },
+    { label: "Level 4", value: "81", note: "Up to 81 leaves without pruning." }
+  ]}
+/>
 
 ## Failure modes and production relevance
 
@@ -35,13 +87,26 @@ Use search when candidate evaluation is informative; many tasks are best solved 
 
 A planner proposes three ways to answer a policy question. Each plan has three refinements. Expanding the first two levels costs 3 + 9 = 12 candidate evaluations. Keeping only the best two first-level plans reduces this to 3 + 6 = 9. A six-evaluation budget permits only one fully expanded first-level plan.
 
+<Compare
+  title="Where the evaluations go"
+  columns={[
+    { title: "Expand all three", points: ["3 first-level evaluations", "9 refinements", "12 evaluations in total"], verdict: "Most coverage, highest cost" },
+    { title: "Keep the best two", points: ["3 first-level evaluations", "6 refinements of the top two", "9 evaluations in total"], verdict: "Keeps one alternative when scores are noisy", tone: "good" },
+    { title: "Budget of six", points: ["3 first-level evaluations", "3 refinements", "Only one plan fully expanded"], verdict: "No fallback if that plan fails" }
+  ]}
+/>
+
 Score cheap constraints first. Discard plans requiring unavailable tools or prohibited data. Then use evidence coverage and estimated remaining cost to allocate expansions. A fluent plan can still fail a hard prerequisite. Preserve one alternative when scores are noisy.
 
 After a lookup reveals that the assumed document was withdrawn, invalidate dependent steps and replan from observed state. Never apply a speculative write to compare candidate branches. Use a simulator for that comparison.
 
+<Callout kind="pitfall" title="Comparing branches must not change the world">
+A speculative write made to test one branch stays in the real environment after you pick another. Compare candidate branches in a simulator instead.
+</Callout>
+
 ## Prune plans within an expansion budget
 
-Filter infeasible plans before spending search evaluations on refinements.
+Filter infeasible plans before spending search evaluations on refinements. The budget is an <Term>invariant</Term> here: the evaluations used never exceed it, so a plan that would overrun it is not expanded.
 
 ```python
 def expand(plans, refinements_per_plan, budget, keep):
@@ -66,6 +131,16 @@ assert expand(plans, 3, 6, 2) == (["A"], 6)
 ```
 
 <Lab id="case" lesson="D4.04" />
+
+<Cheatsheet
+  rows={[
+    ["Search cost explodes as depth grows", "Set depth and branch budgets and count every candidate evaluation."],
+    ["Budget is spent refining a plan that can never run", "Drop plans needing unavailable tools or prohibited data before expanding any."],
+    ["The top plan fails and there is no fallback", "Preserve one alternative when scores are noisy, and check plans with a deterministic verifier."],
+    ["The agent keeps following a plan after a source disappears", "Invalidate the dependent steps and replan from observed state."],
+    ["Comparing two branches changed real data", "Never apply speculative writes. Compare candidate branches in a simulator."]
+  ]}
+/>
 
 ## Summary
 

@@ -13,19 +13,66 @@ quiz: [{"question":"What does cosine compare?","options":["Angle between nonzero
 lab: {"task":"Implement cosine similarity, handle zero vectors and rank five documents.","acceptance":["Reject or explicitly handle zero vectors and mismatched dimensions.","Confirm normalized cosine and Euclidean rankings agree."],"solution":"Write a dot product and L2 norm function, validate dimensions and nonzero norms, score vectors and sort by descending cosine. Verify with hand-computed vectors."}
 references: [{"title":"pgvector/pgvector / README.md","url":"https://github.com/pgvector/pgvector/blob/e0b76c52e352775679567c202acb3da6d97b5097/README.md","author":"pgvector","type":"Source code","version":"e0b76c52e352","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 2
+contentVersion: 3
 status: "draft"
 ---
 
+<KeyIdeas>
+
+- An embedding maps an input to a fixed-length vector. Individual dimensions usually have no obvious human meaning.
+- Cosine compares direction, the dot product also rewards magnitude, and after unit normalization cosine and Euclidean rankings agree.
+- Vectors from different models live in different spaces even at the same dimension. Re-embed and switch indexes together.
+
+</KeyIdeas>
+
+<Walkthrough
+  title="Three metrics, one query, two candidates"
+  nodes={[
+    { id: "vecs", label: "Toy vectors", sub: "q=(1,0)", col: 0, row: 0 },
+    { id: "check", label: "Check inputs", sub: "dims + nonzero", col: 1, row: 0 },
+    { id: "dot", label: "Dot product", sub: "A 3, B 1", col: 2, row: 0 },
+    { id: "cos", label: "Cosine", sub: "A 0.6, B 1", col: 3, row: 0 },
+    { id: "euc", label: "Euclidean", sub: "A √20, B 0", col: 3, row: 1 },
+    { id: "norm", label: "Unit-normalize", sub: "rankings agree", col: 2, row: 1 },
+    { id: "rank", label: "Rank", sub: "B first", col: 1, row: 1 },
+    { id: "zero", label: "Zero vector", sub: "reject or lexical", col: 0, row: 1 }
+  ]}
+  edges={[
+    { from: "vecs", to: "check" },
+    { from: "check", to: "dot", label: "valid" },
+    { from: "check", to: "zero", label: "zero norm" },
+    { from: "dot", to: "cos" },
+    { from: "cos", to: "euc" },
+    { from: "euc", to: "norm" },
+    { from: "norm", to: "rank" }
+  ]}
+  steps={[
+    { title: "Start with toy vectors", text: "Take the query q=(1,0) and two candidates, A=(3,4) and B=(1,0). Real embeddings have many more dimensions; two keep the arithmetic visible.", nodes: ["vecs"] },
+    { title: "Check the inputs first", text: "Dimensions must match and neither vector may be zero. A zero vector has no direction, so cosine is undefined: reject it or route the input to lexical search.", nodes: ["check", "zero"], edges: ["vecs>check", "check>zero"] },
+    { title: "Score by dot product", text: "The dot product of q with A is 3 and with B is 1, so A wins. The raw dot product depends on magnitude as well as direction.", nodes: ["dot"], edges: ["check>dot"] },
+    { title: "Score by cosine", text: "Divide by both norms. A's norm is 5, so cosine(q, A) is 3/5, while cosine(q, B) is 1. B wins.", nodes: ["cos"], edges: ["dot>cos"] },
+    { title: "Score by Euclidean distance", text: "The distance to A is √20 and to B it is zero, so B is nearest. The disagreement with the dot product comes from letting magnitude influence one score.", nodes: ["euc"], edges: ["cos>euc"] },
+    { title: "Normalize to unit length", text: "Scale every vector to length 1. Squared Euclidean distance becomes 2 − 2 × cosine, so exact cosine and Euclidean rankings coincide, ties included.", nodes: ["norm"], edges: ["euc>norm"] },
+    { title: "Rank with one policy", text: "With normalized vectors, B ranks first by cosine and by distance. Choose the metric and the normalization policy together.", nodes: ["rank"], edges: ["norm>rank"] }
+  ]}
+/>
+
 ## Intuition and definitions
 
-An embedding model maps inputs to fixed-dimensional vectors. Learning objectives encourage vectors for semantically or task-related inputs to be close under a chosen similarity metric. Coordinates are learned features; individual dimensions usually have no obvious independent human meaning.
-
-**Embedding.** A numerical vector learned to represent input features.
+An <Term>embedding</Term> model maps inputs to fixed-dimensional vectors. Learning objectives encourage vectors for semantically or task-related inputs to be close under a chosen similarity metric. Coordinates are learned features; individual dimensions usually have no obvious independent human meaning.
 
 ## Mechanism
 
 For two nonzero vectors a and b, compute their dot product and L2 norms. Cosine similarity is the dot product divided by the product of norms. It measures angular relationship and ranges from -1 to 1. Euclidean distance is the square root of squared coordinate differences. With unit normalized vectors, squared Euclidean distance equals 2 - 2 cosine similarity, so their rankings agree. Unnormalized dot products also depend on magnitude.
+
+<Compare
+  title="Three ways to score the same pair"
+  columns={[
+    { title: "Dot product", points: ["Sum of coordinate products", "Depends on magnitude as well as direction", "Query (1,0): A=(3,4) scores 3, B=(1,0) scores 1"], verdict: "Magnitude can decide the winner" },
+    { title: "Cosine similarity", points: ["Dot product divided by both norms", "Measures angle, from −1 to 1", "Undefined when either vector is zero"], verdict: "Direction only" },
+    { title: "Euclidean distance", points: ["Square root of squared coordinate differences", "Raw distance also sees magnitude", "On unit vectors, squared distance is 2 − 2 × cosine"], verdict: "Agrees with cosine after normalization" }
+  ]}
+/>
 
 ## Worked engineering example
 
@@ -34,6 +81,12 @@ For a=(1,0), b=(1,1) the dot product is 1, norms are 1 and sqrt(2), and cosine i
 ## Failure modes and production relevance
 
 Check for zero vectors, consistent embedding dimensions and model versions. A change of model creates a different vector space even at the same dimension; re-embed documents and switch indexes coherently. A 2D or 3D diagram represents toy geometry or a projection, not the full semantic landscape. Measure retrieval on actual labeled queries.
+
+Treat the embedding model and its version as part of each vector's <Term>provenance</Term>, so mixed revisions can be detected.
+
+<Callout kind="pitfall" title="Same dimension, different space">
+A new embedding model creates a different vector space even when the dimension matches. Build a second index, re-embed the documents, embed queries with the matching model and switch indexes together.
+</Callout>
 
 ## Runnable Python fixture
 
@@ -62,6 +115,16 @@ Let the query be (1,0). Candidate A is (3,4), B is (1,0). Dot products are 3 and
 After unit normalization the squared distance expands to 1 + 1 − 2 times the cosine. Exact cosine and Euclidean rankings now coincide, including ties. A zero vector has no direction and cannot be normalized. Reject it or route to lexical search. At migration time, build a second index and embed queries with the corresponding model. Equal dimensions do not guarantee compatible coordinates.
 
 <Lab id="vector" />
+
+<Cheatsheet
+  rows={[
+    ["Cosine raises a division error or returns NaN", "A zero vector has no direction. Reject it, or route that input to lexical search."],
+    ["Dot product and cosine pick different winners", "Magnitude is influencing the dot product. Unit-normalize, and choose the metric and normalization policy together."],
+    ["Retrieval quality collapses after a model upgrade", "Re-embed the documents, embed queries with the same model and switch to the new index coherently."],
+    ["Scoring fails with a dimension mismatch", "Validate dimensions before scoring, and check that query and documents come from the same model version."],
+    ["A 2D plot shows neighbors that retrieval does not find", "Projections are toy geometry. Measure retrieval on real labeled queries."]
+  ]}
+/>
 
 ## Summary
 
