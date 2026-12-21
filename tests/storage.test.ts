@@ -14,11 +14,42 @@ import {
   reconcile,
   acknowledge,
 } from '../src/lib/storage/learning.ts';
-import { emptyBackup, parseBackup } from '../src/lib/storage/schema.ts';
+import { emptyBackup, hasUpdate, parseBackup } from '../src/lib/storage/schema.ts';
 import { mergeBackups } from '../src/lib/storage/merge.ts';
 import { deleteDB, openDB } from 'idb';
 
 Object.defineProperty(globalThis, 'window', { value: new EventTarget(), configurable: true });
+test('completion and dismissal survive a newer visit or unrelated synced edit', () => {
+  const original = { ...emptyRecord('D1.02', 2), status: 'completed' as const };
+  assert.equal(hasUpdate(original, 2), false);
+  assert.equal(hasUpdate(original, 3), true);
+  const base = { ...emptyBackup(), records: [original] };
+  const visited = {
+    ...original,
+    completedVersion: 2,
+    contentVersion: 3,
+    updatedAt: new Date(Date.now() + 1000).toISOString(),
+    bookmarks: true,
+  };
+  const local = { ...base, records: [visited] };
+  const remote = { ...base, records: [{ ...original, dismissedVersion: 3 }] };
+  const [dismissed] = mergeBackups(local, remote, base).records;
+  assert.equal(dismissed.completedVersion, 2);
+  assert.equal(dismissed.bookmarks, true);
+  assert.equal(hasUpdate(dismissed, 3), false);
+  assert.equal(hasUpdate(dismissed, 4), true);
+  const [completed] = mergeBackups(
+    local,
+    {
+      ...base,
+      records: [{ ...original, contentVersion: 3, completedVersion: 3 }],
+    },
+    base,
+  ).records;
+  assert.equal(completed.completedVersion, 3);
+  assert.equal(hasUpdate(completed, 3), false);
+  assert.equal(hasUpdate({ ...completed, status: 'in_progress' }, 4), false);
+});
 test('existing version 2 databases and version 1 backup files retain old notes', async () => {
   await deleteDB('not-just-a-wrapper');
   const old = await openDB('not-just-a-wrapper', 2, {

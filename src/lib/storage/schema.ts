@@ -16,8 +16,33 @@ const legacyRecord = z.object({
   reviewIndex: z.number().int().min(0).max(4),
   contentVersion: z.number().int().positive(),
 });
-export const recordSchema = legacyRecord.extend({ updatedAt: z.iso.datetime() });
+export const recordSchema = legacyRecord
+  .extend({
+    updatedAt: z.iso.datetime(),
+    lastStudiedAt: z.iso.datetime().optional(),
+    completedVersion: z.number().int().positive().optional(),
+    dismissedVersion: z.number().int().positive().optional(),
+  })
+  .transform((row) => {
+    // IndexedDB preserves undefined properties, but exported and synced JSON omits them.
+    // Keep both representations identical when a user undoes a completion.
+    if (row.lastStudiedAt === undefined) delete row.lastStudiedAt;
+    if (row.completedVersion === undefined) delete row.completedVersion;
+    if (row.dismissedVersion === undefined) delete row.dismissedVersion;
+    return row;
+  });
 export type LearningRecord = z.infer<typeof recordSchema>;
+// Before version tracking, the last seen version was our only completion evidence.
+export function completedVersionOf(row: LearningRecord) {
+  return row.status === 'completed' ? (row.completedVersion ?? row.contentVersion) : undefined;
+}
+export function hasUpdate(row: LearningRecord | undefined, version: number) {
+  return (
+    !!row &&
+    row.status === 'completed' &&
+    version > Math.max(completedVersionOf(row)!, row.dismissedVersion ?? 0)
+  );
+}
 export const intervalSchema = z
   .array(z.number().int().min(1).max(365))
   .length(5)

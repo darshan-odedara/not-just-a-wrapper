@@ -1,7 +1,9 @@
 import {
+  completedVersionOf,
   defaultIntervals,
   emptyBackup,
   emptyRecord,
+  recordSchema,
   epoch,
   type Backup,
   type LearningRecord,
@@ -32,14 +34,26 @@ function mergeRecord(
     return newer[key];
   }
   const due = choose('nextReviewAt', null);
-  return {
+  const studied = (row: LearningRecord) =>
+    row.lastStudiedAt ?? (row.status === 'not_started' ? epoch : row.lastVisitedAt);
+  const lastStudiedAt = latest(studied(local), studied(remote));
+  const status =
+    !base && [local.status, remote.status].includes('completed')
+      ? 'completed'
+      : choose('status', 'not_started');
+  const completedVersion = Math.max(
+    completedVersionOf(local) ?? 0,
+    completedVersionOf(remote) ?? 0,
+  );
+  const dismissedVersion = Math.max(local.dismissedVersion ?? 0, remote.dismissedVersion ?? 0);
+  return recordSchema.parse({
     ...newer,
+    lastStudiedAt: lastStudiedAt === epoch ? undefined : lastStudiedAt,
     lastVisitedAt: latest(local.lastVisitedAt, remote.lastVisitedAt),
     contentVersion: Math.max(local.contentVersion, remote.contentVersion),
-    status:
-      !base && [local.status, remote.status].includes('completed')
-        ? 'completed'
-        : choose('status', 'not_started'),
+    status,
+    completedVersion: status === 'completed' ? completedVersion : undefined,
+    dismissedVersion: status === 'completed' && dismissedVersion ? dismissedVersion : undefined,
     notes: mergeNotes(base?.notes ?? '', local.notes, remote.notes),
     bookmarks: choose('bookmarks', false),
     confidence: choose('confidence', 0),
@@ -48,7 +62,7 @@ function mergeRecord(
     quizAttempts: Math.max(local.quizAttempts, remote.quizAttempts),
     nextReviewAt: due,
     reviewIndex: due === local.nextReviewAt ? local.reviewIndex : remote.reviewIndex,
-  };
+  });
 }
 
 export function mergeBackups(local: Backup, remote: Backup, base = emptyBackup()): Backup {
