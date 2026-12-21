@@ -25,11 +25,15 @@ The meaning of “it” in a sentence depends on nearby words. A transformer lea
 
 A vector is an ordered list of numbers. The dot product between vectors of equal length is the sum of their componentwise products. For a matrix X with one row per token, the number of columns is the hidden width. Multiplication by learned matrices changes the representation into a query, key or value space.
 
-$$Q=XW_Q,\qquad K=XW_K,\qquad V=XW_V$$
+$$
+Q=XW_Q,\qquad K=XW_K,\qquad V=XW_V
+$$
 
 If there are n tokens and key width d, Q and K have shape n × d. Their product QKᵀ contains n × n scores. Scaling by the square root of d limits the variance of otherwise large dot products.
 
-$$A=\operatorname{softmax}\left(\frac{QK^T}{\sqrt{d_k}}+M\right),\qquad Y=AV$$
+$$
+A=\operatorname{softmax}\left(\frac{QK^T}{\sqrt{d_k}}+M\right),\qquad Y=AV
+$$
 
 M contains zero for allowed pairs and negative infinity for forbidden pairs. Softmax operates independently over each row. It exponentiates scores then divides by the row total, yielding nonnegative weights that sum to one. Multiplying A by V creates weighted combinations of value vectors.
 

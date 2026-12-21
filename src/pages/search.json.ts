@@ -1,19 +1,17 @@
 import type { APIRoute } from 'astro';
-import { curriculum, lessonUrl } from '../lib/curriculum';
+import { curriculum, lessonUrl, modules } from '../lib/curriculum';
 export const GET: APIRoute = async () => {
   const { entries } = await curriculum();
   return new Response(
     JSON.stringify(
       entries.map(({ data, body }) => ({
+        id: data.lessonId,
         title: data.title,
         domain: data.domainId,
+        module: modules.find((m) => m.id === data.domainId)?.title ?? '',
         url: lessonUrl(data.domainId, data.slug),
-        body:
-          data.lessonId +
-          ' ' +
-          body +
-          ' ' +
-          data.glossary.map((g) => g.term + ' ' + g.definition).join(' '),
+        terms: data.glossary.map((g) => g.term).join(' '),
+        body: body + ' ' + data.glossary.map((g) => g.term + ' ' + g.definition).join(' '),
       })),
     ),
     { headers: { 'Content-Type': 'application/json' } },

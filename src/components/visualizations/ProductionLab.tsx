@@ -59,7 +59,7 @@ export default function ProductionLab({ kind }: { kind: string }) {
   const pass = candidate >= baseline && !severe;
   return (
     <section className="figure">
-      <div className="eyebrow">Interactive lab · synthetic workload</div>
+      <div className="eyebrow">Interactive lab with a synthetic workload</div>
       {kind === 'infra' ? (
         <>
           <h2 className="section-title mt-2">Queue and worker capacity</h2>

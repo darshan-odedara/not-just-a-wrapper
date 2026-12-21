@@ -35,7 +35,9 @@ Prefill processes many positions concurrently, whereas decoding must wait for pr
 
 For logits z and temperature T greater than zero, the next-token probability is
 
-$$p_i=\frac{e^{z_i/T}}{\sum_j e^{z_j/T}}.$$
+$$
+p_i=\frac{e^{z_i/T}}{\sum_j e^{z_j/T}}.
+$$
 
 Consider logits [3,2,1,0]. At temperature 1, softmax yields roughly [0.644,0.237,0.087,0.032]. Higher temperature flattens the probabilities, while lower temperature concentrates them. Greedy decoding selects the largest logit; implementations typically expose that separately from positive-temperature sampling.
 

@@ -32,7 +32,7 @@ export default function ProtocolLab({ kind }: { kind: string }) {
   if (kind === 'rpc') return <RpcExchange />;
   return (
     <section className="figure">
-      <div className="eyebrow">Interactive lab · synthetic protocol fixture</div>
+      <div className="eyebrow">Interactive lab with a synthetic protocol fixture</div>
       {kind === 'auth' ? (
         <>
           <h2 className="section-title mt-2">Authorization claim inspector</h2>
@@ -221,7 +221,7 @@ function RpcExchange() {
   };
   return (
     <section className="figure">
-      <div className="eyebrow">Synthetic exchange · JSON-RPC 2.0</div>
+      <div className="eyebrow">Synthetic JSON-RPC 2.0 exchange</div>
       <h2 className="section-title">Request and response correlation</h2>
       <label className="block mt-3">
         <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} />{' '}
@@ -279,7 +279,7 @@ function TaskExchange() {
   }
   return (
     <section className="figure">
-      <div className="eyebrow">Synthetic task · A2A 1.0</div>
+      <div className="eyebrow">Synthetic A2A 1.0 task</div>
       <h2 className="section-title">Report request and follow-up</h2>
       <p>
         The client requires streaming. This mock server accepts cancellation while work is pending.

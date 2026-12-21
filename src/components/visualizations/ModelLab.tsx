@@ -72,7 +72,7 @@ export default function ModelLab({ kind }: { kind: string }) {
     .sort((a, b) => a.cost - b.cost);
   return (
     <section className="figure">
-      <div className="eyebrow">Interactive lab · illustrative fixtures</div>
+      <div className="eyebrow">Interactive lab with illustrative fixtures</div>
       {kind === 'lifecycle' ? (
         <>
           <h2 className="section-title mt-2">Model family and lifecycle</h2>

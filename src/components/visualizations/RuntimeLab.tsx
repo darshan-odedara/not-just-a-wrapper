@@ -84,7 +84,7 @@ export default function RuntimeLab({ kind, lessonId }: { kind: string; lessonId?
     .reduce((version, seq) => (seq === version + 1 ? seq : version), snapshot);
   return (
     <section className="figure">
-      <div className="eyebrow">Interactive lab · deterministic runtime</div>
+      <div className="eyebrow">Interactive lab with a deterministic runtime</div>
       {kind === 'durable' ? (
         <>
           <h2 className="section-title mt-2">Crash recovery and remote effects</h2>

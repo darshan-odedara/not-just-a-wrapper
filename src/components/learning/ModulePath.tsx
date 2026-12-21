@@ -45,8 +45,8 @@ export default function ModulePath({
               <div key={lesson.id}>
                 {kind === 'now' && (
                   <span
-                    className="boxel"
-                    style={{ marginLeft: `calc(${x}% + 4px)`, display: 'block', width: 'fit-content' }}
+                    className="boxel path-boxel"
+                    style={{ '--x': x } as React.CSSProperties}
                     dangerouslySetInnerHTML={{ __html: boxel(56, 'idle', 'Boxel marks your next lesson', 'path') }}
                   />
                 )}

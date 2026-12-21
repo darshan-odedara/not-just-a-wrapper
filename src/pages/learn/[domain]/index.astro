@@ -40,7 +40,7 @@ const hours = (minutes / 60).toFixed(1);
     <div class="module-page">
       <aside class="card module-info">
         <div class="art" set:html={moduleArt(id)} />
-        <div class="eyebrow">{id} · {module.lessons.length} lessons · {hours} h</div>
+        <div class="eyebrow">{id}, {module.lessons.length} lessons, about {hours} hours</div>
         <h1>{module.title}</h1>
         <p class="muted">
           Work through the path in order, or jump to any lesson. Each one ends with retrieval practice and a

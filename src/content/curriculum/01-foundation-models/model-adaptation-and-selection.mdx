@@ -31,7 +31,9 @@ Full fine-tuning updates a large number of parameters. It needs gradients and op
 
 Low-rank adaptation represents a learned weight update as the product of two much smaller matrices. For a dense weight matrix W with input dimension d and output dimension k:
 
-$$W'=W+BA,\quad B\in\mathbb R^{k\times r},\quad A\in\mathbb R^{r\times d}.$$
+$$
+W'=W+BA,\quad B\in\mathbb R^{k\times r},\quad A\in\mathbb R^{r\times d}.
+$$
 
 With d=k=4096 and rank r=8, a full weight update contains 16,777,216 parameters. The low-rank factors contain 65,536 parameters, a 256-fold reduction for this matrix. The frozen matrix remains required at inference. Common configurations include a scaling factor, and adapter placement can vary.
 

@@ -22,14 +22,11 @@ const refs = [
             <a class="text-link font-medium" href={r.url}>
               {r.title}
             </a>
-            <p class="muted text-xs mono mt-1">
-              {r.author} · {r.type} · {r.version}
+            <p class="muted text-sm mt-1">
+              {r.type} by {r.author}, {r.version}
             </p>
           </div>
-          <span class="pill pill-accent shrink-0">
-            <span class="status-dot" aria-hidden="true" />
-            {r.status}
-          </span>
+          <span class="pill pill-accent shrink-0">{r.status === 'verified' ? 'Verified' : 'Pending'}</span>
         </div>
       ))}
     </div>

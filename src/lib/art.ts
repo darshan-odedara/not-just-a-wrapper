@@ -176,6 +176,8 @@ export function moduleArt(id: string) {
 // A small pedestal for the lesson path: done in the group hue, the current lesson in the signal colour.
 export function pedestal(kind: 'done' | 'now' | 'todo') {
   const c: [string, string, string] =
-    kind === 'done' ? ['art-1', 'art-2', 'art-3'] : kind === 'now' ? ['art-s1', 'art-s2', 'art-s3'] : ['art-n1', 'art-n2', 'art-n3'];
-  return `<svg viewBox="0 0 76 50" aria-hidden="true" focusable="false">${shadow(38, 42, 30)}${slab(38, 12, 26, 26, 9, c)}</svg>`;
+    kind === 'now' ? ['art-s1', 'art-s2', 'art-s3'] : ['art-1', 'art-2', 'art-3'];
+  // lessons still to do keep the module's colour, faded, so the path reads on light and dark
+  const body = slab(38, 12, 26, 26, 9, c);
+  return `<svg viewBox="0 0 76 50" aria-hidden="true" focusable="false">${shadow(38, 42, 30)}${kind === 'todo' ? `<g opacity=".38">${body}</g>` : body}</svg>`;
 }

@@ -178,7 +178,7 @@ function FoundationLab({ kind }: { kind: string }) {
   }
   return (
     <section className="figure" aria-label="Interactive visualization">
-      <div className="eyebrow">Interactive lab · deterministic toy model</div>
+      <div className="eyebrow">Interactive lab with a deterministic toy model</div>
       {kind === 'tokenizer' ? (
         <>
           <h2 className="section-title my-2">BPE merge explorer</h2>

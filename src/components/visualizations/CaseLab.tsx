@@ -17,7 +17,7 @@ export default function CaseLab({ id }: { id: string }) {
   }
   return (
     <fieldset data-case={id} disabled={!ready} className="figure min-w-0">
-      <div className="eyebrow">Interactive case · synthetic data</div>
+      <div className="eyebrow">Interactive case with synthetic data</div>
       <h2 className="section-title my-2">{experiment?.title ?? trace[0]}</h2>
       <p className="muted">{experiment?.assumptions ?? trace[1]}</p>
       {experiment ? (

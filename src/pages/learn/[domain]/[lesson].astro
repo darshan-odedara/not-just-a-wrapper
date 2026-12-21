@@ -27,16 +27,15 @@ const next = allSeeds.slice(index + 1).find((s) => byId.has(s.id));
 ---
 
 <Base title={lesson.title} group={groupOf(lesson.domainId)}>
-  <button
-    class="button mobile-only m-4"
-    id="curriculum-toggle"
-    aria-expanded="false"
-    aria-controls="curriculum-sidebar"
-  >
-    Browse curriculum
-  </button>
   <div class="lesson-shell">
+    <div class="sheet-backdrop" id="curriculum-backdrop" hidden></div>
     <aside class="sidebar" id="curriculum-sidebar" aria-label="Curriculum">
+      <div class="sheet-head mobile-only">
+        <strong>All lessons</strong>
+        <button class="icon-button" id="curriculum-close" aria-label="Close lesson list">
+          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </div>
       <a href={'/learn/' + domain.id.toLowerCase() + '/'}>Back to the {domain.id} path</a>
       {modules.map((module) => (
         <details open={module.id === lesson.domainId}>
@@ -64,11 +63,27 @@ const next = allSeeds.slice(index + 1).find((s) => byId.has(s.id));
     <main id="main" class="lesson-main">
       <header class="lesson-head">
         <div>
-          <nav class="crumbs" aria-label="Breadcrumb">
-            <a class="text-link" href={'/learn/' + domain.id.toLowerCase() + '/'}>{domain.id} {domain.title}</a>
-            <span aria-hidden="true">/</span>
-            <span class="id">{lesson.lessonId}</span>
-          </nav>
+          <div class="crumbs-row">
+            <nav class="crumbs" aria-label="Breadcrumb">
+              <a
+                class="text-link"
+                href={'/learn/' + domain.id.toLowerCase() + '/'}
+                aria-label={domain.id + ' ' + domain.title}
+              >
+                {domain.id}<span class="crumb-title"> {domain.title}</span>
+              </a>
+              <span aria-hidden="true">/</span>
+              <span class="id">{lesson.lessonId}</span>
+            </nav>
+            <button
+              class="button crumb-toggle mobile-only"
+              id="curriculum-toggle"
+              aria-expanded="false"
+              aria-controls="curriculum-sidebar"
+            >
+              All lessons
+            </button>
+          </div>
           <h1 class="page-title">{lesson.title}</h1>
           <div class="chips">
             <span class="pill pill-accent">{lesson.level}</span>
@@ -149,8 +164,8 @@ const next = allSeeds.slice(index + 1).find((s) => byId.has(s.id));
                 {r.title}
               </a>
               <p class="muted text-sm">
-                {r.author} · {r.version} ·{' '}
-                {r.status === 'verified' ? 'Verified ' + r.verifiedAt : 'Pending verification'}
+                {r.author}, {r.version}.{' '}
+                {r.status === 'verified' ? 'Verified ' + r.verifiedAt + '.' : 'Pending verification.'}
               </p>
             </div>
           </div>
@@ -183,11 +198,27 @@ const next = allSeeds.slice(index + 1).find((s) => byId.has(s.id));
   </div>
 </Base>
 <script>
+  // Phones: the curriculum opens as a sheet above the tab bar.
   const button = document.getElementById('curriculum-toggle');
   const sidebar = document.getElementById('curriculum-sidebar');
-  button?.addEventListener('click', () => {
-    const open = sidebar?.toggleAttribute('data-open');
+  const backdrop = document.getElementById('curriculum-backdrop');
+  const close = document.getElementById('curriculum-close');
+  const setSheet = (open: boolean) => {
+    if (!sidebar || !button || !backdrop) return;
+    sidebar.toggleAttribute('data-open', open);
+    backdrop.hidden = !open;
     button.setAttribute('aria-expanded', String(open));
+    if (open) {
+      const current = sidebar.querySelector<HTMLElement>('[aria-current="page"]');
+      if (current) sidebar.scrollTop = current.offsetTop - sidebar.clientHeight / 2;
+      close?.focus();
+    } else button.focus();
+  };
+  button?.addEventListener('click', () => setSheet(!sidebar?.hasAttribute('data-open')));
+  close?.addEventListener('click', () => setSheet(false));
+  backdrop?.addEventListener('click', () => setSheet(false));
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && sidebar?.hasAttribute('data-open')) setSheet(false);
   });
 
   const outlineLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>('.outline a[href^="#"]'));

@@ -109,7 +109,7 @@ export default function RetrievalLab({ kind }: { kind: string }) {
     b = projected(Math.cos(radial), 0, Math.sin(radial));
   return (
     <section className="figure">
-      <div className="eyebrow">Interactive lab · synthetic fixture</div>
+      <div className="eyebrow">Interactive lab with a synthetic fixture</div>
       {kind === 'vector' ? (
         <>
           <h2 className="section-title mt-2">3D unit vectors</h2>

@@ -32,7 +32,7 @@ export default function ContextLab({ kind }: { kind: string }) {
     .reduce((sum, block) => sum + block.tokens, 0);
   return (
     <section className="figure">
-      <div className="eyebrow">Interactive lab · synthetic fixture</div>
+      <div className="eyebrow">Interactive lab with a synthetic fixture</div>
       {kind === 'compact' ? (
         <>
           <h2 className="section-title mt-2">Compaction fact checklist</h2>

@@ -43,18 +43,11 @@ const arch = [
     <div class="card mb-5">
       <div class="eyebrow mb-1">System topology</div>
       <h2 class="section-title mb-4">Reference architecture</h2>
-      <div class="arch-flow">
-        {arch.map((item, i) => (
-          <>
-            {i > 0 && (
-              <span class="muted mono text-xs" aria-hidden="true">
-                →
-              </span>
-            )}
-            <span class="arch-node">{item}</span>
-          </>
+      <ol class="arch-flow" aria-label="Request path through the runtime">
+        {arch.map((item) => (
+          <li class="arch-node">{item}</li>
         ))}
-      </div>
+      </ol>
       <p class="mt-5 text-sm leading-relaxed">
         Persist run, step, event, artifact and approval records in PostgreSQL. Stream events to
         clients with SSE. Keep external side effects behind an idempotency or reconciliation
@@ -80,10 +73,7 @@ const arch = [
     <div class="grid-cards !grid-cols-1 md:!grid-cols-2">
       {milestones.map(([title, criteria], i) => (
         <section class="card">
-          <div class="flex items-center justify-between gap-2">
-            <span class="eyebrow">Milestone 0{i + 1}</span>
-            <span class="pill mono !text-[11px]">M{i + 1}</span>
-          </div>
+          <span class="eyebrow">Milestone {i + 1}</span>
           <h2 class="section-title mt-2 !text-[19px]">{title}</h2>
           <p class="mt-2">{criteria}</p>
         </section>

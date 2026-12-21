@@ -97,8 +97,35 @@ export default function LearningDashboard({
             <button className="button primary" onClick={download}>
               Export backup
             </button>
+            <label className="button file-button">
+              <input
+                className="sr-only"
+                type="file"
+                accept=".json,application/json"
+                aria-label="Import backup"
+                onChange={async (e) => {
+                  try {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      await importBackup(await file.text());
+                      const imported = await getIntervals();
+                      setIntervalText(imported.join(', '));
+                      setLocalIntervals(imported);
+                      setMessage('Backup imported from ' + file.name + '.');
+                    }
+                  } catch {
+                    setMessage('Invalid backup or storage error.');
+                  }
+                  e.target.value = '';
+                }}
+              />
+              Import backup
+            </label>
+          </div>
+          <div className="danger-zone">
+            <p className="text-sm muted">Delete every lesson record, note and setting stored in this browser.</p>
             <button
-              className="button"
+              className="button danger"
               onClick={async () => {
                 if (confirm('Delete all local learning data?')) {
                   try {
@@ -115,29 +142,6 @@ export default function LearningDashboard({
               Reset learning data
             </button>
           </div>
-          <label className="block text-sm font-medium">
-            Import backup
-            <input
-              className="field mt-2"
-              type="file"
-              accept=".json,application/json"
-              onChange={async (e) => {
-                try {
-                  const file = e.target.files?.[0];
-                  if (file) {
-                    await importBackup(await file.text());
-                    const imported = await getIntervals();
-                    setIntervalText(imported.join(', '));
-                    setLocalIntervals(imported);
-                    setMessage('Backup imported.');
-                  }
-                } catch {
-                  setMessage('Invalid backup or storage error.');
-                }
-                e.target.value = '';
-              }}
-            />
-          </label>
         </div>
         <div className="card space-y-4">
           <div>
@@ -170,7 +174,6 @@ export default function LearningDashboard({
         </div>
         {message && (
           <p role="status" className="pill pill-accent">
-            <span className="status-dot" aria-hidden="true" />
             {message}
           </p>
         )}
@@ -289,7 +292,7 @@ export default function LearningDashboard({
       </div>
       {upcoming !== undefined && (
         <a className="text-link text-sm" href="/review/">
-          Next review · {due.length ? 'Due now' : new Date(upcoming).toLocaleString()}
+          Next review: {due.length ? 'Due now' : new Date(upcoming).toLocaleString()}
         </a>
       )}
       {next && (

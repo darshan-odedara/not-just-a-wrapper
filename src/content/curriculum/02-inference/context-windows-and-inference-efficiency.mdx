@@ -29,7 +29,9 @@ During decode, the query for a new token can attend to prior tokens' keys and va
 
 For a conventional dense KV cache, the approximate footprint in bytes per sequence is
 
-$$2 L S H_{kv} D_h b$$
+$$
+2 L S H_{kv} D_h b
+$$
 
 Here L is the layer count, S is cached sequence length, H is the number of KV heads, D is the head dimension and b is bytes per element. The factor 2 covers keys and values.
 

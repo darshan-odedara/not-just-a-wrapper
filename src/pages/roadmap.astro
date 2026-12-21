@@ -45,9 +45,7 @@ const { byId } = await curriculum();
                         <span>{l.title}</span>
                       )}
                     </div>
-                    <span class="pill">
-                      {byId.get(l.id)?.data.status === 'reviewed' ? 'Reviewed' : 'Study draft'}
-                    </span>
+                    {byId.get(l.id)?.data.status === 'reviewed' && <span class="pill">Reviewed</span>}
                   </div>
                 ))}
               </div>

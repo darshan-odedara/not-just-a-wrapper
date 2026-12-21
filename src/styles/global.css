@@ -5,6 +5,9 @@
 @import './base.css' layer(base);
 
 /* ---------- document ---------- */
+:root {
+  --prose: 42rem;
+}
 html {
   scroll-behavior: smooth;
   scroll-padding-top: calc(var(--nav-height) + var(--space-lg));
@@ -84,10 +87,9 @@ summary {
 .mono {
   font-family: var(--font-mono);
 }
+/* small label above a title: the body face, a step down, sentence case, untracked */
 .eyebrow {
-  font: 500 11.5px / 1.2 var(--font-mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font: 600 var(--text-sm) / 1.3 var(--font-body);
   color: var(--color-muted);
 }
 .tabular,
@@ -178,6 +180,25 @@ summary {
 }
 .button.signal:active:not(:disabled) {
   box-shadow: 0 0 0 var(--color-signal-deep);
+}
+.button.danger {
+  color: var(--color-error);
+}
+.file-button {
+  cursor: pointer;
+}
+.file-button:has(input:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.danger-zone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm) var(--space-lg);
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--color-rule);
 }
 .icon-button {
   display: inline-grid;
@@ -762,8 +783,13 @@ textarea.field {
   box-shadow: 0 0 0 var(--color-edge);
 }
 .module-card .art {
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 2 / 1;
   margin-bottom: var(--space-xs);
+}
+.module-card .art svg {
+  width: auto;
+  height: 92%;
+  max-height: none;
 }
 .module-card h3 {
   font: 650 var(--text-md) / 1.3 var(--font-body);
@@ -871,6 +897,11 @@ textarea.field {
   color: var(--color-ink-2);
   font-weight: 500;
 }
+.path-boxel.boxel {
+  display: block;
+  width: fit-content;
+  margin-left: calc(var(--x, 0) * 1% + 4px);
+}
 .path-now {
   margin: var(--space-xs) 0 var(--space-md) calc(var(--x, 0) * 1%);
   width: min(100%, 340px);
@@ -943,6 +974,11 @@ textarea.field {
   background: var(--color-accent-tint);
   font-weight: 600;
 }
+/* every block in a lesson shares the prose column, labs included */
+.lesson-main > section,
+#simulation {
+  max-width: var(--prose);
+}
 .lesson-main {
   min-width: 0;
   padding: var(--space-2xl) var(--space-2xl) var(--section-gap);
@@ -975,7 +1011,7 @@ textarea.field {
   border-radius: var(--radius-card);
   padding: var(--space-lg);
   margin-bottom: var(--space-2xl);
-  max-width: var(--measure);
+  max-width: var(--prose);
 }
 .lesson-objectives h2 {
   font: 700 var(--text-lg) / 1.3 var(--font-body);
@@ -1025,7 +1061,7 @@ textarea.field {
   align-items: center;
   gap: var(--space-lg);
   margin-top: var(--section-gap-s);
-  max-width: var(--measure);
+  max-width: var(--prose);
 }
 .next-card p {
   color: var(--color-muted);
@@ -1040,7 +1076,7 @@ textarea.field {
 
 /* ---------- article (lesson prose) ---------- */
 .article {
-  max-width: var(--measure);
+  max-width: var(--prose);
   font-size: 1.0625rem;
   line-height: 1.72;
   color: var(--color-ink-2);
@@ -1095,6 +1131,7 @@ textarea.field {
   border-radius: var(--radius-sm);
   padding: 0.08em 0.36em;
   color: var(--color-ink);
+  overflow-wrap: anywhere;
 }
 .article blockquote {
   margin: var(--space-lg) 0;
@@ -1133,7 +1170,7 @@ textarea.field {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-md);
-  max-width: var(--measure);
+  max-width: var(--prose);
   padding: var(--space-md) var(--space-lg);
   border-radius: var(--radius-card);
   background: var(--color-panel);
@@ -1184,21 +1221,33 @@ textarea.field {
   margin-top: var(--space-3xs);
   flex-shrink: 0;
 }
+/* a 36px tall hit area around an 8px track */
 .figure input[type='range'] {
   -webkit-appearance: none;
   appearance: none;
+  display: block;
   width: 100%;
+  height: 36px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.figure input[type='range']::-webkit-slider-runnable-track {
   height: 8px;
-  margin: var(--space-xs) 0 var(--space-2xs);
   border-radius: var(--radius-pill);
   background: var(--color-paper-3);
-  cursor: pointer;
+}
+.figure input[type='range']::-moz-range-track {
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-paper-3);
 }
 .figure input[type='range']::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
+  margin-top: -8px;
   border-radius: var(--radius-pill);
   background: var(--color-accent-fill);
   border: 3px solid var(--color-surface);
@@ -1246,8 +1295,8 @@ textarea.field {
 }
 .practice fieldset {
   border: 0;
+  margin: 0;
   padding: 0;
-  margin: var(--space-xl) 0 0;
   min-width: 0;
 }
 .practice legend {
@@ -1261,29 +1310,12 @@ textarea.field {
 }
 .quiz-option {
   display: flex;
+  justify-content: space-between;
   gap: var(--space-sm);
-  align-items: flex-start;
-  padding: var(--space-sm) var(--space-md);
-  margin: var(--space-3xs) 0;
-  border-radius: var(--radius-inner);
-  color: var(--color-ink-2);
-  cursor: pointer;
-  transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
-}
-.quiz-option input {
-  accent-color: var(--color-accent-fill);
-  width: 18px;
-  height: 18px;
-  margin-top: var(--space-3xs);
-  flex-shrink: 0;
-}
-.quiz-option:hover {
-  background: var(--color-paper-2);
 }
 .quiz-option:has(input:checked) {
   background: var(--color-accent-tint);
   color: var(--color-ink);
-  font-weight: 600;
 }
 .quiz-option:has(input:focus-visible) {
   outline: 2px solid var(--color-focus);
@@ -1296,8 +1328,6 @@ textarea.field {
   margin: var(--space-xs) 0 0;
   padding-left: calc(var(--space-xl) + var(--space-2xs));
   font-size: var(--text-sm);
-  line-height: 1.6;
-  color: var(--color-ink-2);
 }
 .quiz-explain strong {
   color: var(--color-signal-deep);
@@ -1338,10 +1368,13 @@ textarea.field {
   gap: var(--space-md);
   padding: var(--space-xs) var(--space-sm);
   border-radius: var(--radius-inner);
+  color: var(--color-muted);
 }
 .search-results a:hover,
 .search-results a:focus-visible {
   background: var(--color-accent-tint);
+  color: var(--color-ink);
+  font-weight: 600;
 }
 .search-count {
   font-size: var(--text-sm);
@@ -1356,14 +1389,15 @@ textarea.field {
 .arch-flow {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-xs);
   align-items: center;
+  gap: var(--space-xs);
+  margin-top: var(--space-md);
 }
 .arch-node {
   padding: var(--space-xs) var(--space-sm);
   border-radius: var(--radius-inner);
   background: var(--color-accent-tint);
-  color: var(--color-accent-text);
+  color: var(--color-ink);
   font-size: var(--text-sm);
   font-weight: 600;
 }
@@ -1446,19 +1480,90 @@ textarea.field {
   .lesson-shell {
     display: block;
   }
+  /* the curriculum becomes a sheet that rises above the tab bar */
   .sidebar {
-    position: relative;
+    position: fixed;
+    inset: auto 0 calc(64px + env(safe-area-inset-bottom)) 0;
     top: auto;
+    z-index: calc(var(--z-modal) + 1);
     height: auto;
-    max-height: 60dvh;
-    border-right: 0;
-    border-bottom: 1px solid var(--color-rule);
+    max-height: 72dvh;
+    padding-top: 0;
+    background: var(--color-surface);
+    border: 1.5px solid var(--color-edge);
+    border-bottom: 0;
+    border-radius: var(--radius-card) var(--radius-card) 0 0;
   }
   .sidebar:not([data-open]) {
     display: none;
   }
+  .sheet-backdrop:not([hidden]) {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-modal);
+    background: var(--color-shade);
+  }
   .mobile-only {
     display: inline-flex;
+  }
+  .sidebar .sheet-head {
+    position: sticky;
+    top: 0;
+    z-index: var(--z-raised);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0 calc(-1 * var(--space-md)) var(--space-xs);
+    padding: var(--space-sm) var(--space-md);
+    background: var(--color-surface);
+    border-bottom: 1px solid var(--color-rule);
+    font-size: var(--text-md);
+  }
+  .sheet-head svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+  .sidebar > a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    margin: 0;
+  }
+  .sidebar summary,
+  .sidebar details a {
+    min-height: 44px;
+    padding-block: var(--space-xs);
+  }
+  .sidebar details a {
+    display: flex;
+    align-items: center;
+  }
+  .crumbs-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+    margin-bottom: var(--space-sm);
+  }
+  .crumbs-row .crumbs {
+    margin: 0;
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+  .crumbs-row .crumb-title {
+    display: none;
+  }
+  .crumb-toggle {
+    min-height: 40px;
+    padding: 0 var(--space-sm);
+    font-size: var(--text-sm);
+    box-shadow: none;
+    flex-shrink: 0;
+  }
+  .crumb-toggle:active:not(:disabled) {
+    transform: none;
   }
   .lesson-main {
     padding: var(--space-lg) var(--gutter) var(--section-gap);
@@ -1471,6 +1576,52 @@ textarea.field {
   }
   .grid-cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-sm);
+  }
+  /* phones: module cards become compact rows, a small art tile beside the title */
+  .module-card {
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr);
+    grid-template-areas:
+      'art meta'
+      'art title'
+      'art bar';
+    align-content: center;
+    column-gap: var(--space-sm);
+    row-gap: var(--space-3xs);
+    padding: var(--space-xs);
+  }
+  .module-card .art {
+    grid-area: art;
+    width: 56px;
+    aspect-ratio: 1;
+    margin: 0;
+    align-self: center;
+  }
+  .module-card .art svg {
+    width: 88%;
+    height: auto;
+  }
+  .module-card .meta {
+    grid-area: meta;
+  }
+  .module-card h3 {
+    grid-area: title;
+    font-size: var(--text-sm);
+  }
+  .module-card .progress-track {
+    grid-area: bar;
+    height: 4px;
+    margin-top: var(--space-3xs);
+  }
+  .home-hero {
+    gap: var(--space-xl);
+    padding-top: 0;
+  }
+  /* the one primary action comes first on a phone */
+  /* the island wrapper is display: contents, so the card itself is the grid item */
+  .home-hero .today {
+    order: -1;
   }
   .figures {
     grid-template-columns: minmax(0, 1fr);
@@ -1490,14 +1641,28 @@ textarea.field {
     flex-direction: column;
     align-items: flex-start;
   }
+  /* roadmap: a small art tile beside the module title, lessons full width below */
   .module-section {
-    grid-template-columns: minmax(0, 1fr);
+    display: block;
+    padding: var(--space-md);
   }
   .module-section .art {
-    aspect-ratio: 16 / 9;
+    float: left;
+    width: 64px;
+    aspect-ratio: 1;
+    margin: 0 var(--space-sm) var(--space-xs) 0;
+  }
+  .module-section .art svg {
+    width: 88%;
+  }
+  .module-section h3 {
+    font-size: var(--text-lg);
+  }
+  .module-section h3 + .lesson-row {
+    clear: left;
   }
 }
-@media (max-width: 26rem) {
+@media (max-width: 34rem) {
   .grid-cards {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1531,6 +1696,43 @@ aside.outline {
 .lesson-objectives li::marker,
 .article li::marker {
   color: var(--color-accent);
+}
+/* phones: every link and control gets a finger-sized hit area. Vertical padding on inline links
+   grows the target without moving the text; flex-item links simply get taller. */
+@media (max-width: 48rem) {
+  .text-link {
+    padding-block: 10px;
+  }
+  .crumbs .text-link,
+  .module-info .text-link,
+  .section-head .text-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding-block: 0;
+  }
+  .footer-inner nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .module-section .lesson-row {
+    padding-block: 0;
+  }
+  .module-section .lesson-row a {
+    display: block;
+    padding-block: var(--space-sm);
+  }
+  .module-section h3 a {
+    padding-block: var(--space-xs);
+  }
+  .quiz-option {
+    min-height: 44px;
+    align-items: center;
+  }
+  .quiz-option input {
+    margin-top: 0;
+  }
 }
 @media (max-width: 24rem) {
   .topnav {

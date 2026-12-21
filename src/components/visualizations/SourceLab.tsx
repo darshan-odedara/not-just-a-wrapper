@@ -64,7 +64,7 @@ export default function SourceLab({ sources }: { sources: Source[] }) {
     [right, setRight] = useState(1);
   return (
     <fieldset disabled={!ready} className="figure min-w-0">
-      <div className="eyebrow">Implementation comparison · pinned Git snapshots</div>
+      <div className="eyebrow">Implementation comparison from pinned Git snapshots</div>
       <h2 className="section-title my-2">Compare two source boundaries</h2>
       <p>
         Choose two repositories. Follow the linked symbols and distinguish what the code establishes

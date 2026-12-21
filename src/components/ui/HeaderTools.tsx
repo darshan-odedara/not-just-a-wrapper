@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Search, Sun, Moon, X, ArrowUpRight } from 'lucide-react';
+import { rankResults, type SearchEntry } from '../../lib/search';
 
-type SearchEntry = { title: string; url: string; domain: string; body: string };
 export default function HeaderTools() {
   const trigger = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -46,17 +46,7 @@ export default function HeaderTools() {
     }
   }, [open, index.length]);
   const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
-  const results = index
-    .filter((item) =>
-      terms.every((term) =>
-        (item.domain + ' ' + item.title + ' ' + item.body).toLowerCase().includes(term),
-      ),
-    )
-    .sort(
-      (a, b) =>
-        Number(b.title.toLowerCase().includes(terms.join(' '))) -
-        Number(a.title.toLowerCase().includes(terms.join(' '))),
-    );
+  const results = rankResults(index, query);
   function toggleTheme() {
     const next = theme === 'dark' ? 'light' : 'dark';
     setTheme(next);
@@ -135,12 +125,16 @@ export default function HeaderTools() {
                 terms.length > 0 &&
                 (results.length ? (
                   <>
-                    <div className="eyebrow px-3 py-2">{results.length} matching lessons</div>
+                    <div className="search-count">
+                      {results.length} matching {results.length === 1 ? 'lesson' : 'lessons'}
+                    </div>
                     {results.map((item) => (
                       <a key={item.url} href={item.url}>
                         <div className="min-w-0">
                           <div className="font-medium text-sm truncate">{item.title}</div>
-                          <div className="muted text-xs mono mt-0.5">{item.domain}</div>
+                          <div className="muted text-xs mt-0.5 truncate">
+                            <span className="mono">{item.domain}</span> {item.module}
+                          </div>
                         </div>
                         <ArrowUpRight size={15} className="muted shrink-0" />
                       </a>

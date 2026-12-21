@@ -172,11 +172,11 @@ export default function LessonTools({
             <li key={item}>{item}</li>
           ))}
         </ul>
-        <details className="mt-5 rounded-[10px] border border-[var(--color-rule)] bg-[var(--color-paper-2)] px-4 py-3">
-          <summary className="cursor-pointer font-semibold text-sm">
+        <details className="mt-5 rounded-[10px] border border-[var(--color-rule)] bg-[var(--color-paper-2)] px-4">
+          <summary className="cursor-pointer font-semibold text-sm py-3">
             Reveal solution approach
           </summary>
-          <p className="whitespace-pre-wrap mt-3 pt-3 border-t border-[var(--color-rule)] text-sm leading-relaxed text-[var(--color-ink-2)]">
+          <p className="whitespace-pre-wrap mb-3 pt-3 border-t border-[var(--color-rule)] text-sm leading-relaxed text-[var(--color-ink-2)]">
             {lab.solution}
           </p>
         </details>
@@ -264,7 +264,7 @@ export default function LessonTools({
           }
         >
           <CheckCircle2 size={17} />
-          {record.status === 'completed' ? 'Completed · undo' : 'Mark lesson complete'}
+          {record.status === 'completed' ? 'Completed, undo' : 'Mark lesson complete'}
         </button>
       </section>
     </div>

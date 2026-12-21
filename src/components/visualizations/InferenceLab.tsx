@@ -90,7 +90,7 @@ export function InferenceLab({ kind }: { kind: string }) {
   }
   return (
     <section className="figure">
-      <div className="eyebrow">Interactive lab · synthetic fixture</div>
+      <div className="eyebrow">Interactive lab with a synthetic fixture</div>
       {kind === 'kv' ? (
         <>
           <h2 className="section-title mt-2">KV cache memory estimator</h2>

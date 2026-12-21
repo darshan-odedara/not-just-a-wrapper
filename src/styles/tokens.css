@@ -111,6 +111,7 @@
 /* dark neutrals: derived, never inverted */
 :root[data-theme='dark'] {
   color-scheme: dark;
+  --color-error: oklch(74% 0.15 27);
   --color-paper: oklch(15.5% 0.006 85);
   --color-paper-2: oklch(18% 0.006 85);
   --color-paper-3: oklch(23% 0.008 85);
