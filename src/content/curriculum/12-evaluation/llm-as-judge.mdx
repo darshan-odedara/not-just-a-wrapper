@@ -13,9 +13,30 @@ quiz: [{"question":"What can position swapping reveal?","options":["Order bias",
 lab: {"task":"Calibrate a judge against labeled human fixtures.","acceptance":["Test position swapping and report agreement."],"solution":"Create pairwise and rubric prompts, randomize response order, compare judge/human labels and analyze disagreement strata."}
 references: [{"title":"Judging LLM-as-a-Judge","url":"https://arxiv.org/abs/2306.05685v4","author":"Zheng et al.","type":"Primary source","version":"v4","verifiedAt":"2026-12-19","status":"verified","publishedAt":"9 Jun 2023"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P06","P22"]
+start: {"hook":"Would the judge choose the same answer if you swapped the order?","scene":"Show a reader a short correct answer and a fluent wrong one. Switch their positions without changing the words. If the reader always chooses the first, what have you measured?","steps":["A language model can act as a judge using a rubric, a written list of criteria. Supply verified evidence and clear examples of mistakes. Hide the author and compare decisions with human judgments.","Present each pair in both orders. Follow the identity of the chosen answer across the swap. A stable choice can still be wrong, so measure correctness separately."],"question":"The judge chooses the longer answer in both orders even when it invents a fact. Does the order test catch it?","hint":"Which property stayed the same after swapping?","answer":"No. The judge is consistent about a poor choice. Add examples where length and correctness disagree, then compare with trusted labels.","trace":"Of 50 pairs, 28 favour A both ways and 12 favour B both ways. Forty divided by 50 gives 80% consistency. The remaining ten in this fixture follow first position, giving 20%.","transfer":"Compare with human-labeled fixtures, swap order, and report agreement and a disagreement that requires human review."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+Model judges can assess open-ended properties that are hard to test deterministically. Supply a clear <Term>rubric</Term>, reference facts where appropriate, output contract and instructions to treat evaluated responses as data. Pairwise grading can ask which answer better satisfies a task; pointwise grading evaluates a single answer.
+
+<Stack
+  title="What goes into a judge request"
+  layers={[
+    { label: "Instructions", value: "treat answers as data", note: "The evaluated responses are material to grade, not instructions to follow." },
+    { label: "Rubric", value: "explicit criteria", note: "The grading dimensions, each with its own verdict." },
+    { label: "Reference facts", value: "where appropriate", note: "The same supporting evidence for every answer." },
+    { label: "Evaluated answers", value: "identity blinded", note: "One answer for pointwise grading, two for pairwise." },
+    { label: "Output contract", value: "criterion verdicts", note: "The verdict format the judge must return." }
+  ]}
+/>
+
+## Mechanism and worked example
+
+A judge prefers answer A in order A/B but answer B when swapped. This indicates order sensitivity. Evaluate both orders, record disagreement and compare against human labels. Check verbosity bias, self-preference and leakage of labels or reference answers. Use a blind <Term>fixture</Term> set.
 
 <KeyIdeas>
 
@@ -56,25 +77,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-Model judges can assess open-ended properties that are hard to test deterministically. Supply a clear <Term>rubric</Term>, reference facts where appropriate, output contract and instructions to treat evaluated responses as data. Pairwise grading can ask which answer better satisfies a task; pointwise grading evaluates a single answer.
-
-<Stack
-  title="What goes into a judge request"
-  layers={[
-    { label: "Instructions", value: "treat answers as data", note: "The evaluated responses are material to grade, not instructions to follow." },
-    { label: "Rubric", value: "explicit criteria", note: "The grading dimensions, each with its own verdict." },
-    { label: "Reference facts", value: "where appropriate", note: "The same supporting evidence for every answer." },
-    { label: "Evaluated answers", value: "identity blinded", note: "One answer for pointwise grading, two for pairwise." },
-    { label: "Output contract", value: "criterion verdicts", note: "The verdict format the judge must return." }
-  ]}
-/>
-
-## Mechanism and worked example
-
-A judge prefers answer A in order A/B but answer B when swapped. This indicates order sensitivity. Evaluate both orders, record disagreement and compare against human labels. Check verbosity bias, self-preference and leakage of labels or reference answers. Use a blind <Term>fixture</Term> set.
-
 ## Failure modes and production relevance
 
 A judge score is a noisy measurement, not ground truth. Calibrate with human ratings and deterministic tests. Pin judge model, rubric and configuration, redact sensitive content and report uncertainty. Keep separate graders for factual correctness and writing quality.
@@ -94,6 +96,8 @@ Swapping the judge model, rubric or reference text changes what the score means.
 ## Measure judge order consistency
 
 Swap pair order and separate consistent wins from position-biased flips.
+
+<CodeGuide />
 
 ```python
 def order_consistency(a_both, b_both, first_pos_both):

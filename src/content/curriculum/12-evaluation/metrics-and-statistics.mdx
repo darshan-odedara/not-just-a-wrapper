@@ -13,9 +13,41 @@ quiz: [{"question":"What is pass@k?","options":["At least one success among k at
 lab: {"task":"Compare two configs on paired tasks and report uncertainty.","acceptance":["Distinguish pass@k from pass^k; include per-task results."],"solution":"Simulate independent Bernoulli trials, compare estimates and intervals, then bootstrap task-level paired differences for the evaluation fixture."}
 references: [{"title":"Demystifying evals for AI agents","url":"https://www.anthropic.com/research/demystifying-evals-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2026-01-09","verifiedAt":"2026-12-19","status":"verified"},{"title":"Confidence intervals for proportions","url":"https://www.itl.nist.gov/div898/handbook/prc/section2/prc241.htm","author":"NIST","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"},{"title":"Classification metrics","url":"https://developers.google.com/machine-learning/crash-course/classification/accuracy-precision-recall","author":"Google","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P02","P06","P07","P22"]
+start: {"hook":"Is one success in three attempts enough?","scene":"Imagine a solver that succeeds 80% of the time. A practice tool might show its best attempt. A service that processes three payments needs each one to work.","steps":["For independent attempts with the same chance, three failures happen with chance 0.2 × 0.2 × 0.2 = 0.008. Subtract from one to get 0.992 for at least one success. Three successes require 0.8 × 0.8 × 0.8 = 0.512.","Repeating one task estimates variation on that task. Testing three distinct tasks samples more situations. Keep the task as the unit when comparing systems across a collection."],"question":"All attempts rely on a single unavailable service. Can extra tries guarantee 99.2% success?","hint":"What did the multiplication assume about the attempts?","answer":"No. A shared failure connects the outcomes. Measure repeated runs under shared conditions and report the dependency instead of applying the independent formula.","trace":"In Python two stars mean raise to a power. One function subtracts the chance of all failures from one. The other raises the success chance directly. The small tolerance allows rounding of decimal arithmetic.","transfer":"Compare paired configurations with per-task results and uncertainty. Show a case where the ranking changes with the reliability question."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+Success rate is successes divided by attempts. Accuracy, precision, recall and F1 measure different outcomes; use class-specific metrics for imbalance. Repeated trials estimate stochastic variation, but correlated trials and tasks violate simple independence assumptions. Pass@k asks whether at least one of k attempts succeeds; pass^k asks if all k succeed.
+
+## Mechanism and worked example
+
+If independent attempts each have success probability 0.8, pass@3 = 1 - (0.2)^3 = 0.992 and pass^3 = 0.8^3 = 0.512. They measure distinct user experiences.
+
+<Compare
+  title="Three attempts at p = 0.8, two different questions"
+  columns={[
+    { title: "pass@3", points: ["Asks whether at least one of three attempts succeeds", "1 - (0.2)^3 = 0.992", "Assumes independent attempts"], verdict: "High whenever any success counts" },
+    { title: "pass^3", points: ["Asks whether all three attempts succeed", "0.8^3 = 0.512", "Assumes independent attempts"], verdict: "High only when every attempt succeeds" }
+  ]}
+/>
+
+For 80 successes of 100 Bernoulli trials, a normal approximation gives standard error sqrt(0.8*0.2/100)=0.04 and approximate 95% <Term term="Confidence interval">interval</Term> 0.722–0.878; Wilson or exact intervals are preferable near boundaries or with small samples.
+
+<Flow
+  title="From 80 of 100 to an approximate interval"
+  direction="row"
+  steps={[
+    { label: "Count successes", note: "80 of 100 Bernoulli trials." },
+    { label: "Estimate the rate", note: "80 / 100 = 0.8." },
+    { label: "Standard error", note: "sqrt(0.8 × 0.2 / 100) = 0.04." },
+    { label: "Approximate 95% interval", note: "0.722 to 0.878, normal approximation." }
+  ]}
+  highlight={3}
+/>
 
 <KeyIdeas>
 
@@ -58,36 +90,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-Success rate is successes divided by attempts. Accuracy, precision, recall and F1 measure different outcomes; use class-specific metrics for imbalance. Repeated trials estimate stochastic variation, but correlated trials and tasks violate simple independence assumptions. Pass@k asks whether at least one of k attempts succeeds; pass^k asks if all k succeed.
-
-## Mechanism and worked example
-
-If independent attempts each have success probability 0.8, pass@3 = 1 - (0.2)^3 = 0.992 and pass^3 = 0.8^3 = 0.512. They measure distinct user experiences.
-
-<Compare
-  title="Three attempts at p = 0.8, two different questions"
-  columns={[
-    { title: "pass@3", points: ["Asks whether at least one of three attempts succeeds", "1 - (0.2)^3 = 0.992", "Assumes independent attempts"], verdict: "High whenever any success counts" },
-    { title: "pass^3", points: ["Asks whether all three attempts succeed", "0.8^3 = 0.512", "Assumes independent attempts"], verdict: "High only when every attempt succeeds" }
-  ]}
-/>
-
-For 80 successes of 100 Bernoulli trials, a normal approximation gives standard error sqrt(0.8*0.2/100)=0.04 and approximate 95% <Term term="Confidence interval">interval</Term> 0.722–0.878; Wilson or exact intervals are preferable near boundaries or with small samples.
-
-<Flow
-  title="From 80 of 100 to an approximate interval"
-  direction="row"
-  steps={[
-    { label: "Count successes", note: "80 of 100 Bernoulli trials." },
-    { label: "Estimate the rate", note: "80 / 100 = 0.8." },
-    { label: "Standard error", note: "sqrt(0.8 × 0.2 / 100) = 0.04." },
-    { label: "Approximate 95% interval", note: "0.722 to 0.878, normal approximation." }
-  ]}
-  highlight={3}
-/>
-
 ## Failure modes and production relevance
 
 Use paired comparisons when two configs run on identical tasks. A shared <Term>fixture</Term> keeps the tasks and environment the same for both configs. Report uncertainty and per-stratum behavior rather than comparing single aggregate numbers. Do not treat attempts sharing environment and prompt history as independent.
@@ -99,6 +101,8 @@ Multiplying probabilities assumes independent attempts. Attempts that share an e
 ## Runnable Python fixture
 
 Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+<CodeGuide />
 
 ```python
 def at_least_one(p, k):

@@ -13,9 +13,23 @@ quiz: [{"question":"What should an agent grader inspect?","options":["Actual out
 lab: {"task":"Create ten tasks and deterministic graders with synthetic state.","acceptance":["Grade actual effects and terminal states; reproduce runs from fixture IDs."],"solution":"Define a fixture and grader interface; reset environment per trial and aggregate pass counts, failure types, latency and tool calls."}
 references: [{"title":"Demystifying evals for AI agents","url":"https://www.anthropic.com/research/demystifying-evals-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2026-01-09","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P04","P06","P22"]
+start: {"hook":"Did the assistant actually finish the task?","scene":"Two assistants say “Ticket created”. One left a single ticket. The other left two. Reading the sentence alone gives them the same score.","steps":["Define a task with a starting state, instructions and observable success conditions. One attempt is a trial. A grader checks the outcome and forbidden side effects against the saved evidence.","Reset the starting state between trials. Otherwise a later assistant may appear successful by finding an earlier ticket. Record the program version and inputs so another person can replay the comparison."],"question":"A third assistant created exactly one ticket but also changed the customer’s address. Does it pass?","hint":"Which actions were permitted by the task?","answer":"No. Count the unauthorized edit separately and fail the run even if the requested ticket exists. Include the evidence in the report.","trace":"The program checks the answer, number of illegal effects and completion status together. Both examples return five. Only the first has zero illegal effects, so only that one passes.","transfer":"Create ten reproducible tasks. Grade terminal states and effects deterministically, including a confident false success."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+An evaluation defines a task, expected behavior, environment, trial, trace and outcome. A task specifies inputs and goals; a trial executes a specific configuration; the trace records actions; the <Term>grader</Term> measures outcome. An agent system evaluation covers the model plus prompts, tools, state and runtime.
+
+## Mechanism and worked example
+
+For a calculator agent, <Term term="Fixture">fixtures</Term> include valid addition, malformed arguments and an unreachable goal. Graders compare final output, denied unsafe actions and termination under step budget. An answer saying “done” without the expected result fails. Repeat tasks with fixed configurations and independent environment resets.
+
+<Callout kind="pitfall" title="“Done” is not a result">
+An agent's claim of success is not evidence of success. Grade the actual effects and terminal state, and give no credit when the expected result is missing.
+</Callout>
 
 <KeyIdeas>
 
@@ -58,18 +72,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-An evaluation defines a task, expected behavior, environment, trial, trace and outcome. A task specifies inputs and goals; a trial executes a specific configuration; the trace records actions; the <Term>grader</Term> measures outcome. An agent system evaluation covers the model plus prompts, tools, state and runtime.
-
-## Mechanism and worked example
-
-For a calculator agent, <Term term="Fixture">fixtures</Term> include valid addition, malformed arguments and an unreachable goal. Graders compare final output, denied unsafe actions and termination under step budget. An answer saying “done” without the expected result fails. Repeat tasks with fixed configurations and independent environment resets.
-
-<Callout kind="pitfall" title="“Done” is not a result">
-An agent's claim of success is not evidence of success. Grade the actual effects and terminal state, and give no credit when the expected result is missing.
-</Callout>
-
 ## Failure modes and production relevance
 
 Start with deterministic checks and supplement with human or model judges for subjective qualities. Separate failure categories and retain versioned fixture definitions. Avoid using training or prompt-tuning examples as your only holdout.
@@ -77,6 +79,8 @@ Start with deterministic checks and supplement with human or model judges for su
 ## Runnable Python fixture
 
 Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+<CodeGuide />
 
 ```python
 def grade(expected, actual):

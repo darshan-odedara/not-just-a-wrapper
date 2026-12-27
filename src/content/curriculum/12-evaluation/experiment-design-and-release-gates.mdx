@@ -9,13 +9,23 @@ prerequisites: ["D8.02","D8.05"]
 objectives: ["Explain paired comparison in the production AI system.","Implement and measure experiment design and release gates against a controlled fixture."]
 glossary: [{"term":"Paired comparison","definition":"An experiment applying two configurations to the same task units."},{"term":"Fixture","definition":"Controlled input and environment for repeatable testing."}]
 visualizationIds: ["case", "stats"]
-quiz: [{"question":"Why pair tasks?","options":["Control task-difficulty differences","Remove all uncertainty","Avoid test fixtures"],"answer":0,"explanation":"A paired design reduces variation due to task difficulty. Run baseline and candidate on matched task fixtures under the same model, environment and budgets except the intended treatment. Randomize order where feasible and predefine primary and secondary metrics."},{"question":"What should gate thresholds be?","options":["Chosen to ensure a pass","Defined before examining candidate results","Ignored for rare tasks"],"answer":1,"explanation":"In 100 paired tasks, candidate improves 18 and regresses 10, yielding net +8 percentage points. The 28 discordant pairs matter for uncertainty. Separate high-severity regressions and estimate paired differences using a task-level bootstrap or suitable paired test. Stratification ensures rare but important categories are visible."},{"question":"How handle severe regressions?","options":["Evaluate separately against hard criteria","Average them away","Remove labels"],"answer":0,"explanation":"Avoid choosing success criteria only after seeing results. A release gate can require no security regressions, acceptable quality uncertainty and bounded p95/cost increase. Report sample composition, leakage checks and limitations."}]
+quiz: [{"question":"Why pair tasks?","options":["Control task-difficulty differences","Remove all uncertainty","Avoid test fixtures"],"answer":0,"explanation":"A paired design reduces variation due to task difficulty. Run baseline and candidate on matched task fixtures under the same model, environment and budgets except the intended treatment. Randomize order where feasible and predefine primary and secondary metrics."},{"question":"What should gate thresholds be?","options":["Chosen to ensure a pass","Defined before examining candidate results","Ignored for rare tasks"],"answer":1,"explanation":"In the primary experiment 70 tasks pass both ways, 10 fail both ways, 14 improve and 6 regress. That gives 20 disagreements and a gain of 8 percentage points. Compare a separate experiment with 18 improvements and 10 regressions among 100 pairs. It also gains 8 points, but its 28 disagreements give different evidence about uncertainty. Separate high-severity regressions and estimate paired differences using a task-level bootstrap or suitable paired test. Stratification ensures rare but important categories are visible."},{"question":"How handle severe regressions?","options":["Evaluate separately against hard criteria","Average them away","Remove labels"],"answer":0,"explanation":"Avoid choosing success criteria only after seeing results. A release gate can require no security regressions, acceptable quality uncertainty and bounded p95/cost increase. Report sample composition, leakage checks and limitations."}]
 lab: {"task":"Build a paired regression gate.","acceptance":["Test cases where aggregate success improves but severe errors worsen."],"solution":"Store task-level baseline/candidate outcomes and severity; compute paired deltas, uncertainty and declared threshold checks."}
 references: [{"title":"Demystifying evals for AI agents","url":"https://www.anthropic.com/research/demystifying-evals-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2026-01-09","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P02","P07","P22"]
+start: {"hook":"Can the same eight-point gain hide different risks?","scene":"Run the current and proposed programs on the same 100 tasks. Mark 70 where both pass and 10 where both fail. Twenty tasks still need a decision.","steps":["The new program alone passes 14. The old one alone passes six. So the old score is 70 + 6 = 76 and the new score is 70 + 14 = 84. Net improvement is eight divided by all 100 tasks.","Only the twenty disagreements tell us which version won on a changed task. Keep the ties in the overall denominator. Inspect each regression for severity before drawing a release conclusion."],"question":"Another experiment has 18 gains and 10 losses in 100 pairs. Does it have the same evidence?","hint":"Subtract for net change. Add for the number of disagreements.","answer":"The gain is still eight percentage points. Now 28 outcomes changed and ten regressed. The direction evidence and risk can differ even at the same net improvement.","trace":"The code uses a miniature four-task example. Pair results by position, remove ties for counting and find two gains and one loss. Divide their difference by all four tasks to get 0.25. Never divide the overall change by only the disagreements.","transfer":"Use 70 both pass, 10 both fail, 14 gains and 6 losses for the primary fixture. Explain an eight-point gain and block a serious regression despite it."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+A <Term term="Paired comparison">paired design</Term> reduces variation due to task difficulty. Run baseline and candidate on matched task <Term term="Fixture">fixtures</Term> under the same model, environment and budgets except the intended treatment. Randomize order where feasible and predefine primary and secondary metrics.
+
+## Mechanism and worked example
+
+In the primary experiment 70 tasks pass both ways, 10 fail both ways, 14 improve and 6 regress. That gives 20 disagreements and a gain of 8 percentage points. Compare a separate experiment with 18 improvements and 10 regressions among 100 pairs. It also gains 8 points, but its 28 disagreements give different evidence about uncertainty. Separate high-severity regressions and estimate paired differences using a task-level bootstrap or suitable paired test. Stratification ensures rare but important categories are visible.
 
 <KeyIdeas>
 
@@ -58,14 +68,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-A <Term term="Paired comparison">paired design</Term> reduces variation due to task difficulty. Run baseline and candidate on matched task <Term term="Fixture">fixtures</Term> under the same model, environment and budgets except the intended treatment. Randomize order where feasible and predefine primary and secondary metrics.
-
-## Mechanism and worked example
-
-In 100 paired tasks, candidate improves 18 and regresses 10, yielding net +8 percentage points. The 28 discordant pairs matter for uncertainty. Separate high-severity regressions and estimate paired differences using a task-level bootstrap or suitable paired test. Stratification ensures rare but important categories are visible.
-
 ## Failure modes and production relevance
 
 Avoid choosing success criteria only after seeing results. A release gate can require no security regressions, acceptable quality uncertainty and bounded p95/cost increase. Report sample composition, leakage checks and limitations.
@@ -85,6 +87,8 @@ A threshold picked after seeing the candidate's numbers can be set to ensure a p
 ## Runnable Python fixture
 
 Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+<CodeGuide />
 
 ```python
 baseline = [True, False, True, False]

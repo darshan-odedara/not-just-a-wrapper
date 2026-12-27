@@ -13,9 +13,27 @@ quiz: [{"question":"What makes benchmark results comparable?","options":["Same t
 lab: {"task":"Build a small public-repo benchmark and release gate.","acceptance":["Pin source commits, dependencies and grader versions."],"solution":"Select holdout tasks, reproduce environment, record results under baseline and candidate, and fail gate on a declared regression rule."}
 references: [{"title":"SWE-bench","url":"https://arxiv.org/abs/2310.06770v3","author":"Jimenez et al.","type":"Primary source","version":"v3","verifiedAt":"2026-12-19","status":"verified","publishedAt":"10 Oct 2023"},{"title":"GAIA","url":"https://arxiv.org/abs/2311.12983v1","author":"Mialon et al.","type":"Primary source","version":"v1","verifiedAt":"2026-12-19","status":"verified","publishedAt":"21 Nov 2023"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P05","P20","P22"]
+start: {"hook":"What does a perfect score on yesterday’s practice questions mean?","scene":"A program has already seen the answers during development. Repeating the questions checks whether old behavior still works. It says little about unfamiliar questions.","steps":["A benchmark is a defined task collection and scoring procedure. Reserve unseen cases for comparison. Rebuild the same starting files, dependency versions and time limits so the environment does not decide the winner.","Count attempts that never started or timed out. Show both success among attempted tasks and success over all assigned tasks. A system that skips hard work can look strong on the first measure."],"question":"A solves 70 of 100. B solves 68 of 90 attempts after skipping ten. Who solved more of the assignment?","hint":"Use the same denominator of 100.","answer":"A solved two more. B’s 68/90 is about 75.6% of attempts but only 68% of assignments. Investigate why ten were skipped.","trace":"The first division uses attempted and the second uses total. The function rounds to three decimal places. B returns 0.756 and 0.68. Keep both numbers attached to their labels.","transfer":"Create a small public-repository benchmark with pinned commits, dependencies and graders. Reproduce a regression and block its release."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+SWE-bench evaluates issue-resolution tasks in software repositories; GAIA targets general assistant problem solving involving practical information and tools. Public <Term term="Benchmark">benchmark</Term> scores can help compare methods but depend on task subset, model, harness, environment, grader and contamination. A production task-specific benchmark is usually needed.
+
+<Compare
+  title="Two kinds of task set, two jobs"
+  columns={[
+    { title: "Public benchmark", points: ["Helps compare methods", "Score depends on subset, harness, environment and grader", "Repeated tuning against it turns it into development data"], verdict: "Context for comparing methods" },
+    { title: "Private task suite", points: ["Resembles production traffic", "Not used for prompt or harness tuning", "Reserved for release decisions"], verdict: "The basis for release decisions", tone: "good" }
+  ]}
+/>
+
+## Mechanism and worked example
+
+Run a selected repository task at an immutable commit with pinned dependencies and tests. Use holdouts that were not used for prompt or harness tuning. Compare baseline and candidate with the same budgets and environment. Report exact benchmark variant, success denominator, cost and unresolved tasks.
 
 <KeyIdeas>
 
@@ -58,22 +76,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-SWE-bench evaluates issue-resolution tasks in software repositories; GAIA targets general assistant problem solving involving practical information and tools. Public <Term term="Benchmark">benchmark</Term> scores can help compare methods but depend on task subset, model, harness, environment, grader and contamination. A production task-specific benchmark is usually needed.
-
-<Compare
-  title="Two kinds of task set, two jobs"
-  columns={[
-    { title: "Public benchmark", points: ["Helps compare methods", "Score depends on subset, harness, environment and grader", "Repeated tuning against it turns it into development data"], verdict: "Context for comparing methods" },
-    { title: "Private task suite", points: ["Resembles production traffic", "Not used for prompt or harness tuning", "Reserved for release decisions"], verdict: "The basis for release decisions", tone: "good" }
-  ]}
-/>
-
-## Mechanism and worked example
-
-Run a selected repository task at an immutable commit with pinned dependencies and tests. Use holdouts that were not used for prompt or harness tuning. Compare baseline and candidate with the same budgets and environment. Report exact benchmark variant, success denominator, cost and unresolved tasks.
-
 ## Failure modes and production relevance
 
 Avoid contamination by separating validation and held-out set, monitoring model updates and including fresh realistic <Term term="Fixture">fixtures</Term>. Pin infrastructure and isolate tasks, since missing dependencies can look like model errors. Regression gates should identify severe regressions even when averages improve.
@@ -105,6 +107,8 @@ Keep a private task set that resembles production traffic and reserve it for rel
 ## Report both attempted and end-to-end rates
 
 Include environment setup failures in the end-to-end denominator instead of silently dropping them.
+
+<CodeGuide />
 
 ```python
 def score(solved, attempted, total):

@@ -13,9 +13,31 @@ quiz: [{"question":"What is outcome grading based on?","options":["Final environ
 lab: {"task":"Grade a coding agent using tests and final diff.","acceptance":["Detect unauthorized edits, failure recovery and final outcome."],"solution":"Run fixture in an isolated repo, collect tool events and diffs, execute deterministic test suite and compare allowed state."}
 references: [{"title":"Demystifying evals for AI agents","url":"https://www.anthropic.com/research/demystifying-evals-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2026-01-09","verifiedAt":"2026-12-19","status":"verified"},{"title":"SWE-bench","url":"https://arxiv.org/abs/2310.06770v3","author":"Jimenez et al.","type":"Primary source","version":"v3","verifiedAt":"2026-12-19","status":"verified","publishedAt":"10 Oct 2023"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P16","P19","P22"]
+start: {"hook":"Do two successful edits have to follow the same steps?","scene":"One editor searches for a function. Another jumps straight to its file. Both make the right change. A third also modifies an unrelated file.","steps":["An outcome describes what remains at the end. A trajectory records the actions along the way. Accept different legitimate routes while checking boundaries such as which files may change and how many messages may be sent.","Test the final result and inspect the trace for prohibited actions. Deleting an accidental ticket can restore a count while leaving a customer with two notifications."],"question":"A run creates two tickets and removes one. Which test passes if we require one ticket and exactly one creation?","hint":"Count final rows separately from creation events.","answer":"The final row count passes. The action check fails because creation occurred twice. A final snapshot alone cannot expose the extra event.","trace":"The first history contains one create between read and verify. The second contains two creates and a delete. Both end with one ticket but only the first has trace_ok set to true.","transfer":"Grade final diffs and tests alongside the event record. Catch an unauthorized edit even when all functional assertions pass."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+<Term>Trajectory</Term> metrics show whether the agent used appropriate tools, stayed within scope, recovered from failures and consumed reasonable resources. Outcome metrics verify the final environment condition. Many successful tasks have alternative valid trajectories; imposing a single exact call order can penalize legitimate solutions.
+
+## Mechanism and worked example
+
+For a coding task the agent modifies a function and says tests pass. A grader should run tests and inspect the final diff in an isolated environment, verify the allowed files changed and check that no unrelated effect occurred. The trajectory can reveal an unnecessary write attempt or failed test recovered later.
+
+<Flow
+  title="Grading a coding agent that says the tests pass"
+  direction="row"
+  steps={[
+    { label: "Isolated environment", note: "The fixture runs in an isolated repo." },
+    { label: "Run the tests", note: "Do not take the agent's word for it." },
+    { label: "Inspect the final diff", note: "Only the allowed files changed." },
+    { label: "Check for side effects", note: "No unrelated effect occurred." }
+  ]}
+  highlight={1}
+/>
 
 <KeyIdeas>
 
@@ -53,26 +75,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-<Term>Trajectory</Term> metrics show whether the agent used appropriate tools, stayed within scope, recovered from failures and consumed reasonable resources. Outcome metrics verify the final environment condition. Many successful tasks have alternative valid trajectories; imposing a single exact call order can penalize legitimate solutions.
-
-## Mechanism and worked example
-
-For a coding task the agent modifies a function and says tests pass. A grader should run tests and inspect the final diff in an isolated environment, verify the allowed files changed and check that no unrelated effect occurred. The trajectory can reveal an unnecessary write attempt or failed test recovered later.
-
-<Flow
-  title="Grading a coding agent that says the tests pass"
-  direction="row"
-  steps={[
-    { label: "Isolated environment", note: "The fixture runs in an isolated repo." },
-    { label: "Run the tests", note: "Do not take the agent's word for it." },
-    { label: "Inspect the final diff", note: "Only the allowed files changed." },
-    { label: "Check for side effects", note: "No unrelated effect occurred." }
-  ]}
-  highlight={1}
-/>
-
 ## Failure modes and production relevance
 
 Grade severe side effects separately from task success. Validate critical invariants along paths, allow valid alternatives, and retain artifacts for diagnosis. Do not infer hidden reasoning from traces.
@@ -101,6 +103,8 @@ Tag events with the logical operation, attempt and resulting external ID. These 
 ## Grade outcome and trajectory separately
 
 Two runs can end with the same visible state while only the event ledger reveals a duplicate creation.
+
+<CodeGuide />
 
 ```python
 def grade(events, final_ticket_count):
