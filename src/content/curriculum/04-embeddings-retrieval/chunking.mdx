@@ -13,9 +13,30 @@ quiz: [{"question":"What does overlap increase?","options":["Duplicate stored to
 lab: {"task":"Compare three chunking strategies on a fixed corpus.","acceptance":["Hold model and retrieval budget constant.","Record recall and total stored tokens, including overlap."],"solution":"Implement fixed token windows with stride=size-overlap, a paragraph-based splitter and a parent-child variant. Preserve offsets and evaluate whether retrieved chunks contain required source spans."}
 references: [{"title":"Loading Data","url":"https://developers.llamaindex.ai/python/framework/module_guides/loading/","author":"LlamaIndex","type":"Primary source","version":"Online docs","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P02","P13","P22"]
+start: {"hook":"Where would you cut a handbook page?","scene":"“Returns are allowed for 30 days. Final sale items are excluded.” Cut between the sentences. The first half alone could lead to a costly promise.","steps":["A searchable fragment is a chunk. Fixed cuts are predictable. Cuts at headings preserve some meaning. A short fragment can also point back to a larger parent section so the reader sees its exceptions.","Overlapping fragments repeat some words at the edges. For 10 words, size six and overlap two, take words 1–6 and 5–10. You store twelve word positions to cover ten distinct words. You still need to check where the exception falls."],"question":"What if the overlap equals the size of each piece?","hint":"How many new words would the next piece include?","answer":"None. Advancing by size minus overlap now moves zero places. Reject the setting before looping.","trace":"The example advances by 200 − 50 = 150. Starts run from 0 to 900. Six full pieces and one last piece of 100 give 1,300 stored positions for 1,000 original tokens.","transfer":"Hold questions and retrieval budget fixed. Compare three chunkers on recall, duplicate tokens and a split exception."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+Embedding a large document as one vector can blur unrelated topics. Extremely fine fragments lose explanatory context. Chunking balances retrieval specificity against enough surrounding content to answer a question.
+
+Each <Term>chunk</Term> is a bounded piece of source material indexed as a retrieval unit.
+
+## Mechanism
+
+Fixed chunking divides text into uniform token windows. Recursive chunking splits at natural separators when possible. Semantic chunking uses a content similarity threshold or boundary model. Parent-child chunking indexes small passages but returns the surrounding section. Code-aware chunking respects symbol and syntax boundaries. Store source offsets and document versions. They are each chunk's <Term>provenance</Term>, which lets a retrieved passage be traced back to its source.
+
+<Compare
+  title="Three families of chunking"
+  columns={[
+    { title: "Fixed windows", points: ["Uniform token windows", "Stride is size minus overlap", "Can cut a clause or definition in two"], verdict: "Simple, but blind to structure" },
+    { title: "Boundary-aware", points: ["Recursive: split at natural separators", "Semantic: similarity threshold or boundary model", "Code-aware: respect symbol and syntax boundaries"], verdict: "Prefers coherent source boundaries" },
+    { title: "Parent-child", points: ["Index small passages", "Return the surrounding section after ranking", "Small search units, larger display units"], verdict: "Precise search, coherent context" }
+  ]}
+/>
 
 <KeyIdeas>
 
@@ -58,25 +79,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-Embedding a large document as one vector can blur unrelated topics. Extremely fine fragments lose explanatory context. Chunking balances retrieval specificity against enough surrounding content to answer a question.
-
-Each <Term>chunk</Term> is a bounded piece of source material indexed as a retrieval unit.
-
-## Mechanism
-
-Fixed chunking divides text into uniform token windows. Recursive chunking splits at natural separators when possible. Semantic chunking uses a content similarity threshold or boundary model. Parent-child chunking indexes small passages but returns the surrounding section. Code-aware chunking respects symbol and syntax boundaries. Store source offsets and document versions. They are each chunk's <Term>provenance</Term>, which lets a retrieved passage be traced back to its source.
-
-<Compare
-  title="Three families of chunking"
-  columns={[
-    { title: "Fixed windows", points: ["Uniform token windows", "Stride is size minus overlap", "Can cut a clause or definition in two"], verdict: "Simple, but blind to structure" },
-    { title: "Boundary-aware", points: ["Recursive: split at natural separators", "Semantic: similarity threshold or boundary model", "Code-aware: respect symbol and syntax boundaries"], verdict: "Prefers coherent source boundaries" },
-    { title: "Parent-child", points: ["Index small passages", "Return the surrounding section after ranking", "Small search units, larger display units"], verdict: "Precise search, coherent context" }
-  ]}
-/>
-
 ## Worked engineering example
 
 A 1,000-token document split into 200-token windows with 50-token overlap has stride 150. Starts at 0,150,300,450,600,750,900 produce seven chunks, with the final one shorter. Their total length is 1,300 tokens, 300 repeated tokens. A policy clause at positions 180–220 appears split in the first chunk but complete in the next.
@@ -92,6 +94,8 @@ Every overlapping token is stored twice and can come back twice. Near-duplicates
 ## Runnable Python fixture
 
 Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+<CodeGuide />
 
 ```python
 def chunks(tokens, size, overlap):

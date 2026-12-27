@@ -13,9 +13,28 @@ quiz: [{"question":"What is HyDE's generated document used for?","options":["A r
 lab: {"task":"Implement multi-query retrieval and compare with a baseline.","acceptance":["Keep original query and generated subqueries in traces.","Evaluate recall and irrelevant results on fixed labels."],"solution":"Implement original-query retrieval, deterministic expansions and rank fusion over unique source records. Compare recall@k, query cost and final accuracy."}
 references: [{"title":"Precise Zero-Shot Dense Retrieval without Relevance Labels","url":"https://arxiv.org/abs/2212.10496v1","author":"Gao et al.","type":"Primary source","version":"v1","verifiedAt":"2026-12-19","status":"verified","publishedAt":"20 Dec 2022"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P04","P22"]
+start: {"hook":"What if the customer calls a refund “money back”?","scene":"The shop’s manual uses only the word “refund”. Trying both phrases may find a policy. Dropping “after 30 days” while rewriting would change the question.","steps":["Split the request into searchable words and conditions you must preserve. Add synonyms to the search. Keep dates, regions, limits and exclusions visible so you can check every result against them.","You can ask a model to sketch a possible answer to help locate similar passages. That sketch is a search aid. Only the verified source can justify the final answer."],"question":"An expanded search returns twice as many options but includes excluded phones. Is that an improvement?","hint":"Count valid results after applying all constraints.","answer":"Compare valid hits with the original query under the same reading budget. More raw results could even crowd out valid ones. Reapply exclusions before presenting anything.","trace":"Two searches return B, A and A, C, D. Keep A once. Test region, price and phone status together. Only A survives. A price exactly equal to 50 fails the strict limit.","transfer":"Run original and expanded queries on the same labels. Reject a rewrite that retrieves more but changes the user’s intent."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+User questions may use abbreviations, indirect references or multiple concepts. Transformations can make search queries align with the corpus or break complex tasks into smaller retrieval operations.
+
+## Mechanism
+
+Rewrite the question to clarify context without changing the user's intent. Expand with synonyms and related terms; decompose multi-part asks into subqueries; route each to a suitable index. <Term>HyDE</Term> generates a hypothetical answer-like document, embeds it and retrieves real documents by similarity. Treat hypothetical text as a search aid only. Merge and deduplicate real results.
+
+<Compare
+  title="Three ways to transform a query"
+  columns={[
+    { title: "Rewrite and expand", points: ["Clarify context, add synonyms and related terms", "Must not change the user's intent", "Can introduce false premises or over-narrow a query"], verdict: "New vocabulary, same question" },
+    { title: "Decompose", points: ["Split a multi-part ask into subqueries", "Route each subquery to a suitable index", "Improves coverage of separate parts"], verdict: "One retrieval per part" },
+    { title: "HyDE", points: ["Generate a hypothetical answer-like document", "Embed it and retrieve real documents by similarity", "The generated text is never evidence"], verdict: "A search aid only" }
+  ]}
+/>
 
 <KeyIdeas>
 
@@ -59,23 +78,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-User questions may use abbreviations, indirect references or multiple concepts. Transformations can make search queries align with the corpus or break complex tasks into smaller retrieval operations.
-
-## Mechanism
-
-Rewrite the question to clarify context without changing the user's intent. Expand with synonyms and related terms; decompose multi-part asks into subqueries; route each to a suitable index. <Term>HyDE</Term> generates a hypothetical answer-like document, embeds it and retrieves real documents by similarity. Treat hypothetical text as a search aid only. Merge and deduplicate real results.
-
-<Compare
-  title="Three ways to transform a query"
-  columns={[
-    { title: "Rewrite and expand", points: ["Clarify context, add synonyms and related terms", "Must not change the user's intent", "Can introduce false premises or over-narrow a query"], verdict: "New vocabulary, same question" },
-    { title: "Decompose", points: ["Split a multi-part ask into subqueries", "Route each subquery to a suitable index", "Improves coverage of separate parts"], verdict: "One retrieval per part" },
-    { title: "HyDE", points: ["Generate a hypothetical answer-like document", "Embed it and retrieve real documents by similarity", "The generated text is never evidence"], verdict: "A search aid only" }
-  ]}
-/>
-
 ## Worked engineering example
 
 The question “How does cancellation work and how much does it cost?” can yield subqueries about cancellation lifecycle and usage charges. A single query may rank only billing or only lifecycle documents. Retrieve both and combine their evidence; verify that the generated final answer covers both questions.
@@ -110,6 +112,8 @@ A hypothetical generated answer can serve as a search vector. Keep that text out
 ## Apply exact constraints after expansion
 
 The candidate lists overlap. An absent support flag is unknown and cannot establish exclusion.
+
+<CodeGuide />
 
 ```python
 records = {

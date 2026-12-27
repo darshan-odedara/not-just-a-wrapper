@@ -13,9 +13,27 @@ quiz: [{"question":"What is the ANN recall baseline?","options":["Exact top-k ne
 lab: {"task":"Index vectors with pgvector or Qdrant, measure recall and latency.","acceptance":["Use an exact baseline over the same vector set.","Compare at least two search breadth settings."],"solution":"Generate or load a deterministic corpus, query exact neighbors and ANN with different search options. Record top-k overlap, time, memory and filtering behavior."}
 references: [{"title":"HNSW","url":"https://arxiv.org/abs/1603.09320v4","author":"Malkov and Yashunin","type":"Primary source","version":"v4","verifiedAt":"2026-12-19","status":"verified","publishedAt":"30 Mar 2016"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P09","P10","P21","P22"]
+start: {"hook":"Can a faster search skip the nearest page?","scene":"Put pages A, B and C at distances 4, 2 and 1 from a question. Checking every page finds C. Starting at A and following links through B uses two visits before you even reach C.","steps":["An approximate search saves time by visiting only some candidates. A graph stores useful links. Coarse links can get you near a neighbourhood, then short links explore it. Building more links takes memory. Following more at query time takes work.","Compare with a full search on the same numbers. If the exact nearest pair is B and C but we return A and B, we recovered one of two. Separately ask which pages actually answer the question."],"question":"If C is a duplicate of B and A explains the exception, was the approximate answer less useful?","hint":"Write two lists, nearest by distance and useful by inspection.","answer":"Agreement with exact search is only one half. The returned pages may cover more useful evidence. Measure both before changing the search setting.","trace":"Count common letters. ACEF shares A and C with ABCD, giving 2/4. It contains every useful letter in CEF. The exact list contains only C from that set. Notice the different denominators.","transfer":"Compare a real local vector index with exact results using identical vectors. Plot recall against latency and explain a missed neighbor."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+Exact dense retrieval computes the chosen distance from a query embedding to every indexed vector. It is simple and a useful correctness baseline, but work grows with corpus size and embedding dimension. Approximate indexes reduce candidates using structure. This is <Term>ANN</Term> search: it trades some precision for less computation. Whichever search finds a vector, the vector still points back to its source record, its <Term>provenance</Term>, so the hit can be cited.
+
+<Compare
+  title="Exact search against an approximate index"
+  columns={[
+    { title: "Exact search", points: ["Computes the distance to every indexed vector", "Work grows with corpus size and dimension", "Simple, and the correctness baseline"], verdict: "Correct neighbors, cost grows with the corpus" },
+    { title: "ANN index (HNSW)", points: ["Reduces candidates using graph structure", "Search breadth trades accuracy against latency", "Construction affects index size and build time"], verdict: "Less work, so measure recall against exact" }
+  ]}
+/>
+
+## Mechanism
+
+Hierarchical Navigable Small World (HNSW) indexes vectors as nodes in multiple graph layers. Sparse upper layers offer longer-range movement and lower layers provide denser neighbor relationships. A query starts near an entry point and navigates toward closer candidates, expanding a larger candidate list at the base layer. Construction and query breadth affect accuracy, latency, index size and build time.
 
 <KeyIdeas>
 
@@ -58,22 +76,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-Exact dense retrieval computes the chosen distance from a query embedding to every indexed vector. It is simple and a useful correctness baseline, but work grows with corpus size and embedding dimension. Approximate indexes reduce candidates using structure. This is <Term>ANN</Term> search: it trades some precision for less computation. Whichever search finds a vector, the vector still points back to its source record, its <Term>provenance</Term>, so the hit can be cited.
-
-<Compare
-  title="Exact search against an approximate index"
-  columns={[
-    { title: "Exact search", points: ["Computes the distance to every indexed vector", "Work grows with corpus size and dimension", "Simple, and the correctness baseline"], verdict: "Correct neighbors, cost grows with the corpus" },
-    { title: "ANN index (HNSW)", points: ["Reduces candidates using graph structure", "Search breadth trades accuracy against latency", "Construction affects index size and build time"], verdict: "Less work, so measure recall against exact" }
-  ]}
-/>
-
-## Mechanism
-
-Hierarchical Navigable Small World (HNSW) indexes vectors as nodes in multiple graph layers. Sparse upper layers offer longer-range movement and lower layers provide denser neighbor relationships. A query starts near an entry point and navigates toward closer candidates, expanding a larger candidate list at the base layer. Construction and query breadth affect accuracy, latency, index size and build time.
-
 ## Worked engineering example
 
 If the exact top-5 set is A,B,C,D,E but ANN returns A,C,F,D,G, overlap is three and ANN recall@5 is 0.6. Larger search breadth often increases overlap and work; benchmark rather than assume a particular index parameter is sufficient.
@@ -95,6 +97,8 @@ In a hierarchical graph, sparse upper layers provide long jumps. Search descends
 ## Compute two kinds of recall
 
 Replace the approximate list with the exact neighbors. Observe whether utility to a human improves.
+
+<CodeGuide />
 
 ```python
 def recall(results, gold):

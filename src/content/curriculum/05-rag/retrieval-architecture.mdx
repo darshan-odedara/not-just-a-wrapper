@@ -13,9 +13,38 @@ quiz: [{"question":"What does RAG provide?","options":["External evidence at inf
 lab: {"task":"Build a small citation-grounded FAQ over public documents.","acceptance":["Return only authorized source references.","Abstain when required evidence is absent."],"solution":"Create a document index with source version and spans, rank passages, produce a deterministic template answer or model response, and validate citation membership plus claim support."}
 references: [{"title":"Retrieval-Augmented Generation","url":"https://arxiv.org/abs/2005.11401v4","author":"Lewis et al.","type":"Primary source","version":"v4","verifiedAt":"2026-12-19","status":"verified","publishedAt":"22 May 2020"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P01","P14","P19"]
+start: {"hook":"Can you answer a refund question from one sentence?","scene":"The shop handbook says “Standard returns within 30 days.” A customer asks about a final sale item. Is that sentence enough?","steps":["Save an identifier beside each handbook paragraph. Find likely matches, order them, then send the relevant passages with the question. Retrieving evidence before writing is called retrieval-augmented generation, or RAG.","Suppose the second paragraph excludes final sales. Link the exclusion to that paragraph. Verify it really applies to this item. If classification is missing, ask. If the exception is missing, explain that you lack supporting evidence."],"question":"Search finds the exception but the writer receives only the general rule. Where did the chain fail?","hint":"Follow the exception’s identifier from the search result to the final request.","answer":"It disappeared during selection or packing. Inspect the ranked list and outgoing packet. Fix that handoff before changing the model.","trace":"An unknown category asks for clarification. A known final sale with only the general paragraph lacks evidence. Add the exception to the same input and the answer becomes excluded.","transfer":"Build the grounded FAQ and trace one incorrect answer to the first failed stage. Include an unsupported question."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+A foundation model's learned parameters are difficult to update for daily knowledge changes. <Term>RAG</Term> brings relevant and authorized source text into an inference request. It makes facts easier to refresh and adds evidence references that a consumer can inspect.
+
+Every piece of evidence keeps its <Term>provenance</Term>: which document, which version and which span it came from. Without that, a citation cannot be checked.
+
+## Mechanism
+
+Ingest and index versioned source records. Authenticate the questioner. Transform the query if useful, retrieve within allowed scope, rerank, deduplicate and assemble fitting evidence. Ask the generator to use the evidence and include source IDs. Validate claims and citation spans; abstain or retrieve again when support is insufficient.
+
+Before any of that can happen, the index has to be built so that provenance survives.
+
+<Flow
+  title="Ingestion: what each indexed passage must carry"
+  direction="row"
+  steps={[
+    { label: "Source record", note: "The policy document, with an owner." },
+    { label: "Version", note: "v7, with the date it took effect." },
+    { label: "Passages", note: "Split with their section headings." },
+    { label: "Index entry", note: "Text, source ID, version, span and access scope." }
+  ]}
+/>
+
+<Callout kind="tip" title="Access control comes first">
+Filter by the questioner's permissions before ranking and context assembly. A document that never enters the context cannot be quoted, summarized or leaked by the model.
+</Callout>
 
 <KeyIdeas>
 
@@ -63,33 +92,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-A foundation model's learned parameters are difficult to update for daily knowledge changes. <Term>RAG</Term> brings relevant and authorized source text into an inference request. It makes facts easier to refresh and adds evidence references that a consumer can inspect.
-
-Every piece of evidence keeps its <Term>provenance</Term>: which document, which version and which span it came from. Without that, a citation cannot be checked.
-
-## Mechanism
-
-Ingest and index versioned source records. Authenticate the questioner. Transform the query if useful, retrieve within allowed scope, rerank, deduplicate and assemble fitting evidence. Ask the generator to use the evidence and include source IDs. Validate claims and citation spans; abstain or retrieve again when support is insufficient.
-
-Before any of that can happen, the index has to be built so that provenance survives.
-
-<Flow
-  title="Ingestion: what each indexed passage must carry"
-  direction="row"
-  steps={[
-    { label: "Source record", note: "The policy document, with an owner." },
-    { label: "Version", note: "v7, with the date it took effect." },
-    { label: "Passages", note: "Split with their section headings." },
-    { label: "Index entry", note: "Text, source ID, version, span and access scope." }
-  ]}
-/>
-
-<Callout kind="tip" title="Access control comes first">
-Filter by the questioner's permissions before ranking and context assembly. A document that never enters the context cannot be quoted, summarized or leaked by the model.
-</Callout>
-
 ## Worked engineering example
 
 A customer asks whether an order can be returned after 20 days. The system retrieves v7 of the returns policy saying 30 days for standard products and a separate exception for final-sale products. It must consider both and ask for product type if unknown. Citing the standard policy alone omits a relevant constraint.
@@ -119,6 +121,8 @@ Remove the catalog record in a second test. The correct response now requests th
 ## Require the right evidence set
 
 A missing classification requires a follow-up even when the general policy is available.
+
+<CodeGuide />
 
 ```python
 def answer(category, spans):

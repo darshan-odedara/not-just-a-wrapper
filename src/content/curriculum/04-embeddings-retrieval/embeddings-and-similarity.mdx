@@ -13,9 +13,28 @@ quiz: [{"question":"What does cosine compare?","options":["Angle between nonzero
 lab: {"task":"Implement cosine similarity, handle zero vectors and rank five documents.","acceptance":["Reject or explicitly handle zero vectors and mismatched dimensions.","Confirm normalized cosine and Euclidean rankings agree."],"solution":"Write a dot product and L2 norm function, validate dimensions and nonzero norms, score vectors and sort by descending cosine. Verify with hand-computed vectors."}
 references: [{"title":"pgvector/pgvector / README.md","url":"https://github.com/pgvector/pgvector/blob/e0b76c52e352775679567c202acb3da6d97b5097/README.md","author":"pgvector","type":"Source code","version":"e0b76c52e352","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P09","P10","P11"]
+start: {"hook":"Which note is closest to your question?","scene":"Draw the question as an arrow one step right. Note A points two steps right. Note B points one step right and one up. Which would you choose?","steps":["A matches direction perfectly. B ends one step from the question’s tip, exactly as far away as A. Comparing direction and comparing distance can produce different rankings.","An embedding is a list of numbers produced from an input. Imagine five notes at (2,0), (1,1), (0,1), (−1,0) and (1,0). Dotting each with (1,0) reads off the first coordinate. The longest rightward arrow wins. Divide by lengths to compare directions alone. These invented axes illustrate the arithmetic. Actual meanings depend on the model."],"question":"Stretch the last arrow to (3,0). Which comparison changes?","hint":"Compare the first coordinate before and after dividing by length.","answer":"Its dot product rises from one to three and it now wins outright. Cosine remains one, tied with A. A zero arrow would have no direction to compare.","trace":"For [1,1], squaring and adding gives two, so its length is √2. The dot product with [1,0] is one. Divide by both lengths to get about 0.707. A perpendicular arrow gives zero.","transfer":"Reproduce the five-document ranking. Rescale one vector, explain the changed ordering and reject mixed embedding versions."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+An <Term>embedding</Term> model maps inputs to fixed-dimensional vectors. Learning objectives encourage vectors for semantically or task-related inputs to be close under a chosen similarity metric. Coordinates are learned features; individual dimensions usually have no obvious independent human meaning.
+
+## Mechanism
+
+For two nonzero vectors a and b, compute their dot product and L2 norms. Cosine similarity is the dot product divided by the product of norms. It measures angular relationship and ranges from -1 to 1. Euclidean distance is the square root of squared coordinate differences. With unit normalized vectors, squared Euclidean distance equals 2 - 2 cosine similarity, so their rankings agree. Unnormalized dot products also depend on magnitude.
+
+<Compare
+  title="Three ways to score the same pair"
+  columns={[
+    { title: "Dot product", points: ["Sum of coordinate products", "Depends on magnitude as well as direction", "Query (1,0): A=(3,4) scores 3, B=(1,0) scores 1"], verdict: "Magnitude can decide the winner" },
+    { title: "Cosine similarity", points: ["Dot product divided by both norms", "Measures angle, from −1 to 1", "Undefined when either vector is zero"], verdict: "Direction only" },
+    { title: "Euclidean distance", points: ["Square root of squared coordinate differences", "Raw distance also sees magnitude", "On unit vectors, squared distance is 2 − 2 × cosine"], verdict: "Agrees with cosine after normalization" }
+  ]}
+/>
 
 <KeyIdeas>
 
@@ -57,23 +76,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-An <Term>embedding</Term> model maps inputs to fixed-dimensional vectors. Learning objectives encourage vectors for semantically or task-related inputs to be close under a chosen similarity metric. Coordinates are learned features; individual dimensions usually have no obvious independent human meaning.
-
-## Mechanism
-
-For two nonzero vectors a and b, compute their dot product and L2 norms. Cosine similarity is the dot product divided by the product of norms. It measures angular relationship and ranges from -1 to 1. Euclidean distance is the square root of squared coordinate differences. With unit normalized vectors, squared Euclidean distance equals 2 - 2 cosine similarity, so their rankings agree. Unnormalized dot products also depend on magnitude.
-
-<Compare
-  title="Three ways to score the same pair"
-  columns={[
-    { title: "Dot product", points: ["Sum of coordinate products", "Depends on magnitude as well as direction", "Query (1,0): A=(3,4) scores 3, B=(1,0) scores 1"], verdict: "Magnitude can decide the winner" },
-    { title: "Cosine similarity", points: ["Dot product divided by both norms", "Measures angle, from −1 to 1", "Undefined when either vector is zero"], verdict: "Direction only" },
-    { title: "Euclidean distance", points: ["Square root of squared coordinate differences", "Raw distance also sees magnitude", "On unit vectors, squared distance is 2 − 2 × cosine"], verdict: "Agrees with cosine after normalization" }
-  ]}
-/>
-
 ## Worked engineering example
 
 For a=(1,0), b=(1,1) the dot product is 1, norms are 1 and sqrt(2), and cosine is 0.7071. Euclidean distance is 1. Compare c=(3,0): cosine(a,c)=1 but raw Euclidean distance=2, so metric choice changes the result.
@@ -91,6 +93,8 @@ A new embedding model creates a different vector space even when the dimension m
 ## Runnable Python fixture
 
 Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+<CodeGuide />
 
 ```python
 from math import sqrt

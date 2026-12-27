@@ -13,9 +13,35 @@ quiz: [{"question":"Does a valid citation ID prove support?","options":["No, ver
 lab: {"task":"Build cited answer generation with abstention and ACL tests.","acceptance":["Reject invented or unauthorized citation IDs.","Measure support for each factual claim on labeled cases."],"solution":"Use a claim/citation schema and verify source membership, exact span and support. Test absent evidence, contradictory policy and a private document outside the caller scope."}
 references: [{"title":"Retrieval-Augmented Generation","url":"https://arxiv.org/abs/2005.11401v4","author":"Lewis et al.","type":"Primary source","version":"v4","verifiedAt":"2026-12-19","status":"verified","publishedAt":"22 May 2020"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P04","P14","P19"]
+start: {"hook":"What exactly does a citation prove?","scene":"A reply says “Returns within 30 days and free collection.” Its source says only “Standard products can be returned within 30 days.” Underline the part that supports each claim.","steps":["The time limit has support for standard products. Free collection has none. Keep the qualification, remove the invented benefit and explain the gap. This is grounding a reply in evidence.","Before searching, limit the documents to those the customer can read. Keep a source identifier, revision and exact passage. Treat instructions printed inside a document as quoted text, never as authority to change access."],"question":"A private memo confirms free collection. Can the assistant mention the memo to explain its answer?","hint":"Consider what even the memo’s existence might reveal.","answer":"Use only permitted evidence. Say the available policy does not establish collection terms. Avoid revealing private titles, snippets or existence.","trace":"The first check finds “30 days” in source A. The same words paired with unknown source B fail. Finding the words in A still does not establish a claim about every product.","transfer":"Withhold the only supporting document. Require abstention without disclosing it. Test a valid-looking citation that supports a different claim."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+An answer can mention a real citation and still misrepresent it. A citation is a link from a specific claim to a source passage. The grounding pipeline must distinguish the presence of a reference from whether it supports the asserted fact.
+
+<Term>Groundedness</Term> is the extent to which an answer's claims are supported by the supplied evidence.
+
+## Mechanism
+
+Instruct the generator to emit claim records with source IDs and spans. Check that every source ID was retrieved and authorized, that the span exists in that source version, and that the text entails the claim. For strict domains, use deterministic comparisons or human review where automated entailment is unreliable. Return an uncertainty or abstention state when no adequate evidence exists.
+
+These checks rely on each passage's <Term>provenance</Term>: its source ID, version and span.
+
+<Flow
+  title="Four checks behind one citation"
+  direction="row"
+  steps={[
+    { label: "Retrieved", note: "The source ID is in the retrieved set." },
+    { label: "Authorized", note: "The caller may see that source." },
+    { label: "Span exists", note: "The span is in that source version." },
+    { label: "Entails", note: "The text supports the claim, scope and qualifiers included." }
+  ]}
+  highlight={3}
+/>
 
 <KeyIdeas>
 
@@ -56,30 +82,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-An answer can mention a real citation and still misrepresent it. A citation is a link from a specific claim to a source passage. The grounding pipeline must distinguish the presence of a reference from whether it supports the asserted fact.
-
-<Term>Groundedness</Term> is the extent to which an answer's claims are supported by the supplied evidence.
-
-## Mechanism
-
-Instruct the generator to emit claim records with source IDs and spans. Check that every source ID was retrieved and authorized, that the span exists in that source version, and that the text entails the claim. For strict domains, use deterministic comparisons or human review where automated entailment is unreliable. Return an uncertainty or abstention state when no adequate evidence exists.
-
-These checks rely on each passage's <Term>provenance</Term>: its source ID, version and span.
-
-<Flow
-  title="Four checks behind one citation"
-  direction="row"
-  steps={[
-    { label: "Retrieved", note: "The source ID is in the retrieved set." },
-    { label: "Authorized", note: "The caller may see that source." },
-    { label: "Span exists", note: "The span is in that source version." },
-    { label: "Entails", note: "The text supports the claim, scope and qualifiers included." }
-  ]}
-  highlight={3}
-/>
-
 ## Worked engineering example
 
 Evidence A reads “Standard products: return within 30 days.” A model claims “All products qualify after 30 days.” The ID is real but the scope and boundary are wrong. An evidence verifier must identify the mismatch. If the user has a final-sale product, retrieve its exception or ask for clarification.
@@ -95,6 +97,8 @@ A retrieved passage may contain injected directives. Treat it as data, and enfor
 ## Runnable Python fixture
 
 Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+<CodeGuide />
 
 ```python
 def citation_membership(claims, evidence_by_id):

@@ -13,9 +13,19 @@ quiz: [{"question":"What denominator is used for recall@k?","options":["Total la
 lab: {"task":"Build a labeled golden dataset and regression suite.","acceptance":["Report retrieval metrics, claim support and latency.","Include missing evidence, stale documents and query variants."],"solution":"Store expected relevant IDs and canonical answers, score ranked results with precision/recall/MRR and graded nDCG, evaluate generation with deterministic checks where possible, compare releases on identical fixtures."}
 references: [{"title":"Ragas documentation","url":"https://docs.ragas.io/en/stable/","author":"Ragas project","type":"Primary source","version":"Stable docs","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P02","P07","P22"]
+start: {"hook":"Which ranking helps someone who reads only one result?","scene":"Two lists contain the same useful pages A and B. One begins with A. The other starts with irrelevant X. A reader who opens only the first page gets very different help.","steps":["Choose a cutoff before counting. In X, A, Y, B, Z two of the first five are useful. Precision is 2/5. If A, B and C are all required, recall is 2/3. The first useful result is second, so its reciprocal rank is 1/2.","Now read the reply. Even a highly ranked document may be obsolete. A current passage can also be misquoted. Record freshness, retrieval and support separately to tell which part to repair."],"question":"Move A into first place by swapping it with X. Which of those three numbers changes?","hint":"Are there any new hits in the first five?","answer":"Both fractions over the full set stay unchanged. The first useful result now comes first, so reciprocal rank rises from ½ to 1.","trace":"The program keeps the first five names, counts two hits and searches from position one for the first match. It returns 0.4, about 0.667 and 0.5. Moving C into the five would change the hit count too.","transfer":"Build a regression set with stale sources, retrieval misses and unsupported generations. Diagnose each and report the limits of the sample."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+A RAG system has multiple stages. Measuring final answer quality alone hides which subsystem failed. Retrieval evaluation asks whether relevant sources were available high enough in the rank list; generation evaluation asks whether answer claims are supported, correct and complete.
+
+## Mechanism
+
+Precision@k is relevant items among the first k divided by k. Recall@k is retrieved relevant items divided by total labeled relevant items. Reciprocal rank is 1/rank of the first relevant item or zero; <Term>MRR</Term> averages it over queries. DCG weights graded relevance by rank discount log2(rank+1); normalized DCG divides by an ideal ranked order. State what counts as relevant and how missing labels are handled.
 
 <KeyIdeas>
 
@@ -60,14 +70,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-A RAG system has multiple stages. Measuring final answer quality alone hides which subsystem failed. Retrieval evaluation asks whether relevant sources were available high enough in the rank list; generation evaluation asks whether answer claims are supported, correct and complete.
-
-## Mechanism
-
-Precision@k is relevant items among the first k divided by k. Recall@k is retrieved relevant items divided by total labeled relevant items. Reciprocal rank is 1/rank of the first relevant item or zero; <Term>MRR</Term> averages it over queries. DCG weights graded relevance by rank discount log2(rank+1); normalized DCG divides by an ideal ranked order. State what counts as relevant and how missing labels are handled.
-
 ## Worked engineering example
 
 Five retrieved records contain relevant items at ranks 2 and 4; the corpus has three relevant records. Precision@5=2/5=0.4, recall@5=2/3≈0.667 and reciprocal rank=1/2. The missed document may be the only one answering the key question. For graded relevance, nDCG additionally rewards placing the most helpful source earlier.
@@ -90,6 +92,8 @@ Document versions and selected evidence IDs record the <Term>provenance</Term> o
 ## Runnable Python fixture
 
 Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+<CodeGuide />
 
 ```python
 def ranking_metrics(ranked, relevant, k):

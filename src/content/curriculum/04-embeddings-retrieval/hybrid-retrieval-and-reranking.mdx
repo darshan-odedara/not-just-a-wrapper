@@ -13,9 +13,19 @@ quiz: [{"question":"What does RRF combine?","options":["Ranks from multiple list
 lab: {"task":"Compare sparse, dense and hybrid ranks on labeled queries.","acceptance":["Calculate RRF with one-based ranks.","Measure candidate recall and final rank quality."],"solution":"Create two rank lists per query, deduplicate IDs, accumulate reciprocal terms in a dictionary, sort and rerank the top candidates. Compare all three modes against labels."}
 references: [{"title":"Reciprocal rank fusion","url":"https://www.elastic.co/docs/reference/elasticsearch/rest-apis/reciprocal-rank-fusion","author":"Elastic","type":"Primary source","version":"Online reference","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P02","P21","P22"]
+start: {"hook":"How do you combine two librarians’ recommendations?","scene":"One ranks by exact words and suggests P then Q. Another ranks by meaning and suggests R then P. Their scores use different scales, so start with their positions.","steps":["For practice give first place 1/(1 + 1) and second 1/(1 + 2). P gets ½ + ⅓, R gets ½ and Q gets ⅓. A missing item contributes zero. Adding these contributions is reciprocal rank fusion.","Now read the question beside each shortlisted passage. A model that reads the pair together can reorder the shortlist. This extra work is affordable for a few passages. It cannot recover an omitted one."],"question":"The only valid answer is S, absent from both lists. Would a better final scorer fix this?","hint":"Which passages does the scorer see?","answer":"No. Check indexing, permissions and the size of each initial list. Confirm S can enter a permitted shortlist before measuring the final scorer.","trace":"The code removes duplicates within each list, starts positions at one and adds a contribution for each appearance. The smoothing constant can differ from our practice value. P still gets two contributions and ranks first.","transfer":"Compare sparse, dense and fused retrieval on labeled queries. Demonstrate a relevant item outside the candidate pool that reranking cannot rescue."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+Sparse retrieval handles exact terms; dense retrieval captures related meaning when wording differs. Hybrid retrieval combines evidence from both. Reranking then applies a stronger scoring model to a small candidate set.
+
+## Mechanism
+
+Collect top-k candidates from lexical and dense indexes under the same access constraints. Merge by stable document or passage IDs. <Term>RRF</Term> assigns each result sum(1/(k+rank)) across lists using ranks starting at one. Missing results contribute zero. A cross-encoder receives a query-document pair and estimates relevance jointly; it is expensive enough to use over fewer candidates.
 
 <KeyIdeas>
 
@@ -57,14 +67,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-Sparse retrieval handles exact terms; dense retrieval captures related meaning when wording differs. Hybrid retrieval combines evidence from both. Reranking then applies a stronger scoring model to a small candidate set.
-
-## Mechanism
-
-Collect top-k candidates from lexical and dense indexes under the same access constraints. Merge by stable document or passage IDs. <Term>RRF</Term> assigns each result sum(1/(k+rank)) across lists using ranks starting at one. Missing results contribute zero. A cross-encoder receives a query-document pair and estimates relevance jointly; it is expensive enough to use over fewer candidates.
-
 ## Worked engineering example
 
 With k=60, passage P ranked 1 and 5 gets 1/61+1/65≈0.03178. Passage Q ranked 2 on only one list gets 1/62≈0.01613. P wins by combined support. Raw BM25 and cosine magnitudes are not directly comparable, while RRF uses their order.
@@ -88,6 +90,8 @@ A reranker scores only the candidates it is given. If the right passage never re
 ## Runnable Python fixture
 
 Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+<CodeGuide />
 
 ```python
 from collections import defaultdict

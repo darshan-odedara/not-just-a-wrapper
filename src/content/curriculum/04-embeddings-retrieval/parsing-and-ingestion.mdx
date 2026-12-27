@@ -13,9 +13,19 @@ quiz: [{"question":"Where should source identity be retained?","options":["Every
 lab: {"task":"Parse a Markdown and PDF fixture and test update and delete.","acceptance":["Preserve headings, pages and stable IDs.","Prove old or unauthorized records cannot be returned."],"solution":"Create source and chunk tables keyed by document ID and version. Store normalized text and original offsets, stage v2 and transactionally activate it. Test deletion and ACL changes."}
 references: [{"title":"Loading Data","url":"https://developers.llamaindex.ai/python/framework/module_guides/loading/","author":"LlamaIndex","type":"Primary source","version":"Online docs","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P04","P13","P16","P19"]
+start: {"hook":"What does “North, 42” tell you?","scene":"Someone copied a table row into a search result. Is 42 a count, a price or a temperature? Read the heading “USD thousands” and the answer changes.","steps":["Bringing documents into a search system is ingestion. Parsing turns their layout into usable fields. Keep the table heading, row, source version, permission and the row’s start and end positions together.","With a digital document you may extract letters directly. A scanned page needs a program that reads letters from pixels. Check the extracted amount against the page. One missing digit can survive every later step."],"question":"The table is updated from thousands to units. The row text stays identical. Can you reuse the old result?","hint":"Which part of the source gave 42 its scale?","answer":"Rebuild the affected rows with the revised heading and remove stale results. Unchanged row text now means 42 dollars rather than 42,000. Verify the link opens the new version.","trace":"The slice recovers North, 42. Split at the comma and space, convert 42 to an integer and multiply by 1,000. The final check returns to the original span to confirm that the evidence can be located again.","transfer":"Change a table, then delete a document. Verify retrieval, stale chunks and source links after each operation."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+Search quality begins before ranking. A PDF may combine text, tables and images, while Markdown and source code contain meaningful headings and structure. <Term>Ingestion</Term> converts source material into records preserving enough context to cite the original. That context is each record's <Term>provenance</Term>: which document, which version and which span it came from.
+
+## Mechanism
+
+Assign each source a stable document ID and version checksum. Detect media and parse with a suitable extractor; use OCR only when required. Preserve table headers, code blocks, headings, page or line spans and access metadata. Normalize text carefully. Split records, embed or index them and publish a versioned dataset. On updates replace obsolete chunks; on deletion remove or invalidate every derived record.
 
 <KeyIdeas>
 
@@ -58,14 +68,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-Search quality begins before ranking. A PDF may combine text, tables and images, while Markdown and source code contain meaningful headings and structure. <Term>Ingestion</Term> converts source material into records preserving enough context to cite the original. That context is each record's <Term>provenance</Term>: which document, which version and which span it came from.
-
-## Mechanism
-
-Assign each source a stable document ID and version checksum. Detect media and parse with a suitable extractor; use OCR only when required. Preserve table headers, code blocks, headings, page or line spans and access metadata. Normalize text carefully. Split records, embed or index them and publish a versioned dataset. On updates replace obsolete chunks; on deletion remove or invalidate every derived record.
-
 ## Worked engineering example
 
 Suppose policy.pdf version 7 contains page 4 with paragraph P-09. An index record might carry doc_id=policy, version=7, page=4, span=P-09, tenant=A and classification=internal. When v8 modifies the paragraph, create new derived records and atomically switch the active version; delete or tombstone v7 before results are served to users.
@@ -97,6 +99,8 @@ Build a fixture with a repeated page header, a merged cell and an OCR-only row. 
 ## Preserve units and offsets
 
 The rendered row and its normalized amount share the same origin. A changed revision invalidates the offsets.
+
+<CodeGuide />
 
 ```python
 text = "USD thousands\nNorth, 42\nSouth, 17"

@@ -13,9 +13,19 @@ quiz: [{"question":"What does an inverted index map?","options":["Terms to posti
 lab: {"task":"Implement or use BM25 and test exact identifiers.","acceptance":["Show postings and score decomposition.","Test rare terms, repeated terms and long documents."],"solution":"Build a term frequency map and document frequency map. Apply the IDF and BM25 multipliers using corpus average length, then sort scores. Include an exact code identifier fixture."}
 references: [{"title":"Similarity settings","url":"https://www.elastic.co/docs/reference/elasticsearch/index-settings/similarity","author":"Elastic","type":"Primary source","version":"Online reference","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P02","P08"]
+start: {"hook":"How would you find a single error code in a pile of reports?","scene":"Three reports say “E_42 failure”, “network failure” and “E_11”. Make a list next to each word of the reports containing it. This is an inverted index.","steps":["“Failure” points to reports one and two. “E_42” points only to one. That rare code distinguishes reports better. Count occurrences in one report separately from how many reports contain the word.","A ranking formula called BM25 rewards matches while limiting the benefit of repetition. It can also account for long reports having more chances to match. Keep identifiers intact when breaking text into words."],"question":"If report two repeats “failure” ten times, can it match a search for only E_42?","hint":"Read the list attached to that exact code.","answer":"No. Repetition changes a frequency for failure. The list for E_42 is unchanged, so report two still contributes zero for that query.","trace":"The code finds the term in one of three documents. The logarithm supplies its rarity weight. Only the first report has a nonzero frequency, so the position with the largest score is index zero.","transfer":"Show each score contribution. Repeat a common word, lengthen a document and test a literal identifier. Explain the ranking changes."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+Lexical retrieval finds documents containing query terms. It is especially effective for exact API names, error codes and IDs. Instead of examining every document, an <Term>inverted index</Term> maps a term to a list of document IDs and frequencies. Because every posting names a document ID, each hit can be traced back to its source, its <Term>provenance</Term>.
+
+## Mechanism
+
+TF-IDF combines term occurrence in a document with rarity across the corpus. BM25 improves ranking by saturating repeated term frequency and adjusting for document length. One common IDF variant is log(1+(N-df+0.5)/(df+0.5)). The term multiplier is f(k1+1)/(f+k1(1-b+b*dl/avgdl)). Sum across query terms. Parameters k1 and b govern saturation and length normalization.
 
 <KeyIdeas>
 
@@ -58,14 +68,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-Lexical retrieval finds documents containing query terms. It is especially effective for exact API names, error codes and IDs. Instead of examining every document, an <Term>inverted index</Term> maps a term to a list of document IDs and frequencies. Because every posting names a document ID, each hit can be traced back to its source, its <Term>provenance</Term>.
-
-## Mechanism
-
-TF-IDF combines term occurrence in a document with rarity across the corpus. BM25 improves ranking by saturating repeated term frequency and adjusting for document length. One common IDF variant is log(1+(N-df+0.5)/(df+0.5)). The term multiplier is f(k1+1)/(f+k1(1-b+b*dl/avgdl)). Sum across query terms. Parameters k1 and b govern saturation and length normalization.
-
 ## Worked engineering example
 
 With N=100, df=5, IDF is log(1+95.5/5.5)≈2.91. A term appearing twice in an average-length document with k1=1.2 and b=0.75 gets multiplier 2*2.2/(2+1.2)=1.375, for about 4.00. Repeating the term 100 times increases the multiplier only toward 2.2.
@@ -93,6 +95,8 @@ If the analyzer splits an error identifier into common pieces, no amount of BM25
 ## Runnable Python fixture
 
 Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+<CodeGuide />
 
 ```python
 from collections import Counter
