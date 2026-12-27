@@ -13,9 +13,21 @@ quiz: [{"question":"What must approval bind to?","options":["Exact proposed acti
 lab: {"task":"Build a durable approval gate and reject changed payloads.","acceptance":["Test approve, reject, expiry and stale action hash."],"solution":"Hash a canonical payload and version; store decision with actor identity and expiry, then compare at execution time."}
 references: [{"title":"Harness engineering","url":"https://openai.com/index/harness-engineering/","author":"OpenAI","type":"Primary source","version":"2026-02-11","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P16","P18","P19"]
+start: {"hook":"Did the reviewer approve one item or ten?","scene":"A reviewer sees an order for one parcel label. While the approval screen is open, the quantity changes to ten. The old button still says Approve.","steps":["Record exactly what was shown, who reviewed it, the decision and its expiry. Bind the decision to every field that changes the effect, including destination and quantity. Check those fields again immediately before acting.","If anything significant changes, show the differences and ask for a fresh decision. A saved approval needs a limited lifetime and a way to prevent accidental reuse."],"question":"The order is unchanged but the approval expires while waiting in line. May the worker act?","hint":"Check the time of execution, not only the time of review.","answer":"No. Return to the waiting state and seek a current decision from someone still authorized. Preserve the expired decision in history.","trace":"A fingerprint is a compact identifier for the action’s contents. The example compares it at time 99. Changing the title breaks the match. At 100 the time test fails even with the old title.","transfer":"Restart the process and replay approval records. Refuse changed or expired actions and accept the unchanged case only within policy."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+An <Term>approval</Term> is a decision bound to the exact proposed action, actor and validity scope.
+
+Human approval gates interrupt risky operations. The system must persist the suspended execution, display the proposed action and relevant consequences, capture identity and decision, and verify that the resumed payload matches the approved version. Offer reject, edit or expiry as distinct states.
+
+## Mechanism and worked example
+
+If a proposal to create ticket A has a digest H1 and the title changes to B with digest H2, the previous approval is stale. Re-check the action and permissions upon resume. A cancellation while waiting invalidates any later approval. Record the decision and action hash in the audit trail.
 
 <KeyIdeas>
 
@@ -57,16 +69,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-An <Term>approval</Term> is a decision bound to the exact proposed action, actor and validity scope.
-
-Human approval gates interrupt risky operations. The system must persist the suspended execution, display the proposed action and relevant consequences, capture identity and decision, and verify that the resumed payload matches the approved version. Offer reject, edit or expiry as distinct states.
-
-## Mechanism and worked example
-
-If a proposal to create ticket A has a digest H1 and the title changes to B with digest H2, the previous approval is stale. Re-check the action and permissions upon resume. A cancellation while waiting invalidates any later approval. Record the decision and action hash in the audit trail.
-
 ## Failure modes and production relevance
 
 Avoid unbounded waiting and accidental broad consent. Approvals must be scoped and verifiable; make risk and destination clear, and ensure the model cannot forge the approval record. Use durable timeouts and include explicit remediation on rejection.
@@ -78,6 +80,8 @@ Scope each approval to one exact action, its version and an expiry. Broad consen
 ## Runnable Python fixture
 
 Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+<CodeGuide />
 
 ```python
 import hashlib

@@ -13,9 +13,25 @@ quiz: [{"question":"Why is a local DB transaction insufficient for a remote tick
 lab: {"task":"Recover a workflow after injected crashes at every boundary.","acceptance":["Finish with one ticket or explicit unresolved status; no silent duplication."],"solution":"Store intent and operation key before the remote call, fake a provider supporting key lookup, reconcile on lease expiration and test all crash phases."}
 references: [{"title":"Temporal Workflow","url":"https://docs.temporal.io/workflows","author":"Temporal","type":"Primary source","version":"Rolling documentation","verifiedAt":"2026-12-19","status":"verified"},{"title":"Activities","url":"https://docs.temporal.io/activities","author":"Temporal","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"},{"title":"Event History","url":"https://docs.temporal.io/encyclopedia/event-history","author":"Temporal","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P16","P17","P18"]
+start: {"hook":"The receipt disappeared. Did we open a ticket?","scene":"A customer asks for help with parcel 42. The shop saves a request named help-42-a and sends it. The support service creates T7. The shop’s worker crashes before it saves the reply.","steps":["Read two timelines. At the shop, the request goes from queued to assigned to “sent, outcome unknown”. At the support service it goes from absent to “T7 created”. A blank result in the shop’s database is compatible with either success or failure outside it.","A replacement worker gets a limited turn to recover the job, called a lease. It finds the saved intention and checks the service for help-42-a. A confirmed receipt lets it store T7. If the service guarantees that repeating the same key returns the original result, retry within that agreement. Otherwise keep the uncertainty visible."],"question":"The support team cannot search by key or suppress duplicates. Would rolling back the shop’s own record make trying again safe?","hint":"Which database contains T7?","answer":"No. Removing the shop’s row leaves T7 untouched and destroys useful evidence. Preserve the pending request and escalate for a manual check. A later cancellation would be a separate action.","trace":"The simulated remote service remembers results by key. The first call creates a ticket. The second uses the same run-7/create-ticket key and retrieves the same ticket. Check both the returned number and the total ticket count.","transfer":"Inject a crash at every boundary. Toggle provider deduplication and lookup separately. Require one verified ticket or explicit unresolved status in the safe implementation."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+<Term>Idempotency</Term> means repeated delivery of the same logical operation has the intended single effect under a service contract.
+
+Durable execution persists workflow state so a worker can crash and recover. Checkpointed state, retries and replay must be designed around external effects. A local transaction cannot atomically include an arbitrary remote service.
+
+## Mechanism and worked example
+
+A ticket run follows queued→leased→intent recorded→remote ticket created→worker crashes→lease expires→new worker reconciles by operation key→result persisted→completed. Without protection, retrying create can make a second ticket. With a provider-supported idempotency key and result reconciliation, repeated delivery returns one logical ticket. Unknown outcomes must be explicit.
+
+<Callout kind="tip" title="Write the intent before the call">
+Persist the execution intent and its operation key before the remote call. After a crash, reconcile with that key instead of creating again.
+</Callout>
 
 <KeyIdeas>
 
@@ -61,20 +77,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-<Term>Idempotency</Term> means repeated delivery of the same logical operation has the intended single effect under a service contract.
-
-Durable execution persists workflow state so a worker can crash and recover. Checkpointed state, retries and replay must be designed around external effects. A local transaction cannot atomically include an arbitrary remote service.
-
-## Mechanism and worked example
-
-A ticket run follows queued→leased→intent recorded→remote ticket created→worker crashes→lease expires→new worker reconciles by operation key→result persisted→completed. Without protection, retrying create can make a second ticket. With a provider-supported idempotency key and result reconciliation, repeated delivery returns one logical ticket. Unknown outcomes must be explicit.
-
-<Callout kind="tip" title="Write the intent before the call">
-Persist the execution intent and its operation key before the remote call. After a crash, reconcile with that key instead of creating again.
-</Callout>
-
 ## Failure modes and production relevance
 
 Use persistent execution intents, unique operation keys, bounded retries and fencing for lease ownership. If a service has no idempotency contract, reconcile through authoritative lookup or require intervention. Compensation is a new side effect and must be tracked. Replay reconstructs state rather than redoing completed actions.
@@ -82,6 +84,8 @@ Use persistent execution intents, unique operation keys, bounded retries and fen
 ## Runnable Python fixture
 
 Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+<CodeGuide />
 
 ```python
 class TicketService:

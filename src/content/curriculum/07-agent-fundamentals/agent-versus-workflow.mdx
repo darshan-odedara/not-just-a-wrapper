@@ -13,9 +13,29 @@ quiz: [{"question":"Which design has explicit application-defined transitions?",
 lab: {"task":"Implement both designs for synthetic support tickets and compare outcome, tool count and latency.","acceptance":["Record fixed graph and bounded agent trace; test tool failure and unreachable goal."],"solution":"Use a typed task state and fake provider; write a fixed sequence and an iterative dispatcher, then grade final outcomes."}
 references: [{"title":"Building effective agents","url":"https://www.anthropic.com/research/building-effective-agents","author":"Anthropic","type":"Primary source","version":"2024-12-19","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P01","P03","P19"]
+start: {"hook":"Does every refund need an agent?","scene":"A shop checks proof of purchase, date and category. Those steps work for ordinary returns. A damaged replacement with two conflicting receipts might need an extra investigation.","steps":["A workflow follows steps you specify. An agent chooses its next step from allowed actions using what it has observed. The application still controls the permissions, time and money available.","Suppose a checklist resolves 84 out of 100 cases. Send only the remaining 16 for investigation. If 9 more succeed, 93 cases are resolved and 7 still need help. Count all 16 attempts when calculating cost."],"question":"At 0.20 per investigation, what did each extra resolution cost?","hint":"Divide spending on all investigations by the extra successes.","answer":"Sixteen attempts cost 3.20. Spread across nine extra resolutions that is about 0.36 each. Compare quality and human review costs before relying on the estimate.","trace":"The function compares paying for 16 investigations with paying for all 100. It reports 3.20 and 20.00. Checklist cost is outside this simplified calculation.","transfer":"Implement both approaches for the same support tasks. Give a counterexample where the simpler workflow is preferable."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+An <Term>agent</Term> is a runtime pattern in which a model chooses actions dynamically under host constraints.
+
+A workflow encodes transitions and decisions in application code. An agent's model can select tool calls or next steps using context and observations. The autonomy spectrum includes a fixed classifier pipeline, configurable branching and bounded dynamic loops. Both can use tools or models.
+
+## Mechanism and worked example
+
+For a support task, a fixed workflow can classify intent, retrieve policy, generate reply and validate. An agent might inspect an order, retrieve policy, request missing details and revise its plan based on results. Compare these on identical tasks including tool failure. Four fixed calls at 200 ms each give 800 ms service time; an agent making seven similarly sized calls gives 1.4 s plus orchestration.
+
+<Compare
+  title="One support task, two designs"
+  columns={[
+    { title: "Fixed workflow", points: ["Classify intent, retrieve policy, generate reply, validate", "Transitions are written in application code", "Four calls at 200 ms: 800 ms service time"], verdict: "Predictable path and latency" },
+    { title: "Bounded agent", points: ["Inspects the order, retrieves policy, asks for missing details", "Revises its plan from observations", "Seven similar calls: 1.4 s plus orchestration"], verdict: "Worth it only where the path is genuinely uncertain" }
+  ]}
+/>
 
 <KeyIdeas>
 
@@ -57,24 +77,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-An <Term>agent</Term> is a runtime pattern in which a model chooses actions dynamically under host constraints.
-
-A workflow encodes transitions and decisions in application code. An agent's model can select tool calls or next steps using context and observations. The autonomy spectrum includes a fixed classifier pipeline, configurable branching and bounded dynamic loops. Both can use tools or models.
-
-## Mechanism and worked example
-
-For a support task, a fixed workflow can classify intent, retrieve policy, generate reply and validate. An agent might inspect an order, retrieve policy, request missing details and revise its plan based on results. Compare these on identical tasks including tool failure. Four fixed calls at 200 ms each give 800 ms service time; an agent making seven similarly sized calls gives 1.4 s plus orchestration.
-
-<Compare
-  title="One support task, two designs"
-  columns={[
-    { title: "Fixed workflow", points: ["Classify intent, retrieve policy, generate reply, validate", "Transitions are written in application code", "Four calls at 200 ms: 800 ms service time"], verdict: "Predictable path and latency" },
-    { title: "Bounded agent", points: ["Inspects the order, retrieves policy, asks for missing details", "Revises its plan from observations", "Seven similar calls: 1.4 s plus orchestration"], verdict: "Worth it only where the path is genuinely uncertain" }
-  ]}
-/>
-
 ## Failure modes and production relevance
 
 Choose explicit termination, maximum steps, time and cost. Use autonomy where the task path is genuinely uncertain and the outcome is verifiable. Measure task success and interventions, and keep authorization deterministic.
@@ -96,6 +98,8 @@ In the hybrid design, the router owns eligibility, the agent chooses among appro
 ## Compare hybrid routing cost
 
 Model the marginal spend per additional resolution when routing only unresolved tickets to a bounded agent.
+
+<CodeGuide />
 
 ```python
 def compare(total, rules_resolved, agent_resolved_of_rest, agent_cost):

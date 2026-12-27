@@ -13,9 +13,21 @@ quiz: [{"question":"What is a good comparison fixture?","options":["Same task, m
 lab: {"task":"Implement the same task in two frameworks and raw Python.","acceptance":["Pin dependency versions and compare state, tools, durability and deployment."],"solution":"Use a typed tool and fixed fake model; inspect traces and restart tests under identical fixtures."}
 references: [{"title":"langchain-ai/langgraph / libs/langgraph/langgraph/graph/state.py","url":"https://github.com/langchain-ai/langgraph/blob/a17c5dc0f228aeec0306ff935080b1a8479b1ea2/libs/langgraph/langgraph/graph/state.py#L135","author":"langchain-ai","type":"Source code","version":"a17c5dc0f228","verifiedAt":"2026-12-19","status":"verified"},{"title":"openai/openai-agents-python / src/agents/run.py","url":"https://github.com/openai/openai-agents-python/blob/c671013a51ed61c3ac7610aa0680d46f45ab6ff8/src/agents/run.py#L287","author":"openai","type":"Source code","version":"c671013a51ed","verifiedAt":"2026-12-19","status":"verified"},{"title":"anthropics/claude-agent-sdk-python / src/claude_agent_sdk/query.py","url":"https://github.com/anthropics/claude-agent-sdk-python/blob/a1ee24436e8d3e16ef8ae070d48df18142621372/src/claude_agent_sdk/query.py#L11","author":"anthropics","type":"Source code","version":"a1ee24436e8d","verifiedAt":"2026-12-19","status":"verified"},{"title":"pydantic/pydantic-ai / pydantic_ai_slim/pydantic_ai/agent/__init__.py","url":"https://github.com/pydantic/pydantic-ai/blob/673c8b24bda051be5b0c27bf9dbbdcfb6d20b6c7/pydantic_ai_slim/pydantic_ai/agent/__init__.py#L302","author":"pydantic","type":"Source code","version":"673c8b24bda0","verifiedAt":"2026-12-19","status":"verified"},{"title":"google/adk-python / src/google/adk/runners.py","url":"https://github.com/google/adk-python/blob/0a39bd4e642f0cb7ba9eca7706fb624653e002a5/src/google/adk/runners.py#L228","author":"google","type":"Source code","version":"0a39bd4e642f","verifiedAt":"2026-12-19","status":"verified"},{"title":"huggingface/smolagents / src/smolagents/agents.py","url":"https://github.com/huggingface/smolagents/blob/d355a138eab746ac4604670146e8c90f251ce6ab/src/smolagents/agents.py#L268","author":"huggingface","type":"Source code","version":"d355a138eab7","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P05","P16","P20"]
+start: {"hook":"What should a workflow library remember for you?","scene":"Read a stock count, save it and write “Available: 3”. Now stop the program immediately after the read. Would a replacement worker know where to continue?","steps":["A framework supplies recurring machinery such as saving progress, choosing the next step and resuming after an interruption. A checkpoint is a recorded place to continue along with the values already computed.","Use the same small task to compare implementations. Stop at the same point, restart with the same run number and count actual reads. Inspect what happens when the saved value has gone stale."],"question":"If stock can change during a long pause, is reusing the saved count always right?","hint":"Are you reporting a historical observation or promising availability now?","answer":"For a historical report keep the dated count. For an immediate sale require a fresh check or reservation. A library cannot choose this business rule for you.","trace":"The first call stores the read under r1 and returns interrupted. The second resumes that same entry. One read and the final answer “Available: 3” show that the saved step was reused. A dictionary alone cannot survive a process exit.","transfer":"Reproduce a common fixture in raw Python and two frameworks. Give versioned evidence for restart behavior, failure handling and limitations."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+An <Term>execution framework</Term> is a library or runtime exposing abstractions to implement agent or workflow behavior.
+
+LangGraph emphasizes stateful graph execution; OpenAI Agents SDK provides agent, tool and handoff abstractions; Claude Agent SDK exposes coding-agent capabilities; PydanticAI uses typed Python interfaces; ADK supports agent development and orchestration; smolagents offers lightweight tool and code-driven agents. These projects evolve, so compare pinned releases rather than relying on category labels.
+
+## Mechanism and worked example
+
+Choose one task using a deterministic fake model when supported. Trace where messages, tools, state, cancellation and errors pass through each framework. Run the same success and failure fixtures in raw Python and two frameworks; inspect persistence and recovery behavior rather than assuming deployment guarantees.
 
 <KeyIdeas>
 
@@ -61,16 +73,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-An <Term>execution framework</Term> is a library or runtime exposing abstractions to implement agent or workflow behavior.
-
-LangGraph emphasizes stateful graph execution; OpenAI Agents SDK provides agent, tool and handoff abstractions; Claude Agent SDK exposes coding-agent capabilities; PydanticAI uses typed Python interfaces; ADK supports agent development and orchestration; smolagents offers lightweight tool and code-driven agents. These projects evolve, so compare pinned releases rather than relying on category labels.
-
-## Mechanism and worked example
-
-Choose one task using a deterministic fake model when supported. Trace where messages, tools, state, cancellation and errors pass through each framework. Run the same success and failure fixtures in raw Python and two frameworks; inspect persistence and recovery behavior rather than assuming deployment guarantees.
-
 ## Failure modes and production relevance
 
 Frameworks can save integration work but conceal retry semantics or make observability harder if defaults are opaque. Select based on operational constraints, testability and maintenance rather than feature count. Document unsupported requirements and adapter costs.
@@ -104,6 +106,8 @@ For each implementation, interrupt after the read and before the final answer. R
 ## Test a framework recovery contract
 
 Represent a minimal read-then-answer run with a fake inventory lookup and verify that a fresh process can recover without repeating the read. The <Term>invariant</Term> under test: an interruption after the read must not make the read run again.
+
+<CodeGuide />
 
 ```python
 def run_with_checkpoint(store, run_id, interrupt_after_read=False):

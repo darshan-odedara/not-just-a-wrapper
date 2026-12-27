@@ -13,9 +13,40 @@ quiz: [{"question":"What is a supervisor's role?","options":["Coordinate tasks a
 lab: {"task":"Build a reviewer/implementer pair and compare a single-agent baseline.","acceptance":["Use objective tests, scoped inputs and bounded revision."],"solution":"Provide typed findings, isolate artifact ownership and evaluate the final fixture rather than accepting agreement."}
 references: [{"title":"Building effective agents","url":"https://www.anthropic.com/research/building-effective-agents","author":"Anthropic","type":"Primary source","version":"2024-12-19","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P07","P17","P19"]
+start: {"hook":"Will two assistants catch a mistake that one misses?","scene":"Ask a writer and reviewer to use the same note saying returns last 90 days. If that note is wrong, both may confidently repeat it.","steps":["Give the reviewer independent evidence, such as the current signed policy. Require both to name their sources. Agreement is weaker evidence when both depend on the same mistake.","When combining edits record each person’s starting revision and section. An edit to costs and another to risks can be combined if they are independent. Two new versions of the same sentence need a decision."],"question":"Both workers changed the summary at revision 7. Can the last response simply replace the first?","hint":"Which edit would disappear?","answer":"Flag the overlap and compare both proposals with the original. Choose or reconcile the wording explicitly before recording a new revision.","trace":"The first pair edits separate cost and risk sections, so both changes appear in revision eight. The second pair targets summary twice. The caught conflict protects an edit that would otherwise disappear.","transfer":"Compare a reviewer and implementer with a single-worker baseline. Identify duplicated work and a mistake both workers inherit."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+A <Term>supervisor</Term> is a coordinator that assigns tasks and merges worker results.
+
+Multi-agent designs can use supervisor-worker, handoff or peer collaboration. Each worker needs an explicit role, bounded input, output contract and resource ownership. More workers create extra communication, latency and potentially correlated errors.
+
+## Mechanism and worked example
+
+An implementer edits a local fixture; a reviewer checks the diff and tests and returns structured findings. The coordinator verifies findings against the source and applies a limited revision cycle. Two independent workers may both inherit the same model's blind spots; agreement is insufficient evidence of correctness.
+
+<Sequence
+  title="An implementer and reviewer under one coordinator"
+  actors={["Coordinator", "Implementer", "Reviewer", "Tests"]}
+  messages={[
+    { from: 0, to: 1, label: "Edit the local fixture" },
+    { from: 1, to: 0, label: "Diff" },
+    { from: 0, to: 2, label: "Diff and tests" },
+    { from: 2, to: 0, label: "Structured findings" },
+    { from: 0, to: 1, label: "Findings verified against source" },
+    { from: 1, to: 0, label: "Revised diff (bounded cycle)" },
+    { from: 0, to: 3, label: "Run objective tests" },
+    { from: 3, to: 0, label: "Pass", tone: "ok" }
+  ]}
+/>
+
+<Callout kind="pitfall" title="Agreement is not evidence">
+Two workers can inherit the same model's blind spots and agree on a wrong answer. Grade the final artifact with objective tests and compare against a single-agent baseline.
+</Callout>
 
 <KeyIdeas>
 
@@ -57,35 +88,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-A <Term>supervisor</Term> is a coordinator that assigns tasks and merges worker results.
-
-Multi-agent designs can use supervisor-worker, handoff or peer collaboration. Each worker needs an explicit role, bounded input, output contract and resource ownership. More workers create extra communication, latency and potentially correlated errors.
-
-## Mechanism and worked example
-
-An implementer edits a local fixture; a reviewer checks the diff and tests and returns structured findings. The coordinator verifies findings against the source and applies a limited revision cycle. Two independent workers may both inherit the same model's blind spots; agreement is insufficient evidence of correctness.
-
-<Sequence
-  title="An implementer and reviewer under one coordinator"
-  actors={["Coordinator", "Implementer", "Reviewer", "Tests"]}
-  messages={[
-    { from: 0, to: 1, label: "Edit the local fixture" },
-    { from: 1, to: 0, label: "Diff" },
-    { from: 0, to: 2, label: "Diff and tests" },
-    { from: 2, to: 0, label: "Structured findings" },
-    { from: 0, to: 1, label: "Findings verified against source" },
-    { from: 1, to: 0, label: "Revised diff (bounded cycle)" },
-    { from: 0, to: 3, label: "Run objective tests" },
-    { from: 3, to: 0, label: "Pass", tone: "ok" }
-  ]}
-/>
-
-<Callout kind="pitfall" title="Agreement is not evidence">
-Two workers can inherit the same model's blind spots and agree on a wrong answer. Grade the final artifact with objective tests and compare against a single-agent baseline.
-</Callout>
-
 ## Failure modes and production relevance
 
 Compare with a single-agent baseline and objective graders. Parallelize independent subtasks, manage shared files with ownership or isolated workspaces, bound messaging and cancellations, and audit any delegated capabilities.
@@ -101,6 +103,8 @@ Count communication cost too. Three workers each receiving a 4,000-token transcr
 ## Merge disjoint section edits safely
 
 Reject stale base revisions and conflicting edits to the same section while allowing nonoverlapping updates. The <Term>invariant</Term> to protect is that no accepted edit is silently lost in the merge.
+
+<CodeGuide />
 
 ```python
 def merge_edits(base_rev, doc, proposals):

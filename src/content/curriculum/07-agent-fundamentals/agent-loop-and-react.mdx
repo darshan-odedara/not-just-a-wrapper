@@ -13,9 +13,27 @@ quiz: [{"question":"When should a tool proposal run?","options":["After validati
 lab: {"task":"Build a framework-free loop with fake provider and calculator.","acceptance":["Test success, invalid arguments, tool failure and max-step termination."],"solution":"Use a bounded for loop, typed response discriminants and per-call policy, state and trace updates."}
 references: [{"title":"ReAct","url":"https://arxiv.org/abs/2210.03629v3","author":"Yao et al.","type":"Primary source","version":"v3","verifiedAt":"2026-12-19","status":"verified","publishedAt":"6 Oct 2022"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P03","P04","P18"]
+start: {"hook":"What does an agent do on one turn?","scene":"Lay down three cards. “I know two amounts, 2 and 3.” “I propose adding them.” “The calculator returned 5.” Which card supplies the evidence for the answer?","steps":["A model suggests an action. The application checks the name and inputs, runs the allowed function and records what happened. That recorded observation becomes part of the next request.","Repeat until the model offers a supported answer or the application stops the loop. Count unsuccessful proposals too. Otherwise a repeated mistake could keep the program running forever."],"question":"A model keeps requesting an unavailable calculator. What should happen at the last allowed turn?","hint":"Does a rejected proposal produce a verified sum?","answer":"Record the rejection and finish with an explicit budget failure. The model’s wish to calculate cannot serve as the missing result.","trace":"The fake model first requests addition. The host appends 5 to observations. The second turn returns the text “5”. With a budget of one, the observation exists but there is no final turn.","transfer":"Make a fake model call a calculator, repeat an action and propose invalid arguments. Verify bounded termination and no unauthorized execution."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+An <Term>agent loop</Term> is a bounded feedback cycle between model proposals and environment observations.
+
+An agent loop builds context, calls a model, checks its returned proposal, executes approved tools and appends results to state. ReAct explores interleaving reasoning-related generation and action; production observability should record actual tool proposals, results and state transitions rather than invent private reasoning.
+
+## Mechanism and worked example
+
+Use an explicit final response variant and tool-request variant. Validate all arguments and resolve call IDs before invoking. After a tool failure, feed an actionable typed result back into context. If no valid final answer is produced before budget exhaustion, terminate with an explicit status.
+
+Treat the budget as an <Term>invariant</Term>: after every transition, the model calls used must not exceed the limit. A three-step budget allows at most three model decisions, including retry decisions.
+
+<Callout kind="pitfall" title="Invalid proposals still cost a turn">
+If rejected proposals are free, a model that keeps calling an unknown tool loops forever. Charge every model call, valid or not, against the same budget.
+</Callout>
 
 <KeyIdeas>
 
@@ -59,22 +77,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-An <Term>agent loop</Term> is a bounded feedback cycle between model proposals and environment observations.
-
-An agent loop builds context, calls a model, checks its returned proposal, executes approved tools and appends results to state. ReAct explores interleaving reasoning-related generation and action; production observability should record actual tool proposals, results and state transitions rather than invent private reasoning.
-
-## Mechanism and worked example
-
-Use an explicit final response variant and tool-request variant. Validate all arguments and resolve call IDs before invoking. After a tool failure, feed an actionable typed result back into context. If no valid final answer is produced before budget exhaustion, terminate with an explicit status.
-
-Treat the budget as an <Term>invariant</Term>: after every transition, the model calls used must not exceed the limit. A three-step budget allows at most three model decisions, including retry decisions.
-
-<Callout kind="pitfall" title="Invalid proposals still cost a turn">
-If rejected proposals are free, a model that keeps calling an unknown tool loops forever. Charge every model call, valid or not, against the same budget.
-</Callout>
-
 ## Failure modes and production relevance
 
 A fake model first calls add(2,3), observes 5, then returns a final answer. A second fixture repeatedly calls an unknown tool; its attempts must be rejected, count toward the budget and stop. Model final output is validated against the task contract.
@@ -90,6 +92,8 @@ A fake model first calls add(2,3), observes 5, then returns a final answer. A se
 ## Runnable Python fixture
 
 Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+<CodeGuide />
 
 ```python
 def fake_model(observations):
