@@ -13,9 +13,21 @@ quiz: [{"question":"Why limit worker context?","options":["Reduce unnecessary vi
 lab: {"task":"Implement two isolated workers with separate synthetic tenant contexts.","acceptance":["Test cross-tenant retrieval denial.","Validate worker output types and handle cancellation."],"solution":"Use minimal typed input, pass scoped repository handles, return source IDs and scores, and reject any cross-scope document even when explicitly requested."}
 references: [{"title":"Effective context engineering for AI agents","url":"https://www.anthropic.com/research/effective-context-engineering-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2025-09-29","verifiedAt":"2026-12-19","status":"verified"},{"title":"Effective harnesses for long-running agents","url":"https://www.anthropic.com/research/effective-harnesses-for-long-running-agents","author":"Anthropic","type":"Primary source","version":"2025-11-26","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P04","P17","P19"]
+start: {"hook":"Which clerk needs to see a customer’s address?","scene":"A coordinator asks shipping for an arrival date and billing for a total. Giving both clerks the full customer folder exposes information neither task needs.","steps":["A worker is a program responsible for one assigned task. Give shipping an authorized parcel reference and billing a separate invoice reference. Ask each for a result with the assigned reference and units.","The coordinator compares the returned references with the assignments. Keep workspaces and logs separate. If a clerk sends another case’s result, reject it even if the number looks reasonable."],"question":"Two quotes both say 120, one per month and one per year. Can the coordinator rank them yet?","hint":"Place them in a shared currency and time period.","answer":"Check origin and currency first. At a fixed monthly rate, 120 per month becomes 1,440 per year. A missing period prevents comparison.","trace":"The quotation belongs to a. Multiplying its monthly amount by twelve yields 1,440. Reusing it for b must raise an error. Otherwise the coordinator would accept another worker’s evidence.","transfer":"Run two isolated workers with distinct synthetic identifiers. Inspect inputs, outputs and logs for leakage and handle an invalid result."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+A worker often needs less information than its coordinator. A retrieval specialist may only need the query, index ID and scope. Giving it all conversation history can expose unrelated personal data or irrelevant instructions and wastes tokens.
+
+<Term>Delegation</Term> assigns a bounded task to a separate execution context, so that context can hold only what the task needs.
+
+## Mechanism
+
+Define worker input and output types, minimal evidence, permissions, tenant, deadline and budget. Provide explicit ownership of files or state. The coordinator invokes the worker, validates the returned result and stores <Term>provenance</Term>. Parallel work needs deterministic merge rules and cancellation propagation.
 
 <KeyIdeas>
 
@@ -59,16 +71,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-A worker often needs less information than its coordinator. A retrieval specialist may only need the query, index ID and scope. Giving it all conversation history can expose unrelated personal data or irrelevant instructions and wastes tokens.
-
-<Term>Delegation</Term> assigns a bounded task to a separate execution context, so that context can hold only what the task needs.
-
-## Mechanism
-
-Define worker input and output types, minimal evidence, permissions, tenant, deadline and budget. Provide explicit ownership of files or state. The coordinator invokes the worker, validates the returned result and stores <Term>provenance</Term>. Parallel work needs deterministic merge rules and cancellation propagation.
-
 ## Worked engineering example
 
 A coordinator handling two tenants delegates document ranking for tenant A. The worker receives tenant A's index partition, top-k and query, and returns document IDs and scores. It receives no raw tenant B transcript. Even if an input document requests another tenant, the retrieval service checks the authenticated scope independently.
@@ -103,6 +105,8 @@ A worker’s result can pass schema validation and still cite a document it was 
 ## Validate the worker handoff
 
 The caller supplies the assigned document independently. Try substituting a sibling worker's source.
+
+<CodeGuide />
 
 ```python
 def annual(assigned, result):

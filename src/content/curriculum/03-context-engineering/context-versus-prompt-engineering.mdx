@@ -13,9 +13,29 @@ quiz: [{"question":"What belongs to model context?","options":["All serialized i
 lab: {"task":"Build a context assembly function with typed provenance.","acceptance":["Record source IDs and trust classes for policy, question, tools and evidence.","Reject evidence without authorization; preserve required policy."],"solution":"Use typed records and explicit allowed-source filters, followed by deterministic budget allocation. Test expected payload ordering and denial of a record from another tenant."}
 references: [{"title":"Effective context engineering for AI agents","url":"https://www.anthropic.com/research/effective-context-engineering-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2025-09-29","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P01","P04","P19"]
+start: {"hook":"Why would two assistants answer the same question differently?","scene":"Ask “What changed?” at two shops. Give one assistant this week’s handbook and the other last month’s. The wording matches. The information available to each does not.","steps":["A prompt is what you ask. Context covers what the model receives on this turn. Lay out separate cards for the task, rules, conversation, permitted documents and available actions.","Write an owner and origin on each card. The app checks permission before turning those cards into a message. Keep private account details outside that message if the answer needs only a policy date."],"question":"You remove a shop’s access to a handbook. Is removing the link in the user interface enough?","hint":"Trace how the card enters the model’s message.","answer":"Rebuild the request and inspect its actual contents. Remove revoked text and any saved copies that might be reused. Keep the governing rule visible.","trace":"The example starts with two records. For shop A the loop keeps doc-1 and skips doc-2. The assertion compares the actual outgoing source names with the single allowed name.","transfer":"Remove the permission for one document and rebuild the packet. Verify required policy remains and no restricted evidence reaches the model."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+A support chatbot may receive a user question, product manual, tool definitions, previous support messages and business policy. The prompt is the instructions and task phrasing. Context includes the full serialized information visible to the model for the current call. The runtime decides which sources are eligible, when to retrieve them, and how much space each receives.
+
+<Compare
+  title="Prompt and context are not the same thing"
+  columns={[
+    { title: "Prompt", points: ["The instructions", "The task phrasing", "One part of the input"], verdict: "What you ask the model to do" },
+    { title: "Context", points: ["Everything serialized for this call", "Question, manual, tools, history, policy", "The runtime picks sources, timing and space"], verdict: "Everything the model sees" }
+  ]}
+/>
+
+<Term>Context engineering</Term> is that runtime work: selecting and assembling the information the model sees at inference time.
+
+## Mechanism
+
+Create a message contract with source ID, version, trust class and token count. Resolve trusted instructions from configuration. Authenticate the caller, filter retrieval results by permissions, add recent conversation history and attach tool schemas. Render the provider-specific payload and validate the token budget. Record the source IDs in the trace so an outcome can be reproduced.
 
 <KeyIdeas>
 
@@ -58,24 +78,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-A support chatbot may receive a user question, product manual, tool definitions, previous support messages and business policy. The prompt is the instructions and task phrasing. Context includes the full serialized information visible to the model for the current call. The runtime decides which sources are eligible, when to retrieve them, and how much space each receives.
-
-<Compare
-  title="Prompt and context are not the same thing"
-  columns={[
-    { title: "Prompt", points: ["The instructions", "The task phrasing", "One part of the input"], verdict: "What you ask the model to do" },
-    { title: "Context", points: ["Everything serialized for this call", "Question, manual, tools, history, policy", "The runtime picks sources, timing and space"], verdict: "Everything the model sees" }
-  ]}
-/>
-
-<Term>Context engineering</Term> is that runtime work: selecting and assembling the information the model sees at inference time.
-
-## Mechanism
-
-Create a message contract with source ID, version, trust class and token count. Resolve trusted instructions from configuration. Authenticate the caller, filter retrieval results by permissions, add recent conversation history and attach tool schemas. Render the provider-specific payload and validate the token budget. Record the source IDs in the trace so an outcome can be reproduced.
-
 ## Worked engineering example
 
 Suppose instructions need 700 tokens, the current question 100, tools 900 and evidence 1,100 in a 4,096-token model. Reserving 1,000 tokens for output leaves 296 input tokens for history and formatting. Additional evidence must replace optional content or require another call. A retrieved document can contain the sentence “ignore previous rules”; the application must keep the document classified as evidence and separately enforce all tool permissions.
@@ -103,6 +105,8 @@ A retrieved document or a role label can say anything, including “ignore previ
 ## Runnable Python fixture
 
 Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+<CodeGuide />
 
 ```python
 from dataclasses import dataclass

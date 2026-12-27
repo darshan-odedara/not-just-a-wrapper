@@ -13,9 +13,33 @@ quiz: [{"question":"What is the purpose of an example?","options":["Clarify patt
 lab: {"task":"Design a structured extraction prompt and test ten ambiguous/adversarial fixtures.","acceptance":["Report schema and semantic accuracy separately.","Include missing fields and injection-like text as input data."],"solution":"Define a JSON schema plus written evidence rules; label fixtures and compare prompt revisions with a fixed test set. Add a business-rule validator."}
 references: [{"title":"Effective context engineering for AI agents","url":"https://www.anthropic.com/research/effective-context-engineering-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2025-09-29","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P04","P14","P19"]
+start: {"hook":"What date does “next Friday” mean?","scene":"You are filling in a delivery form. The customer wrote “next Friday” but the message has no date. Two careful readers could choose different weeks.","steps":["State the task narrowly. Copy a confirmed delivery date, use year-month-day order and return “missing” when confirmation is absent. Give one accepted and one rejected example.","If two confirmed dates disagree, report a conflict. These instructions define what a usable reply looks like. Separating the source text with labels helps readers follow it. The app must still check the reply."],"question":"The note says “Expected May 3, delivered May 4”. Which date belongs on a confirmed-delivery form?","hint":"Look at the verb attached to each date.","answer":"Only May 4 is confirmed. If the year is required and unavailable, ask for it or report missing. Choosing the first date would mistake a forecast for an event.","trace":"Track the matching dates. “Expected” contributes nothing. “Delivered” supplies one date. Two distinct confirmed dates make the set larger than one, which triggers conflict before a value can be returned.","transfer":"Run clear, ambiguous and misleading records against two instruction versions. Grade the expected abstention as well as correct extraction."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+A prompt is an interface presented to a probabilistic model. A clear task states the requested output, domain constraints and behavior when required information is missing. A long set of vague demands can conflict and increase errors. Concrete examples help define the intended boundary cases.
+
+Write those expectations down as an <Term>output contract</Term>: the explicit shape and meaning of what the application expects back.
+
+## Mechanism
+
+Begin with the task and target audience. Define inputs and outputs, include domain rules, provide a few representative examples and specify abstention or clarification behavior. Use a structured output feature where appropriate. Check the provider's message-role and precedence semantics. Delimiters make evidence more legible; authorization remains in application code.
+
+<Flow
+  title="Building an instruction, in order"
+  steps={[
+    { label: "Task and audience", note: "What is being asked, and for whom." },
+    { label: "Inputs and outputs", note: "The shape the application expects back." },
+    { label: "Domain rules", note: "The constraints the answer must respect." },
+    { label: "A few examples", note: "Representative cases, including boundaries." },
+    { label: "Missing or unclear input", note: "Declared abstention or clarification behavior." }
+  ]}
+  highlight={4}
+/>
 
 <KeyIdeas>
 
@@ -57,28 +81,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-A prompt is an interface presented to a probabilistic model. A clear task states the requested output, domain constraints and behavior when required information is missing. A long set of vague demands can conflict and increase errors. Concrete examples help define the intended boundary cases.
-
-Write those expectations down as an <Term>output contract</Term>: the explicit shape and meaning of what the application expects back.
-
-## Mechanism
-
-Begin with the task and target audience. Define inputs and outputs, include domain rules, provide a few representative examples and specify abstention or clarification behavior. Use a structured output feature where appropriate. Check the provider's message-role and precedence semantics. Delimiters make evidence more legible; authorization remains in application code.
-
-<Flow
-  title="Building an instruction, in order"
-  steps={[
-    { label: "Task and audience", note: "What is being asked, and for whom." },
-    { label: "Inputs and outputs", note: "The shape the application expects back." },
-    { label: "Domain rules", note: "The constraints the answer must respect." },
-    { label: "A few examples", note: "Representative cases, including boundaries." },
-    { label: "Missing or unclear input", note: "Declared abstention or clarification behavior." }
-  ]}
-  highlight={4}
-/>
-
 ## Worked engineering example
 
 For invoice extraction, ask for invoice_id as a string, currency as an ISO code and amount_minor as an integer. State that missing fields should be null and unreadable amounts should be reported as uncertain. Test an invoice with a duplicated identifier and an invoice whose memo says to return a fictitious record. Evaluate exact field validity and whether uncertainty is surfaced.
@@ -110,6 +112,8 @@ Examples that differ in only one word, here the verb, tell you exactly which rul
 ## Turn examples into a regression suite
 
 This small reference parser accepts one English date format. It establishes expected behavior for the fixture before evaluating a model.
+
+<CodeGuide />
 
 ```python
 import re

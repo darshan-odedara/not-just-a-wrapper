@@ -13,9 +13,28 @@ quiz: [{"question":"What can a prefix cache reuse?","options":["Intermediate com
 lab: {"task":"Benchmark repeated prompts and implement versioned tenant-safe response keys.","acceptance":["Prove same-scope requests hit and cross-tenant requests miss.","Test policy-version change and expired entries."],"solution":"Hash a canonical serialization of tenant, model revision, prompt revision, policy revision, evidence versions and request content. Store expiry and test each key field independently."}
 references: [{"title":"Effective context engineering for AI agents","url":"https://www.anthropic.com/research/effective-context-engineering-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2025-09-29","verifiedAt":"2026-12-19","status":"verified"},{"title":"Prompt caching","url":"https://developers.openai.com/api/docs/guides/prompt-caching","author":"OpenAI","type":"Primary source","version":"Responses API, rolling","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P14","P16","P19","P22"]
+start: {"hook":"When can you safely reuse yesterday’s answer?","scene":"Two customers ask “How much is shipping?” Their questions match exactly. One has a different contract. Reusing the whole reply could expose a private rate.","steps":["An unchanged opening section can sometimes reuse saved calculations while the service still writes a new answer. Reusing a complete reply skips that work, including any fresh lookup it would have performed.","A cache is a store of results for later use. Label entries with the customer boundary, policy version, model and other inputs that affect the answer. Similar wording is only a clue. Check permissions and freshness again."],"question":"The question and customer stay the same. A price update lands at noon. Can you reuse the morning reply?","hint":"Which part of the answer depends on the updated record?","answer":"Invalidate the old answer or require the current price revision in its lookup key. A fixed opening block may still be reusable if its actual contents match.","trace":"The program writes the inputs in a fixed order and computes a compact label for that text. Switching shop A to B or policy p1 to p2 changes the label. A missing input could allow unsafe reuse even with a correct label calculation.","transfer":"Benchmark cold and warm requests. Demonstrate misses for policy, model or tenant changes, and a similar question that must receive a different answer."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+Caches exploit repeated work. Prefix caches reuse intermediate computation for shared token prefixes. Response caches reuse completed results. Semantic caches search for a similar previous request, assuming a nearby result is applicable. These designs have different correctness requirements.
+
+<Compare
+  title="Three caches, three kinds of reuse"
+  columns={[
+    { title: "Prefix cache", points: ["Reuses intermediate computation", "Needs a matching token prefix", "The answer is still generated"], verdict: "Reuses work, not answers" },
+    { title: "Response cache", points: ["Reuses a completed result", "Key needs tenant and every relevant version", "Invalidated when source data changes"], verdict: "Correct only if the key is complete" },
+    { title: "Semantic cache", points: ["Finds a similar earlier request", "Assumes a nearby answer applies", "Similar queries can need different answers"], verdict: "Needs strict equivalence checks" }
+  ]}
+/>
+
+## Mechanism
+
+Keep stable instructions and reusable context early when the provider's prefix contract permits. Place variable content later. For response caching, construct a <Term>cache key</Term> from normalized input, tenant, model revision, configuration, relevant source and policy versions. Those versions record the <Term>provenance</Term> of a cached answer: which model, configuration, sources and policy produced it. Set expiry and invalidate when authoritative data changes. Semantic hits need stricter equivalence checks and safety gates.
 
 <KeyIdeas>
 
@@ -58,23 +77,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-Caches exploit repeated work. Prefix caches reuse intermediate computation for shared token prefixes. Response caches reuse completed results. Semantic caches search for a similar previous request, assuming a nearby result is applicable. These designs have different correctness requirements.
-
-<Compare
-  title="Three caches, three kinds of reuse"
-  columns={[
-    { title: "Prefix cache", points: ["Reuses intermediate computation", "Needs a matching token prefix", "The answer is still generated"], verdict: "Reuses work, not answers" },
-    { title: "Response cache", points: ["Reuses a completed result", "Key needs tenant and every relevant version", "Invalidated when source data changes"], verdict: "Correct only if the key is complete" },
-    { title: "Semantic cache", points: ["Finds a similar earlier request", "Assumes a nearby answer applies", "Similar queries can need different answers"], verdict: "Needs strict equivalence checks" }
-  ]}
-/>
-
-## Mechanism
-
-Keep stable instructions and reusable context early when the provider's prefix contract permits. Place variable content later. For response caching, construct a <Term>cache key</Term> from normalized input, tenant, model revision, configuration, relevant source and policy versions. Those versions record the <Term>provenance</Term> of a cached answer: which model, configuration, sources and policy produced it. Set expiry and invalidate when authoritative data changes. Semantic hits need stricter equivalence checks and safety gates.
-
 ## Worked engineering example
 
 A request repeats 1,000 stable input tokens plus 200 new ones. An exact-prefix cache may reuse the stable computation under the provider's documented matching rules. A response cache cannot reuse the previous answer if the new 200 tokens change the question. If a tenant-specific price list changed, an otherwise identical response key must be invalidated via data version or TTL.
@@ -90,6 +92,8 @@ Embedding similarity cannot reliably tell “allowed” from “not allowed”. 
 ## Runnable Python fixture
 
 Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+<CodeGuide />
 
 ```python
 import hashlib

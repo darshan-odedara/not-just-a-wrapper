@@ -13,9 +13,19 @@ quiz: [{"question":"What must be allocated first?","options":["Required policy a
 lab: {"task":"Implement a budget allocator preserving required instructions and citations.","acceptance":["Reject impossible required budgets.","Assert every selected block retains provenance and total tokens stay under the limit."],"solution":"Use a required-block pass, then sort optional blocks by a declared priority or utility ratio. Add complete blocks only, test exact-fit and too-large cases, and compare with an exhaustive toy optimizer."}
 references: [{"title":"Effective context engineering for AI agents","url":"https://www.anthropic.com/research/effective-context-engineering-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2025-09-29","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P02","P04","P19"]
+start: {"hook":"What should stay when the instruction packet is full?","scene":"You have 100 spaces. Keep 20 for a reply, 10 for message labels and 25 for essential rules. How much evidence can you send?","steps":["Subtract in order. Eighty remain after the reply, seventy after labels and forty-five after rules. A trusted paragraph costing 35 fits. Another costing 15 no longer does.","This is a context budget. Measure in the model’s text pieces, or tokens. Include the paragraph’s source label in its cost. Decide how to break equal scores so identical requests produce the same selection."],"question":"A required tool description costs another 50. Can you solve this by dropping all optional paragraphs?","hint":"Compare mandatory space with total capacity.","answer":"Required space is 20 + 10 + 25 + 50 = 105. Even an empty reading list cannot fit. Report the overflow or change the task explicitly.","trace":"The larger fixture has 180 slots. Policy takes 70 and the preferred document takes 100. Ten remain, so the 40-token document is skipped. Track used after each accepted block.","transfer":"Add a long tool schema and a recent low-value document. Show an allocation trace preserving mandatory instructions and citation links or an explicit failure."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+An agent gathering information can quickly collect far more context than a single request accepts. A <Term>budget allocator</Term> is the code that chooses blocks within token capacity, based on task importance, relevance, recency and cost. Required system instructions and the current task must survive every allocation.
+
+## Mechanism
+
+Compute available input space using the provider's actual accounting, reserved generation and serialization overhead. Mark required blocks, fail explicitly if they exceed capacity, then rank optional blocks and add those that fit. Preserve identifiers and ordering. A more sophisticated allocator can optimize utility under a token budget using knapsack-style methods, but estimated utility must be validated.
 
 <KeyIdeas>
 
@@ -58,14 +68,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-An agent gathering information can quickly collect far more context than a single request accepts. A <Term>budget allocator</Term> is the code that chooses blocks within token capacity, based on task importance, relevance, recency and cost. Required system instructions and the current task must survive every allocation.
-
-## Mechanism
-
-Compute available input space using the provider's actual accounting, reserved generation and serialization overhead. Mark required blocks, fail explicitly if they exceed capacity, then rank optional blocks and add those that fit. Preserve identifiers and ordering. A more sophisticated allocator can optimize utility under a token budget using knapsack-style methods, but estimated utility must be validated.
-
 ## Worked engineering example
 
 The input budget is 5,000 tokens. Policy, tools and the query consume 2,000. Three evidence blocks cost 1,400, 1,800 and 700 tokens, with utilities 8, 9 and 5. A greedy importance ordering selects the 1,800 and 700 blocks; choosing the 1,400 and 700 blocks costs less and yields combined utility 13 versus 14. An exact optimizer can consider all subsets for a toy fixture. A production heuristic must be measured rather than assumed optimal.
@@ -81,6 +83,8 @@ A half-included record can carry incomplete instructions or tool data that no lo
 ## Runnable Python fixture
 
 Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+<CodeGuide />
 
 ```python
 from dataclasses import dataclass

@@ -13,9 +13,31 @@ quiz: [{"question":"Is summarization lossless by default?","options":["No","Yes"
 lab: {"task":"Compact a long synthetic trace and verify ten critical facts remain unchanged.","acceptance":["Retain identifiers and pending tasks precisely.","Measure compression ratio and mark unresolved facts."],"solution":"Create a JSON handoff structure and deterministic fact matcher. Regenerate summaries with a fixed schema and verify required IDs, state values and constraints against the original trace."}
 references: [{"title":"Effective context engineering for AI agents","url":"https://www.anthropic.com/research/effective-context-engineering-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2025-09-29","verifiedAt":"2026-12-19","status":"verified"},{"title":"MemGPT: Towards LLMs as Operating Systems","url":"https://arxiv.org/abs/2310.08560v2","author":"Packer et al.","type":"Primary source","version":"v2","verifiedAt":"2026-12-19","status":"verified","publishedAt":"12 Oct 2023"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P04","P16"]
+start: {"hook":"What must the next shift know?","scene":"A support conversation spans 80 messages. The next person needs to know which ticket to open, what was decided and what is still waiting.","steps":["Write three lines for ticket T7. “Refund requested. Manager approval pending. Check message 63 before paying.” The number links back to evidence. The word pending protects against a premature payment.","Dropping old messages can lose that request. Summarizing saves space but can change meaning. Store the original and check important fields after each rewrite, especially when one summary becomes the next summary’s input."],"question":"A shorter handoff says “Manager approved T7”. What should the next shift do?","hint":"Compare the decision word with message 63.","answer":"Pause the payment and check the original decision record. Correct the handoff and test that another shortening preserves pending. Silence is also insufficient approval.","trace":"Compare each named field in the saved snapshot with the handoff. An empty list means no differences. Replacing pending with granted changes only approval, so the second check expects that field name.","transfer":"Test the ten required facts after two rounds. Inspect a changed number and recover it from the original evidence."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+Long conversations accumulate redundant tool output, decisions and attempts. A compact representation makes room for future work, but summarization can drop information, alter wording and introduce inaccurate claims. The durable state and source artifacts should remain available independently.
+
+<Term>Compaction</Term> reduces a growing context into a smaller representation plus retained state. Only part of that result is a summary.
+
+## Mechanism
+
+Keep a structured task ledger with objectives, completed items, pending work, constraints, exact artifact IDs and evidence references. Preserve recent unresolved exchanges. Summarize conversational material only when a context threshold is reached. Check critical fields against the authoritative records before constructing the next request.
+
+<Stack
+  title="What a compacted context is made of"
+  layers={[
+    { label: "Summary", value: "lossy prose", note: "Older conversation, condensed. Can omit or distort facts." },
+    { label: "Recent exchanges", value: "verbatim", note: "Unresolved turns are kept as they were." },
+    { label: "Task ledger", value: "exact fields", note: "Objectives, pending work, constraints, artifact IDs, evidence references." },
+    { label: "Durable records", value: "authoritative", note: "Git, the approval table, stored artifacts. Checked before each resume." }
+  ]}
+/>
 
 <KeyIdeas>
 
@@ -59,26 +81,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-Long conversations accumulate redundant tool output, decisions and attempts. A compact representation makes room for future work, but summarization can drop information, alter wording and introduce inaccurate claims. The durable state and source artifacts should remain available independently.
-
-<Term>Compaction</Term> reduces a growing context into a smaller representation plus retained state. Only part of that result is a summary.
-
-## Mechanism
-
-Keep a structured task ledger with objectives, completed items, pending work, constraints, exact artifact IDs and evidence references. Preserve recent unresolved exchanges. Summarize conversational material only when a context threshold is reached. Check critical fields against the authoritative records before constructing the next request.
-
-<Stack
-  title="What a compacted context is made of"
-  layers={[
-    { label: "Summary", value: "lossy prose", note: "Older conversation, condensed. Can omit or distort facts." },
-    { label: "Recent exchanges", value: "verbatim", note: "Unresolved turns are kept as they were." },
-    { label: "Task ledger", value: "exact fields", note: "Objectives, pending work, constraints, artifact IDs, evidence references." },
-    { label: "Durable records", value: "authoritative", note: "Git, the approval table, stored artifacts. Checked before each resume." }
-  ]}
-/>
-
 ## Worked engineering example
 
 Imagine a 20,000-token transcript containing run_id R-7, branch feature/a, a failed test, a pending approval and ten repeated logs. Reduce logs to a reference and a concise fault description. Retain the exact branch and approval state, then verify them against Git and the approval table. A short summary saying “tests mostly pass” would be insufficient to resume the deployment safely.
@@ -94,6 +96,8 @@ If the summary and the environment disagree, the environment wins. Never fill in
 ## Runnable Python fixture
 
 Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+<CodeGuide />
 
 ```python
 def verify_handoff(snapshot, handoff, required_fields):

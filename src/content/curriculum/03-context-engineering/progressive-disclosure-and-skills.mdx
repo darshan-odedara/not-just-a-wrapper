@@ -13,9 +13,21 @@ quiz: [{"question":"Why expose concise metadata first?","options":["Reduce conte
 lab: {"task":"Build a versioned skill registry supporting lazy resource loading.","acceptance":["Show catalog and activated token costs.","Reject unsupported version and unauthorized resource."],"solution":"Store metadata and detail separately, resolve immutable IDs and versions, check policy before loading. Test two available skills, one missing version and one unauthorized skill."}
 references: [{"title":"Effective context engineering for AI agents","url":"https://www.anthropic.com/research/effective-context-engineering-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2025-09-29","verifiedAt":"2026-12-19","status":"verified"},{"title":"Equipping agents with Agent Skills","url":"https://www.anthropic.com/research/equipping-agents-for-the-real-world-with-agent-skills","author":"Anthropic","type":"Primary source","version":"2025-10-16","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P04","P14","P19"]
+start: {"hook":"Why send the whole cookbook when one recipe will do?","scene":"A recipe index gives you a name and a short description. Once you choose a dish, you open its instructions. A model can select instructions the same way.","steps":["Suppose twenty recipes each take 200 tokens. Sending all costs 4,000. Twenty ten-token descriptions and one complete recipe cost 400, plus a second lookup. That saves space but can add waiting time.","Call the bundled instructions a skill. Keep a version number, a list of required resources and an access rule. Check the version and permission again when the full instructions are requested."],"question":"The index offers version 2 but only version 3 is available. Can the program silently load 3?","hint":"What if the new recipe changes the required actions?","answer":"Report the missing version or explicitly choose and validate the new one. The original choice was made from an older description.","trace":"The first check reads only a description. The second looks up search with version 2 after checking the allowed set. Removing search from that set stops the lookup before the detailed instructions are read.","transfer":"Implement a lazy registry. Request a missing or changed version and verify no silent substitution or unauthorized read."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+An agent with hundreds of capabilities faces a context and routing problem. Loading every procedure on each call consumes tokens and introduces irrelevant behavior. Progressive disclosure exposes a minimal catalog and resolves details when the task requires them.
+
+The unit being disclosed is a <Term>skill</Term>: a versioned package of instructions, resources and optional capabilities.
+
+## Mechanism
+
+A registry stores each package's stable ID, version, short description, required capabilities and detailed resource locations. The runtime selects candidates based on the task and permissions, loads relevant resources and validates versions. Scripts or tools need independent policy checks before execution. Remove or refresh loaded detail when it becomes irrelevant.
 
 <KeyIdeas>
 
@@ -58,16 +70,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-An agent with hundreds of capabilities faces a context and routing problem. Loading every procedure on each call consumes tokens and introduces irrelevant behavior. Progressive disclosure exposes a minimal catalog and resolves details when the task requires them.
-
-The unit being disclosed is a <Term>skill</Term>: a versioned package of instructions, resources and optional capabilities.
-
-## Mechanism
-
-A registry stores each package's stable ID, version, short description, required capabilities and detailed resource locations. The runtime selects candidates based on the task and permissions, loads relevant resources and validates versions. Scripts or tools need independent policy checks before execution. Remove or refresh loaded detail when it becomes irrelevant.
-
 ## Worked engineering example
 
 A catalog of 100 skills with 40-token descriptions costs 4,000 tokens; including 1,500 detail tokens per skill would cost 150,000. If a task needs three detailed procedures, the catalog plus detail cost is 8,500 tokens. A narrower discovery step can reduce catalog costs further but may miss relevant items. Measure discovery recall as well as token use.
@@ -87,6 +89,8 @@ A skill may contain faulty or malicious instructions. Trust packages as configur
 ## Runnable Python fixture
 
 Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+<CodeGuide />
 
 ```python
 registry = {
