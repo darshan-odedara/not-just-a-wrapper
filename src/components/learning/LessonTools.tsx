@@ -73,7 +73,7 @@ export default function LessonTools({
       });
   }, [id, version]);
   useEffect(() => {
-    const article = document.querySelector<HTMLElement>('.lesson-main .article');
+    const article = document.querySelector<HTMLElement>('.lesson-main [data-reading]');
     if (!ready || !article) return;
     return observeReading(article, () => {
       void updateRecord(
@@ -223,7 +223,7 @@ export default function LessonTools({
           </p>
         )}
       </section>
-      <section className="figure">
+      <section className="figure" id="engineering-lab">
         <div className="eyebrow">Engineering lab</div>
         <h2 className="section-title mt-1.5">Put it into practice</h2>
         <p className="my-3 text-[15px] leading-relaxed">{lab.task}</p>

@@ -13,7 +13,7 @@ const curriculum = defineCollection({
     level: z.enum(['Foundation', 'Intermediate', 'Advanced']),
     estimatedMinutes: z.number().positive(),
     prerequisites: z.array(z.string()),
-    primerRefs: z.array(z.string()).default([]),
+    primerRefs: z.array(z.string()).min(1),
     start: z.object({
       hook: z.string().min(1),
       scene: z.string().min(1),
@@ -23,7 +23,7 @@ const curriculum = defineCollection({
       answer: z.string().min(1),
       trace: z.string().min(1),
       transfer: z.string().min(1),
-    }).optional(),
+    }),
     objectives: z.array(z.string()).min(2),
     glossary: z
       .array(z.object({ term: z.string().trim().min(1), definition: z.string().trim().min(1) }))

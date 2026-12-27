@@ -34,7 +34,9 @@ export function observeReading(article: HTMLElement, onRead: () => void) {
       event.target.closest('button, input, select, textarea, summary, [role="slider"]');
     if (
       control &&
-      control.closest('[data-lab], .wt-controls, .wt-dots, #simulation, [data-study-tools]')
+      control.closest(
+        '[data-reading] .study-check, [data-lab], .wt-controls, .wt-dots, #simulation, [data-study-tools]',
+      )
     ) {
       finish();
     }

@@ -37,7 +37,7 @@ export default function HeaderTools() {
   useEffect(() => {
     if (open && !index.length) {
       fetch('/primer.json')
-        .then(r => r.json())
+        .then((r) => r.json())
         .then(setPrimer)
         .catch(() => setPrimer([]));
       setError('');
@@ -53,6 +53,7 @@ export default function HeaderTools() {
   const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
   const results = rankResults(index, query);
   const basics = rankResults(primer, query);
+  const firstMatch = basics[0] ?? results[0];
   function toggleTheme() {
     const next = theme === 'dark' ? 'light' : 'dark';
     setTheme(next);
@@ -103,10 +104,18 @@ export default function HeaderTools() {
                 autoFocus
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search 88 lessons, concepts, or IDs (e.g. M01.01)…"
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && firstMatch && !event.nativeEvent.isComposing)
+                    location.assign(firstMatch.url);
+                }}
+                placeholder="Search lessons and basics…"
                 aria-label="Search lessons"
               />
-              <button className="icon-button shrink-0" aria-label="Close search" onClick={closeSearch}>
+              <button
+                className="icon-button shrink-0"
+                aria-label="Close search"
+                onClick={closeSearch}
+              >
                 <X size={15} />
               </button>
             </div>
@@ -124,23 +133,30 @@ export default function HeaderTools() {
               {index.length > 0 && terms.length === 0 && (
                 <p className="muted text-xs py-5 text-center">
                   Type a keyword like <span className="mono">attention</span>,{' '}
-                  <span className="mono">idempotency</span>, or <span className="mono">M06.01</span>.
+                  <span className="mono">idempotency</span>, or <span className="mono">M06.01</span>
+                  .
                 </p>
               )}
               {index.length > 0 &&
                 terms.length > 0 &&
                 (results.length || basics.length ? (
                   <>
-                    {basics.length>0 && <>
-                      <div className="search-count">Primer · Start with the basics</div>
-                      {basics.map(item=><a key={item.url} href={item.url}>
-                        <div className="text-sm font-medium">{item.title}</div>
-                        <ArrowUpRight size={15} className="muted shrink-0" />
-                      </a>)}
-                    </>}
-                    {results.length>0 && <div className="search-count">
-                      {results.length} matching {results.length === 1 ? 'lesson' : 'lessons'}
-                    </div>}
+                    {basics.length > 0 && (
+                      <>
+                        <div className="search-count">Primer · Start with the basics</div>
+                        {basics.map((item) => (
+                          <a key={item.url} href={item.url}>
+                            <div className="text-sm font-medium">{item.title}</div>
+                            <ArrowUpRight size={15} className="muted shrink-0" />
+                          </a>
+                        ))}
+                      </>
+                    )}
+                    {results.length > 0 && (
+                      <div className="search-count">
+                        {results.length} matching {results.length === 1 ? 'lesson' : 'lessons'}
+                      </div>
+                    )}
                     {results.map((item) => (
                       <a key={item.url} href={item.url}>
                         <div className="min-w-0">
@@ -154,7 +170,7 @@ export default function HeaderTools() {
                     ))}
                   </>
                 ) : (
-                  <p className="muted text-sm py-6 text-center">No matching published lessons.</p>
+                  <p className="muted text-sm py-6 text-center">No matching lessons or basics.</p>
                 ))}
             </div>
           </div>

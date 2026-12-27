@@ -1,0 +1,28 @@
+<section class="study-check" aria-label="Share calculator">
+  <label>
+    Answers attempted
+    <input class="w-full" type="range" id="attempts" min="8" max="24" value="10" />
+  </label>
+  <p>The number correct stays at eight. Try twenty attempts.</p>
+  <output class="block mb-3" for="attempts">8 ÷ 10 = 0.8. Multiply by 100 to get 80%.</output>
+  <button type="button" class="button" id="reset-attempts">
+    Reset attempts
+  </button>
+</section>
+<script>
+  const attempts = document.querySelector<HTMLInputElement>('#attempts');
+  if (attempts) {
+    const answer = document.querySelector<HTMLOutputElement>('output[for="attempts"]')!;
+    function update(total: number) {
+      const share = 8 / total;
+      const decimal = Number(share.toFixed(4));
+      const percent = Number((100 * share).toFixed(2));
+      answer.value = `8 ÷ ${total} ${decimal === share ? '=' : '≈'} ${decimal}. Multiply the original share by 100 to get ${percent}%.`;
+    }
+    attempts.addEventListener('input', () => update(attempts.valueAsNumber));
+    document.querySelector('#reset-attempts')!.addEventListener('click', () => {
+      attempts.value = '10';
+      update(10);
+    });
+  }
+</script>

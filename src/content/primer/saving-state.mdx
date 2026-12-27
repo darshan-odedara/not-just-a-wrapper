@@ -12,7 +12,7 @@ source: "https://www.postgresql.org/docs/current/tutorial-transactions.html"
 
 Imagine a conversation open in a program. Its current messages are its **state**. Restart the program and the copy in working memory disappears. Save committed changes in a database file on persistent storage and the next process can read them.
 
-A database table has named columns and rows. A unique key prevents two rows from claiming the same identity. Here is a small local exercise using SQL, a language for working with tables. Read it in order. These statements assume fresh tables in SQLite.
+A database table has named columns and rows. A unique key prevents two rows from claiming the same identity. Here is a small local exercise using SQL, a language for working with tables. Read it in order. These statements assume fresh tables in [SQLite](https://www.sqlite.org/isolation.html).
 
 ```sql
 CREATE TABLE chats (id INTEGER PRIMARY KEY, title TEXT);

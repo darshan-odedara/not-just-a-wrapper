@@ -73,7 +73,7 @@ test('a brief visit leaves Today unchanged and scrolling 30 percent starts readi
   await expect(page.getByText('Your first lesson is ready.')).toBeVisible();
   await openLesson(page);
   const scrollTo = (fraction: number) =>
-    page.locator('.article').evaluate((article, f) => {
+    page.locator('[data-reading]').evaluate((article, f) => {
       const rect = article.getBoundingClientRect();
       window.scrollTo({ top: window.scrollY + rect.top + rect.height * f, behavior: 'instant' });
     }, fraction);
@@ -142,12 +142,12 @@ test('older completions show updates across views until dismissed or completed a
   expect(await stored(page)).toMatchObject({
     status: 'completed',
     completedVersion: 2,
-    dismissedVersion: 3,
+    dismissedVersion: 4,
   });
   await openLesson(page, protocol);
-  await page.getByRole('button', { name: 'Mark version 3 complete' }).click();
+  await page.getByRole('button', { name: 'Mark version 4 complete' }).click();
   await expect(page.getByRole('button', { name: 'Completed, undo' })).toBeVisible();
-  expect(await stored(page, 'D6.01')).toMatchObject({ status: 'completed', completedVersion: 3 });
+  expect(await stored(page, 'D6.01')).toMatchObject({ status: 'completed', completedVersion: 4 });
   await page.goto('/learn/m06/');
   await expect(page.getByRole('status')).toContainText('1 of');
   await expect(page.locator('.update-chip')).toHaveCount(0);
