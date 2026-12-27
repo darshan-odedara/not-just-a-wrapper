@@ -46,6 +46,11 @@ if (root / "dist").is_dir():
         path = root / "dist" / "learn" / module.lower() / slug / "index.html"
         assert path.is_file(), f"Missing route for {identity}"
     print("All 88 generated core lesson routes exist.")
+    for n in range(1, 7):
+        snapshot = root / "dist" / "labs" / f"milestone-{n}.py"
+        result = subprocess.run([sys.executable, "-I", str(snapshot)], capture_output=True, timeout=10)
+        assert result.returncode == 0 and f"help-42-a {n}.".encode() in result.stdout, (snapshot, result.stderr)
+    print("Executed all six cumulative capstone downloads.")
     labs_executed = 0
     for identity, (_, slug) in expected.items():
         lab_path = root / "dist" / "labs" / f"{slug}.py"

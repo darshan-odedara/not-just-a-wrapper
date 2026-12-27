@@ -20,6 +20,15 @@ const milestones = [
     'Publish trace, eval suite, threat model, load test, cost report, ADRs and deployment guide.',
   ],
 ];
+import '../styles/study.css';
+const drills = [
+  'Trace the calculator request. Change one number to text and check that no calculation runs. Try a loop with only one step.',
+  'Follow the answer back to a file and line. Hide one allowed paragraph and recalculate how much required evidence you found.',
+  'Change the proposed quantity after approval. Restart from the saved file. Explain why the changed proposal cannot proceed.',
+  'Check the permitted tool and file together. Change the requested output to an unlisted file and verify that no artifact appears.',
+  'Crash after ticket creation, then lose an acknowledgement. Count tickets and reject a late worker. Try recovery without a reliable lookup.',
+  'Compare the two release reports. Change one severe result, replay the rollback and write down which assumption failed.',
+];
 const arch = [
   'Browser',
   'API / auth',
@@ -37,8 +46,9 @@ const arch = [
     <div class="eyebrow">Cumulative capstone</div>
     <h1 class="page-title">Agent Runtime Engine</h1>
     <p class="muted text-[16.5px] leading-[1.68] max-w-[680px] mb-8">
-      Build a model-agnostic runtime from typed model adapters through durable execution, policy and
-      production evaluation. Use synthetic tasks and fake model providers for repeatable tests.
+      Build a program that can answer a parcel question, request approval and recover if a reply
+      gets lost. Each downloadable starting point includes every earlier exercise. Use Python 3.11
+      or later, with no accounts or paid services.
     </p>
     <div class="card mb-5">
       <div class="eyebrow mb-1">System topology</div>
@@ -70,12 +80,29 @@ const arch = [
         Download agent-runtime.py
       </a>
     </section>
+    <h2 class="section-title">Start at any milestone</h2>
+    <p class="my-4">
+      Download one file. In the{' '}
+      <a class="text-link" href="/primer/running-python/">
+        Python setup example
+      </a>
+      , replace check_sum.py with the downloaded filename. Read the printed checks, then try the
+      change below. These are local simulations. Use the engineering requirements to extend them
+      into a full system.
+    </p>
     <div class="grid-cards !grid-cols-1 md:!grid-cols-2">
       {milestones.map(([title, criteria], i) => (
         <section class="card">
           <span class="eyebrow">Milestone {i + 1}</span>
           <h2 class="section-title mt-2 !text-[19px]">{title}</h2>
-          <p class="mt-2">{criteria}</p>
+          <p class="mt-2">{drills[i]}</p>
+          <a class="button mt-3" href={'/labs/milestone-' + (i + 1) + '.py'} download>
+            Download milestone {i + 1}
+          </a>
+          <details class="study-related">
+            <summary>Engineering requirements</summary>
+            <p>{criteria}</p>
+          </details>
         </section>
       ))}
     </div>
