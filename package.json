@@ -11,6 +11,7 @@
     "check": "astro check && tsc -p worker/tsconfig.json",
     "build:cloudflare": "astro build && vite build --config worker.vite.ts",
     "test": "node --experimental-strip-types --test tests/storage.test.ts tests/quiz.test.ts tests/cases.test.ts tests/search.test.ts tests/explainers.test.ts",
+    "test:curriculum": "python scripts/review-curriculum.py && python scripts/verify-curriculum.py && python public/labs/agent-runtime.py",
     "test:browser": "vite build --config worker.vite.ts && playwright test",
     "lint": "eslint src tests worker cloudflare.config.ts worker.vite.ts astro.config.mjs playwright.config.ts",
     "format": "prettier --write \"src/**/*.{ts,tsx,astro,css}\" \"tests/**/*.ts\" astro.config.mjs playwright.config.ts",

@@ -1,6 +1,8 @@
 # Not Just A Wrapper · Curriculum overhaul
 
-**Implementation plan · Baseline `147d816` · No lessons rewritten yet**
+**Implementation plan · Baseline `147d816` · Version 4 teaching pass implemented**
+
+See the [implementation and review record](reviews/README.md) for coverage, reproducible checks and open review work. The following plan documents the starting state and intended release criteria.
 
 A reader should be able to arrive without knowing what an API, a probability or a model is, make a useful prediction on the first page, and eventually defend the design of a production agent runtime under failure. Keep that final standard fixed. Change the route to it.
 

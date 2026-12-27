@@ -1,0 +1,185 @@
+term,introduction,definition,first literal mention,earlier support
+Parameters,M01.01,Learned numerical weights in a model.,advanced material,P01 P03 P06 P08 P12
+Inference,M01.01,Running fixed weights to produce an output for an input.,worked steps,P01 P03 P06 P08 P12
+Post-training,M01.01,Training stages that adapt a pretrained model's desired behavior.,advanced material,P01 P03 P06 P08 P12
+Vocabulary,M01.02,Finite mapping between token pieces and integer IDs.,advanced material,P04 P05 P09 P13 D1.01
+BPE,M01.02,"Byte-pair encoding, a family of frequent-symbol pair merge methods.",advanced material,P04 P05 P09 P13 D1.01
+Special token,M01.02,Reserved vocabulary item representing a control or boundary.,advanced material,P04 P05 P09 P13 D1.01
+Query,M01.03,Projected vector representing a position's information request.,worked steps,P08 P09 P10 P11 D1.02
+Key,M01.03,Projected vector compared with a query.,worked steps,P08 P09 P10 P11 D1.02
+Value,M01.03,Projected vector mixed into the attention result.,worked steps,P08 P09 P10 P11 D1.02
+Residual connection,M01.03,A path adding a layer input to its transformed output.,advanced material,P08 P09 P10 P11 D1.02
+Logit,M01.04,Unnormalized score for a candidate token.,advanced material,P06 P08 D1.04
+Temperature,M01.04,Positive scaling parameter controlling softmax concentration.,worked steps,P06 P08 D1.04
+EOS,M01.04,Reserved end-of-sequence token.,advanced material,P06 P08 D1.04
+Test-time compute,M01.05,Computation allocated to solving a request during inference.,advanced material,P02 P13 P22 D1.05
+Modality,M01.05,"A type of data such as text, image or audio.",worked steps,P02 P13 P22 D1.05
+Patch,M01.05,A region of an image encoded as an input unit in patch-based architectures.,advanced material,P02 P13 P22 D1.05
+SFT,M01.06,Supervised fine-tuning using target examples.,advanced material,P12 P19 P22 D1.01 D1.05
+LoRA,M01.06,Low-rank adaptation using trainable factor matrices.,advanced material,P12 P19 P22 D1.01 D1.05
+Quantization,M01.06,Representing weights or activations with reduced numerical precision.,advanced material,P12 P19 P22 D1.01 D1.05
+Pareto frontier,M01.06,Candidates where improving one objective requires worsening another.,advanced material,P12 P19 P22 D1.01 D1.05
+KV cache,M02.01,Stored key and value vectors from earlier positions.,advanced material,P02 P11 P20 D1.04 D1.05
+TTFT,M02.01,Time from request initiation until the first output token.,advanced material,P02 P11 P20 D1.04 D1.05
+SSE,M02.02,"Server-sent events, a UTF-8 text event-stream format.",opening,P13 P14 P15 P17 D1.05
+Delta,M02.02,An incremental fragment of output.,worked steps,P13 P14 P15 P17 D1.05
+JSON Schema,M02.03,A declarative vocabulary for JSON shape and constraints.,advanced material,P04 P05 P14 P19 D1.07
+Tool call,M02.03,A model-proposed invocation with arguments.,advanced material,P04 P05 P14 P19 D1.07
+Adapter,M02.04,Boundary mapping an application contract to a provider protocol.,worked steps,P04 P14 P15 D1.07 D1.08
+Capability,M02.04,A supported feature declared by a specific configuration.,advanced material,P04 P14 P15 D1.07 D1.08
+Throughput,M02.05,Completed work or generated tokens per unit time.,advanced material,P02 P17 P20 P22 D1.06
+Continuous batching,M02.05,Scheduling new sequences into an ongoing token-generation batch.,worked steps,P02 P17 P20 P22 D1.06
+Idempotency key,M02.06,An identifier used by a service to recognize repeated operation intents.,advanced material,P14 P15 P17 P18 D5.02
+Cancellation,M02.06,A request to stop local or remote ongoing work.,worked steps,P14 P15 P17 P18 D5.02
+Context engineering,M03.01,Selecting and assembling inference-time information.,advanced material,P01 P04 P19 D1.06 D1.08
+Provenance,M03.01,Recorded origin and identity of information.,advanced material,P01 P04 P19 D1.06 D1.08
+Output contract,M03.02,Explicit shape and semantics an application expects.,advanced material,P04 P14 P19 D2.01
+Provenance,M03.02,Recorded origin and identity of information.,advanced material,P04 P14 P19 D2.01
+Budget allocator,M03.03,Code selecting context blocks within token capacity.,advanced material,P02 P04 P19 D2.01 D1.06
+Provenance,M03.03,Recorded origin and identity of information.,advanced material,P02 P04 P19 D2.01 D1.06
+Compaction,M03.04,Reducing a growing context into a smaller representation plus retained state.,advanced material,P04 P16 D2.03
+Provenance,M03.04,Recorded origin and identity of information.,advanced material,P04 P16 D2.03
+Skill,M03.05,"A versioned package of instructions, resources and optional capabilities.",worked steps,P04 P14 P19 D2.03 D1.08
+Provenance,M03.05,Recorded origin and identity of information.,advanced material,P04 P14 P19 D2.03 D1.08
+Delegation,M03.06,Assigning a bounded task to a separate execution context.,advanced material,P04 P17 P19 D2.01 D2.07
+Provenance,M03.06,Recorded origin and identity of information.,advanced material,P04 P17 P19 D2.01 D2.07
+Cache key,M03.07,A value identifying reusable computation or data under declared equivalence.,advanced material,P14 P16 P19 P22 D1.06 D2.03
+Provenance,M03.07,Recorded origin and identity of information.,advanced material,P14 P16 P19 P22 D1.06 D2.03
+Ablation,M03.08,Experiment that removes or changes one component to estimate its contribution.,advanced material,P02 P06 P22 D2.03 D2.05 D2.09
+Provenance,M03.08,Recorded origin and identity of information.,advanced material,P02 P06 P22 D2.03 D2.05 D2.09
+Embedding,M04.01,A numerical vector learned to represent input features.,worked steps,P09 P10 P11 D1.01
+Provenance,M04.01,Recorded origin and identity of information.,advanced material,P09 P10 P11 D1.01
+Ingestion,M04.02,Transforming source documents into searchable records with provenance.,worked steps,P04 P13 P16 P19 D1.03 D2.01
+Provenance,M04.02,Recorded origin and identity of information.,advanced material,P04 P13 P16 P19 D1.03 D2.01
+Chunk,M04.03,A bounded piece of source material indexed as a retrieval unit.,worked steps,P02 P13 P22 D3.02
+Provenance,M04.03,Recorded origin and identity of information.,advanced material,P02 P13 P22 D3.02
+Inverted index,M04.04,A mapping from indexed terms to matching document postings.,opening,P02 P08 D3.03
+Provenance,M04.04,Recorded origin and identity of information.,advanced material,P02 P08 D3.03
+ANN,M04.05,Approximate nearest neighbor search that trades precision for computational cost.,advanced material,P09 P10 P21 P22 D1.03 D3.03
+Provenance,M04.05,Recorded origin and identity of information.,advanced material,P09 P10 P21 P22 D1.03 D3.03
+RRF,M04.06,"Reciprocal rank fusion, a method of combining ranked result lists.",advanced material,P02 P21 P22 D3.04 D3.05
+Provenance,M04.06,Recorded origin and identity of information.,advanced material,P02 P21 P22 D3.04 D3.05
+RAG,M05.01,"Retrieval-augmented generation, producing output conditioned on external retrieved evidence.",worked steps,P01 P14 P19 D3.06 D2.03
+Provenance,M05.01,Recorded origin and identity of information.,advanced material,P01 P14 P19 D3.06 D2.03
+HyDE,M05.02,Hypothetical document embeddings used as a retrieval representation.,advanced material,P04 P22 D3.01
+Provenance,M05.02,Recorded origin and identity of information.,advanced material,P04 P22 D3.01
+Groundedness,M05.03,Extent to which answer claims are supported by supplied evidence.,advanced material,P04 P14 P19 D3.01 D1.08
+Provenance,M05.03,Recorded origin and identity of information.,advanced material,P04 P14 P19 D3.01 D1.08
+GraphRAG,M05.04,Retrieval-augmented methods that use extracted graph relationships or graph-derived summaries.,advanced material,P16 P21 D3.07 D3.08
+Provenance,M05.04,Recorded origin and identity of information.,advanced material,P16 P21 D3.07 D3.08
+MRR,M05.05,Mean reciprocal rank of the first relevant retrieved item over queries.,advanced material,P02 P07 P22 D3.08 D2.10
+Provenance,M05.05,Recorded origin and identity of information.,advanced material,P02 P07 P22 D3.08 D2.10
+Tool registry,M06.01,A typed list of available capabilities with validators and execution contracts.,worked steps,P04 P05 P14 P17 P19 D1.08 D5.02
+Contract,M06.01,Explicit agreed behavior and message shape between components.,advanced material,P04 P05 P14 P17 P19 D1.08 D5.02
+Protocol,M06.02,"Agreed message syntax, semantics and behavior between interacting parties.",worked steps,P13 P14 P15 D1.07
+Contract,M06.02,Explicit agreed behavior and message shape between components.,advanced material,P13 P14 P15 D1.07
+MCP,M06.03,"Model Context Protocol, a standardized interface between applications and context/tool servers.",worked steps,P14 P19 D6.01 D5.03
+Contract,M06.03,Explicit agreed behavior and message shape between components.,advanced material,P14 P19 D6.01 D5.03
+Streamable HTTP,M06.04,MCP transport binding using HTTP requests and JSON or request-scoped SSE responses.,advanced material,P14 P15 P17 D6.02
+Contract,M06.04,Explicit agreed behavior and message shape between components.,advanced material,P14 P15 P17 D6.02
+Capability declaration,M06.05,Structured metadata advertising a supported feature under a protocol revision.,advanced material,P04 P14 P19 D6.02
+Contract,M06.05,Explicit agreed behavior and message shape between components.,advanced material,P04 P14 P19 D6.02
+OAuth,M06.06,A delegated authorization framework for limited access to protected resources.,advanced material,P14 P19 D6.01
+Contract,M06.06,Explicit agreed behavior and message shape between components.,advanced material,P14 P19 D6.01
+Confused deputy,M06.07,A privileged service induced to use its authority on behalf of an unauthorized actor.,advanced material,P14 P19 D6.05 D6.04
+Contract,M06.07,Explicit agreed behavior and message shape between components.,advanced material,P14 P19 D6.05 D6.04
+A2A,M06.08,Agent2Agent protocol for interoperable agent task exchange.,advanced material,P14 P15 P16 D6.01 D6.05
+Contract,M06.08,Explicit agreed behavior and message shape between components.,advanced material,P14 P15 P16 D6.01 D6.05
+Webhook,M06.09,An external event notification delivered to an application endpoint.,advanced material,P14 P17 P18 P19 D6.05 D5.03
+Contract,M06.09,Explicit agreed behavior and message shape between components.,advanced material,P14 P17 P18 P19 D6.05 D5.03
+DOM,M06.10,"Document Object Model, structured representation of a webpage.",advanced material,P14 P19 P20 D5.03
+Contract,M06.10,Explicit agreed behavior and message shape between components.,advanced material,P14 P19 P20 D5.03
+Contract test,M06.11,An automated check of behavior across an integration boundary.,advanced material,P04 P14 D6.02 D6.07
+Contract,M06.11,Explicit agreed behavior and message shape between components.,advanced material,P04 P14 D6.02 D6.07
+Agent,M07.01,A runtime pattern in which a model chooses actions dynamically under host constraints.,worked steps,P01 P03 P19 D5.03 D2.03
+Invariant,M07.01,A required property that must hold across valid state transitions.,advanced material,P01 P03 P19 D5.03 D2.03
+Agent loop,M07.02,A bounded feedback cycle between model proposals and environment observations.,advanced material,P03 P04 P18 D4.01 D1.08
+Invariant,M07.02,A required property that must hold across valid state transitions.,advanced material,P03 P04 P18 D4.01 D1.08
+Join,M07.03,A transition combining outcomes from multiple branches.,worked steps,P03 P17 P21 D4.01
+Invariant,M07.03,A required property that must hold across valid state transitions.,advanced material,P03 P17 P21 D4.01
+Plan,M07.04,A proposed sequence of actions that may be revised using evidence.,worked steps,P07 P21 P22 D4.02
+Invariant,M07.04,A required property that must hold across valid state transitions.,advanced material,P07 P21 P22 D4.02
+State machine,M08.01,Named states and allowed event-driven transitions.,worked steps,P03 P16 P21 D4.03
+Invariant,M08.01,A required property that must hold across valid state transitions.,advanced material,P03 P16 P21 D4.03
+Supervisor,M08.02,A coordinator that assigns tasks and merges worker results.,advanced material,P07 P17 P19 D4.05 D2.08
+Invariant,M08.02,A required property that must hold across valid state transitions.,advanced material,P07 P17 P19 D4.05 D2.08
+Approval,M08.03,"A decision bound to the exact proposed action, actor and validity scope.",opening,P16 P18 P19 D4.05 D6.05
+Invariant,M08.03,A required property that must hold across valid state transitions.,advanced material,P16 P18 P19 D4.05 D6.05
+Idempotency,M08.04,Repeated delivery of the same logical operation has the intended single effect under a service contract.,advanced material,P16 P17 P18 D4.05 D6.08
+Invariant,M08.04,A required property that must hold across valid state transitions.,advanced material,P16 P17 P18 D4.05 D6.08
+Execution framework,M08.05,A library/runtime exposing abstractions to implement agent or workflow behavior.,advanced material,P05 P16 P20 D4.02 D4.05
+Invariant,M08.05,A required property that must hold across valid state transitions.,advanced material,P05 P16 P20 D4.02 D4.05
+Conversation lineage,M09.01,Parent relationships among message versions and branches.,advanced material,P04 P16 P21 D2.01 D4.05
+Invariant,M09.01,A required property that must hold across valid state transitions.,advanced material,P04 P16 P21 D2.01 D4.05
+Agent memory,M09.02,Persistent or working information made available to later tasks through controlled retrieval.,advanced material,P04 P16 P19 D2.04 D2.05
+Invariant,M09.02,A required property that must hold across valid state transitions.,advanced material,P04 P16 P19 D2.04 D2.05
+Activity,M09.03,An externally executed operation whose result is recorded by a workflow engine.,advanced material,P16 P17 P18 D4.08
+Invariant,M09.03,A required property that must hold across valid state transitions.,advanced material,P16 P17 P18 D4.08
+Consolidation,M09.04,Deriving durable summaries or facts from prior records while retaining linkable provenance.,worked steps,P04 P16 P19 D2.06
+Invariant,M09.04,A required property that must hold across valid state transitions.,advanced material,P04 P16 P19 D2.06
+Optimistic concurrency,M09.05,Update conditioned on the previously read version matching current state.,advanced material,P16 P18 P21 D7.03 D4.05
+Invariant,M09.05,A required property that must hold across valid state transitions.,advanced material,P16 P18 P21 D7.03 D4.05
+Agent harness,M10.01,The runtime environment and control logic around model calls and tools.,advanced material,P03 P04 P16 P19 D4.02 D5.03 D2.04
+Invariant,M10.01,A required property that must hold across valid state transitions.,advanced material,P03 P04 P16 P19 D4.02 D5.03 D2.04
+Sandbox,M10.02,Enforced limits on an execution environment's resources and access.,worked steps,P19 P20 D5.01 D6.06
+Invariant,M10.02,A required property that must hold across valid state transitions.,advanced material,P19 P20 D5.01 D6.06
+Repository map,M10.03,"A compact index of files, symbols and relationships used to guide repository navigation.",advanced material,P04 P20 D5.04 D6.09
+Invariant,M10.03,A required property that must hold across valid state transitions.,advanced material,P04 P20 D5.04 D6.09
+Checkpoint,M10.04,Persisted state that enables a later session or worker to resume work.,worked steps,P16 P18 P20 D5.01 D2.05
+Invariant,M10.04,A required property that must hold across valid state transitions.,advanced material,P16 P18 P20 D5.01 D2.05
+Policy decision,M10.05,Trusted determination whether a particular identity may execute an exact requested action.,advanced material,P03 P19 D5.01 D6.05
+Invariant,M10.05,A required property that must hold across valid state transitions.,advanced material,P03 P19 D5.01 D6.05
+Artifact,M10.06,A versioned or immutable output object with identity and metadata.,worked steps,P13 P15 P16 P19 D5.01 D1.07
+Invariant,M10.06,A required property that must hold across valid state transitions.,advanced material,P13 P15 P16 P19 D5.01 D1.07
+Lease,M10.07,Time-bounded ownership of work that a worker must renew or relinquish.,worked steps,P16 P17 P18 D5.01 D4.08
+Invariant,M10.07,A required property that must hold across valid state transitions.,advanced material,P16 P17 P18 D5.01 D4.08
+Source trace,M10.08,A documented execution path through actual versioned code and runtime events.,advanced material,P05 P20 P21 D5.01 D5.05
+Invariant,M10.08,A required property that must hold across valid state transitions.,advanced material,P05 P20 P21 D5.01 D5.05
+Agent-computer interface,M10.09,Tool contracts through which an agent observes and acts on an execution environment.,worked steps,P04 P20 P22 D5.05 D5.07
+Invariant,M10.09,A required property that must hold across valid state transitions.,advanced material,P04 P20 P22 D5.05 D5.07
+Backpressure,M11.01,A mechanism that limits incoming work to the ability of consumers to process it.,advanced material,P05 P17 D1.07
+Fixture,M11.01,Controlled input and environment for repeatable testing.,advanced material,P05 P17 D1.07
+Control plane,M11.02,"Services coordinating work, policy, routing and state rather than performing each job's computation.",advanced material,P16 P17 P18 D5.09 D7.01
+Fixture,M11.02,Controlled input and environment for repeatable testing.,advanced material,P16 P17 P18 D5.09 D7.01
+Model gateway,M11.03,"A service routing model requests through policy, provider adapters and capacity controls.",advanced material,P14 P17 P19 D5.02 D7.02
+Fixture,M11.03,Controlled input and environment for repeatable testing.,advanced material,P14 P17 P19 D5.02 D7.02
+Deployment,M11.04,Versioned runtime configuration and execution resources running a workload.,advanced material,P17 P19 P20 D5.04 D7.02
+Fixture,M11.04,Controlled input and environment for repeatable testing.,advanced material,P17 P19 P20 D5.04 D7.02
+Tenant isolation,M11.05,Preventing one organization's data or resource access from crossing into another scope.,advanced material,P16 P19 P20 D7.02 D5.07
+Fixture,M11.05,Controlled input and environment for repeatable testing.,advanced material,P16 P19 P20 D7.02 D5.07
+Grader,M12.01,A test or assessment that maps an observed outcome to an evaluation result.,worked steps,P04 P06 P22 D4.02 D3.10
+Fixture,M12.01,Controlled input and environment for repeatable testing.,advanced material,P04 P06 P22 D4.02 D3.10
+Confidence interval,M12.02,A range produced by a statistical procedure with specified repeated-sampling coverage under its assumptions.,advanced material,P02 P06 P07 P22 D8.01
+Fixture,M12.02,Controlled input and environment for repeatable testing.,advanced material,P02 P06 P07 P22 D8.01
+Rubric,M12.03,Explicit grading dimensions and criteria used to judge responses.,worked steps,P06 P22 D8.01 D8.02
+Fixture,M12.03,Controlled input and environment for repeatable testing.,advanced material,P06 P22 D8.01 D8.02
+Trajectory,M12.04,"Observed sequence of model requests, tool proposals, actions, results and state changes.",worked steps,P16 P19 P22 D8.01 D5.08
+Fixture,M12.04,Controlled input and environment for repeatable testing.,advanced material,P16 P19 P22 D8.01 D5.08
+Benchmark,M12.05,"Versioned tasks, environments and graders enabling repeated comparative evaluation.",worked steps,P05 P20 P22 D8.04 D8.02
+Fixture,M12.05,Controlled input and environment for repeatable testing.,advanced material,P05 P20 P22 D8.04 D8.02
+Canary,M12.06,Limited exposure of a candidate release to observe real-world behavior before broader rollout.,advanced material,P02 P07 P22 D8.05
+Fixture,M12.06,Controlled input and environment for repeatable testing.,advanced material,P02 P07 P22 D8.05
+Paired comparison,M12.07,An experiment applying two configurations to the same task units.,advanced material,P02 P07 P22 D8.02 D8.05
+Fixture,M12.07,Controlled input and environment for repeatable testing.,advanced material,P02 P07 P22 D8.02 D8.05
+Span,M13.01,"A timed operation within a trace with attributes, status and relationships.",worked steps,P04 P15 P19 D5.08 D7.02
+Fixture,M13.01,Controlled input and environment for repeatable testing.,advanced material,P04 P15 P19 D5.08 D7.02
+TTFT,M13.02,Time from request initiation until first generated token arrives.,advanced material,P02 P17 P22 D7.05 D8.06
+Fixture,M13.02,Controlled input and environment for repeatable testing.,advanced material,P02 P17 P22 D7.05 D8.06
+SLO,M13.03,A target value of a measurable service-level indicator over a defined window.,advanced material,P02 P17 P18 P22 D7.02 D8.06
+Fixture,M13.03,Controlled input and environment for repeatable testing.,advanced material,P02 P17 P18 P22 D7.02 D8.06
+Canary rollout,M13.04,Progressive deployment to a small traffic subset with monitored criteria.,advanced material,P19 P20 P22 D8.05 D7.09
+Fixture,M13.04,Controlled input and environment for repeatable testing.,advanced material,P19 P20 P22 D8.05 D7.09
+Prompt injection,M14.01,Untrusted content attempting to change a model-driven system's intended behavior.,worked steps,P01 P14 P19 D6.06 D5.07
+Fixture,M14.01,Controlled input and environment for repeatable testing.,advanced material,P01 P14 P19 D6.06 D5.07
+Least privilege,M14.02,Grant only the access required for a specific identity and task.,advanced material,P16 P19 P20 D5.04 D7.07
+Fixture,M14.02,Controlled input and environment for repeatable testing.,advanced material,P16 P19 P20 D5.04 D7.07
+Risk tier,M14.03,Classification of an action or use case based on potential impact and controls.,advanced material,P16 P19 P22 D4.07 D8.07
+Fixture,M14.03,Controlled input and environment for repeatable testing.,advanced material,P16 P19 P22 D4.07 D8.07
+Trust boundary,M14.04,A point where data crosses between domains with different authority or trust assumptions.,worked steps,P18 P19 P21 D8.07 D8.08
+Fixture,M14.04,Controlled input and environment for repeatable testing.,advanced material,P18 P19 P21 D8.07 D8.08
+Architecture decision record,M15.01,"A concise record of a consequential decision, context, alternatives and evidence.",advanced material,P03 P19 P22 D8.04 D5.01 D8.07
+Fixture,M15.01,Controlled input and environment for repeatable testing.,advanced material,P03 P19 P22 D8.04 D5.01 D8.07
+Failure domain,M15.02,A set of components that may fail together or share a common dependency.,advanced material,P02 P17 P20 P22 D4.10 D7.06 D7.09
+Fixture,M15.02,Controlled input and environment for repeatable testing.,advanced material,P02 P17 P20 P22 D4.10 D7.06 D7.09
+Production readiness,M15.03,"Evidence that a system meets its functional, operational and governance acceptance criteria.",advanced material,P16 P18 P19 P20 P22 M15.X01 D7.10 D8.09 D5.09
+Fixture,M15.03,Controlled input and environment for repeatable testing.,advanced material,P16 P18 P19 P20 P22 M15.X01 D7.10 D8.09 D5.09
