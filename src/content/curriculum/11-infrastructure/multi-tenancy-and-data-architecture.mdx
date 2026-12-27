@@ -13,9 +13,21 @@ quiz: [{"question":"Where must tenant scope apply?","options":["State, retrieval
 lab: {"task":"Test cross-tenant access denial and deletion cascade in a synthetic database.","acceptance":["Prove unauthorized rows, artifact URLs and retrieval records are unavailable."],"solution":"Use composite tenant/resource keys and RLS policies with scoped roles, plus integration tests covering reads, writes and deletion."}
 references: [{"title":"Row Security Policies","url":"https://www.postgresql.org/docs/19/ddl-rowsecurity.html","author":"PostgreSQL","type":"Primary source","version":"19","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P16","P19","P20"]
+start: {"hook":"Why can two shops both own receipt 42?","scene":"A shared filing service hosts shops A and B. Each shop numbers its own receipts. Looking up 42 alone risks opening another shop’s order.","steps":["Each organization is a tenant. Combine the verified tenant with the local receipt number whenever identifying the record. Check the person’s permissions within that tenant too.","Follow the same restriction through database rows, download links, saved answers and search results. Testing only the main page can miss an alternate path to the same information."],"question":"The database is correctly scoped but the saved reply uses only 42 as its key. What happens when B asks after A?","hint":"Which layer can answer without reading the database?","answer":"The cache could return A’s reply before the database check runs. Scope saved replies to all required permissions and test requests in both orders.","trace":"Storing alpha under (A,42) and beta under (B,42) keeps two entries. C has neither, so its lookup returns None. This isolates shop keys but does not implement per-user permissions.","transfer":"Demonstrate consistent denial at all three surfaces, a deletion cascade and capacity isolation during a burst."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+<Term>Tenant isolation</Term> prevents one organization's data or resource access from crossing into another scope.
+
+Data architecture must scope runs, messages, artifacts, indexes, cache keys and usage to authenticated tenants. Database row-level security can enforce allowed rows using access policies; application-level checks and separate credentials complement it. Object storage references require authorization before retrieval.
+
+## Mechanism and worked example
+
+A request authenticated for tenant A tries to read run B-123 belonging to B. The database policy checks tenant_id using a trusted identity mapping and returns no unauthorized row. A vector search must also restrict candidates and cache by tenant. Administrative bypass roles and connection pooling require special consideration.
 
 <KeyIdeas>
 
@@ -58,16 +70,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-<Term>Tenant isolation</Term> prevents one organization's data or resource access from crossing into another scope.
-
-Data architecture must scope runs, messages, artifacts, indexes, cache keys and usage to authenticated tenants. Database row-level security can enforce allowed rows using access policies; application-level checks and separate credentials complement it. Object storage references require authorization before retrieval.
-
-## Mechanism and worked example
-
-A request authenticated for tenant A tries to read run B-123 belonging to B. The database policy checks tenant_id using a trusted identity mapping and returns no unauthorized row. A vector search must also restrict candidates and cache by tenant. Administrative bypass roles and connection pooling require special consideration.
-
 ## Failure modes and production relevance
 
 Use tenant-scoped unique constraints and quotas to reduce noisy-neighbor effects. Encrypt where required, minimize sensitive records and implement retention/deletion across relational rows, embeddings, artifacts and cache. Verify isolated reads and writes in tests.
@@ -95,6 +97,8 @@ Isolation also concerns capacity. With ten worker slots and a per-tenant ceiling
 ## Prevent colliding IDs across tenants
 
 Include tenant scope in cache keys and enforce per-tenant slot caps. The <Term>fixture</Term> stores document 42 for two tenants and checks that each reads only its own copy.
+
+<CodeGuide />
 
 ```python
 cache = {}

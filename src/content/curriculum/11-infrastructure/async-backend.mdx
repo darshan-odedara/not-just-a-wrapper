@@ -13,9 +13,21 @@ quiz: [{"question":"What does await permit?","options":["Cooperative scheduling 
 lab: {"task":"Implement bounded concurrent requests and cancellation tests.","acceptance":["Assert active work never exceeds the configured limit and cleanup happens on cancellation."],"solution":"Use asyncio.TaskGroup, a semaphore and asyncio.timeout around fake I/O; inject a failure and verify sibling cancellation and resource cleanup."}
 references: [{"title":"Coroutines and tasks","url":"https://docs.python.org/3/library/asyncio-task.html","author":"Python","type":"Primary source","version":"3.15.3","verifiedAt":"2026-12-19","status":"verified"},{"title":"Resource constraints","url":"https://docs.docker.com/engine/containers/resource_constraints/","author":"Docker","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P05","P17"]
+start: {"hook":"How can one program keep three people waiting less?","scene":"Three jobs each wait one second for a reply. Waiting for each in turn takes three seconds. Let two start together and the third can finish around second two.","steps":["An asynchronous program can pause a job during a wait. An event loop schedules other ready jobs. A blocking call that holds the loop prevents everyone else from making progress, even when their replies have arrived.","Limit the number of active jobs. Picture two entry passes. A waiting job borrows a pass on entry and must return it on success, failure or cancellation. The programming tool for this limit is a semaphore."],"question":"One of the first two jobs is cancelled while waiting. What could leave the third job stuck?","hint":"Follow the entry passes on the error path.","answer":"If cancelled jobs leak passes, the pool can shrink to zero. Release on every exit path and test that active work returns to zero.","trace":"Ten tasks compete for two slots. Count active on entry and update peak. The finally block subtracts one even when work stops early. The last assertion checks both the highest count and cleanup.","transfer":"Measure peak active work. Cancel a request mid-run, verify cleanup and prove the concurrency limit holds during failures."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+<Term>Backpressure</Term> is a mechanism that limits incoming work to the ability of consumers to process it.
+
+An asynchronous Python event loop schedules coroutines that cooperatively yield at await points. I/O waits can overlap; CPU-heavy or blocking synchronous operations can stall other coroutines. A FastAPI handler can await model API and database operations without dedicating one blocking thread per request. Use bounded concurrency instead of launching an unbounded task per item.
+
+## Mechanism and worked example
+
+Ten requests each wait 200 ms. Sequential processing takes roughly 2 s. A concurrency limit of 2 produces five waves and takes roughly 1 s in a synthetic no-overhead setting. A limit of ten takes 200 ms, but may exceed upstream capacity. Use a semaphore or bounded queue and enforce deadlines.
 
 <KeyIdeas>
 
@@ -54,16 +66,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-<Term>Backpressure</Term> is a mechanism that limits incoming work to the ability of consumers to process it.
-
-An asynchronous Python event loop schedules coroutines that cooperatively yield at await points. I/O waits can overlap; CPU-heavy or blocking synchronous operations can stall other coroutines. A FastAPI handler can await model API and database operations without dedicating one blocking thread per request. Use bounded concurrency instead of launching an unbounded task per item.
-
-## Mechanism and worked example
-
-Ten requests each wait 200 ms. Sequential processing takes roughly 2 s. A concurrency limit of 2 produces five waves and takes roughly 1 s in a synthetic no-overhead setting. A limit of ten takes 200 ms, but may exceed upstream capacity. Use a semaphore or bounded queue and enforce deadlines.
-
 ## Failure modes and production relevance
 
 Cancel child tasks when parent scope ends, handle task exceptions, and isolate CPU work appropriately. Measure event-loop lag, pending tasks and queue age. Apply admission decisions before accepting excess work.
@@ -73,6 +75,8 @@ Cancel child tasks when parent scope ends, handle task exceptions, and isolate C
 Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the <Term>fixture</Term>.
 
 It replaces real I/O with a 10 ms sleep, so the check that no more than two requests are ever active is repeatable.
+
+<CodeGuide />
 
 ```python
 import asyncio
