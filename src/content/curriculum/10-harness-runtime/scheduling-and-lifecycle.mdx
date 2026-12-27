@@ -13,9 +13,25 @@ quiz: [{"question":"What does lease expiry permit?","options":["Another worker t
 lab: {"task":"Implement a worker lease and cancellation with fault injection.","acceptance":["Reject stale commits and prevent duplicate logical effects."],"solution":"Persist ownership epoch and expiry, update only matching epoch, renew heartbeat and test a simulated crash/reclaim."}
 references: [{"title":"Temporal Workflow","url":"https://docs.temporal.io/workflows","author":"Temporal","type":"Primary source","version":"Rolling documentation","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P16","P17","P18"]
+start: {"hook":"Can yesterday’s worker overwrite today’s result?","scene":"Worker A gets a job card for five ticks. At tick six the scheduler gives the job to B. A wakes up at tick seven and tries to save its answer.","steps":["A lease is a time-limited claim on work. Use one authoritative clock. Number each new ownership period, so A holds number 1 and B holds number 2. A delayed worker may still believe its card is current.","At the storage boundary require the current owner and number before accepting a write. This check is called fencing. An outside service also needs protection if an old worker can still send actions there."],"question":"A gets the job again after B. Can its first answer now pass an owner-name check?","hint":"Compare the two cards bearing A’s name.","answer":"The name matches, but the old number must fail. A new lease for A might be number 3. Only that current claim should allow a commit.","trace":"Each acquisition increments the epoch, a name for the ownership number. After B takes over, A with the first epoch fails and B with the second passes. The fixture assumes expiry was already established.","transfer":"Expire a lease during a write and cancel a waiting run. Prove the outdated worker cannot commit and the logical result is unique."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+A <Term>lease</Term> is time-bounded ownership of work that a worker must renew or relinquish.
+
+A scheduler manages queued, running, waiting, succeeded, failed and cancelled runs. Workers lease tasks and heartbeat while active. A fencing token identifies the current ownership generation, helping prevent stale workers from committing after lease expiry.
+
+## Mechanism and worked example
+
+Worker A leases task T at epoch 1 and crashes. The lease expires; B acquires epoch 2. If A returns and attempts to write using epoch 1, the store rejects its stale fencing token. External systems without fencing require idempotency or reconciliation. Cancellation stops new work and triggers cleanup.
+
+<Callout kind="pitfall" title="The lease is only as good as the write check">
+A lease decides who should run the work, but only the resource receiving the write can enforce it. If the store does not compare the fencing token, a stale worker's commit lands.
+</Callout>
 
 <KeyIdeas>
 
@@ -61,20 +77,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-A <Term>lease</Term> is time-bounded ownership of work that a worker must renew or relinquish.
-
-A scheduler manages queued, running, waiting, succeeded, failed and cancelled runs. Workers lease tasks and heartbeat while active. A fencing token identifies the current ownership generation, helping prevent stale workers from committing after lease expiry.
-
-## Mechanism and worked example
-
-Worker A leases task T at epoch 1 and crashes. The lease expires; B acquires epoch 2. If A returns and attempts to write using epoch 1, the store rejects its stale fencing token. External systems without fencing require idempotency or reconciliation. Cancellation stops new work and triggers cleanup.
-
-<Callout kind="pitfall" title="The lease is only as good as the write check">
-A lease decides who should run the work, but only the resource receiving the write can enforce it. If the store does not compare the fencing token, a stale worker's commit lands.
-</Callout>
-
 ## Failure modes and production relevance
 
 Queue age, resource limits, model cost and fairness influence admission. Use bounded concurrency and explicit terminal states. Ensure cleanup does not remove shared artifacts, and test lease expiration, duplicate delivery and cancellation races.
@@ -82,6 +84,8 @@ Queue age, resource limits, model cost and fairness influence admission. Use bou
 ## Runnable Python fixture
 
 Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+<CodeGuide />
 
 ```python
 class Lease:

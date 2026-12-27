@@ -13,9 +13,21 @@ quiz: [{"question":"What does a harness provide?","options":["Execution, policy,
 lab: {"task":"Define interfaces and build a minimal runtime skeleton.","acceptance":["Wire fake model, registry, permission policy, event log and terminal checks."],"solution":"Implement dependency-injected adapters and a run state machine, then test an end-to-end calculator request and denial case."}
 references: [{"title":"Harness engineering","url":"https://openai.com/index/harness-engineering/","author":"OpenAI","type":"Primary source","version":"2026-02-11","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P03","P04","P16","P19"]
+start: {"hook":"If a model says “file updated”, what would convince you?","scene":"A writer proposes replacing one line. A reviewer checks permission, an editor makes the change and a reader opens the saved file. These jobs need distinct evidence.","steps":["The software around a model that coordinates these responsibilities is a harness. It supplies context, checks proposed actions, runs approved work and records results. A model can suggest a change without ever touching a file.","Before running, inspect the target and permission. Afterwards read the new contents and run a focused check. Record both the command result and what you actually observed."],"question":"The editor reports success but the file still contains the old line. Which result should the user see?","hint":"Compare the requested effect with the saved state.","answer":"Report that the change could not be verified. Check the selected folder, write result and any competing edit before trying again.","trace":"The denied call leaves the execution counter at zero. The allowed call increments it, but the fake editor only says ok. Reading old from the workspace leads to unverified_effect.","transfer":"Wire a minimal runtime with a fake model. Remove one permission and show the denial, audit event and terminal response."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+An <Term>agent harness</Term> is the runtime environment and control logic around model calls and tools.
+
+The harness turns a probabilistic model's responses into controlled application execution. It contains model adapters, context assembly, loop, tool registry, permission policy, execution environment, state, event stream, artifacts and evaluation. Workflow definitions describe task-level paths; the harness supplies their execution primitives.
+
+## Mechanism and worked example
+
+For a repository repair task, an API creates a run. The runtime loads scoped context and invokes the model. A tool proposal to patch a file is validated and authorized; the sandbox executes it, state and diff are persisted, tests run, and the model receives observed results. A final answer is accepted only after the configured verification.
 
 <KeyIdeas>
 
@@ -61,16 +73,6 @@ status: "draft"
     { title: "Loop, or accept the final answer", text: "Observed results go back into context for the next model call. A final answer completes the run only after task-specific acceptance checks pass.", nodes: ["verify", "context", "done"], edges: ["verify>context", "verify>done"] }
   ]}
 />
-
-## Intuition and definitions
-
-An <Term>agent harness</Term> is the runtime environment and control logic around model calls and tools.
-
-The harness turns a probabilistic model's responses into controlled application execution. It contains model adapters, context assembly, loop, tool registry, permission policy, execution environment, state, event stream, artifacts and evaluation. Workflow definitions describe task-level paths; the harness supplies their execution primitives.
-
-## Mechanism and worked example
-
-For a repository repair task, an API creates a run. The runtime loads scoped context and invokes the model. A tool proposal to patch a file is validated and authorized; the sandbox executes it, state and diff are persisted, tests run, and the model receives observed results. A final answer is accepted only after the configured verification.
 
 ## Failure modes and production relevance
 
@@ -125,6 +127,8 @@ Repeat with a policy denial. The executor’s call count must stay at zero. This
 ## Verify policy and effects independently
 
 Check executor call counts on denial and reread workspace state so a lying tool cannot pass.
+
+<CodeGuide />
 
 ```python
 def execute(policy_ok, executor, workspace, expected):

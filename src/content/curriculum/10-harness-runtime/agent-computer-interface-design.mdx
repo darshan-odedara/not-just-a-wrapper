@@ -13,9 +13,29 @@ quiz: [{"question":"What characterizes a useful tool contract?","options":["Clea
 lab: {"task":"Benchmark two editing interfaces on identical synthetic tasks.","acceptance":["Report success, invalid proposals, tool calls and total tokens."],"solution":"Implement bounded fake shell and structured patch interfaces with common fixtures; inject stale context and compare outcomes."}
 references: [{"title":"SWE-agent","url":"https://arxiv.org/abs/2405.15793v3","author":"Yang et al.","type":"Primary source","version":"v3","verifiedAt":"2026-12-19","status":"verified","publishedAt":"6 May 2024"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P04","P20","P22"]
+start: {"hook":"Which “return ok” should the editor change?","scene":"The same line appears twice. A request says “replace return ok with return done”. A helpful editor should surface the ambiguity before changing either line.","steps":["An agent-computer interface defines what an agent can ask a tool to do and what feedback it gets. A structured edit form can require a revision, expected text and replacement. The tool can return matching line numbers and a reason for refusal.","Give the agent enough information to narrow the edit. Read the updated difference and run a check before counting the task as solved. Track retries and mistakes alongside success."],"question":"The target was unique when proposed but the file changed before submission. What should the tool do?","hint":"Which revision was actually approved?","answer":"Reject the stale request and show the current revision. Re-read the relevant lines and make a new proposal. A coincidental match may now have a different purpose.","trace":"The first text has matches on lines 1 and 3. The refusal leaves revision 3 unchanged. The second text has only one matching return, so applying the edit advances the revision to 4.","transfer":"Benchmark two designs on identical tasks. Compare success, invalid proposals, calls, token use and unintended changes under equal permissions."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+An <Term>agent-computer interface</Term> is the set of tool contracts through which an agent observes and acts on an execution environment.
+
+Agent-computer interfaces determine which actions are expressible and how feedback reaches a model. Broad shell interfaces are flexible but can create large output and unstable commands. Structured tools make operations clear, bounded and easier to validate. Good designs expose task-relevant affordances and actionable failures.
+
+## Mechanism and worked example
+
+Compare two editing tools on a repository task: shell commands manipulating lines versus a patch operation with path, expected text and replacement. The patch tool can reject stale context with an explicit error, while a broad command may partially modify state before failing. Measure success, invalid actions, retries and token overhead.
+
+<Compare
+  title="Two ways to let an agent edit a file"
+  columns={[
+    { title: "Shell line edits", points: ["Flexible: any command is expressible", "Can produce large output and unstable commands", "May partially modify state before failing"], verdict: "Expressive, hard to validate", tone: "bad" },
+    { title: "Structured patch", points: ["Path, expected text and replacement", "Rejects stale context with an explicit error", "Clear, bounded operations"], verdict: "Easier to validate and recover from", tone: "good" }
+  ]}
+/>
 
 <KeyIdeas>
 
@@ -57,24 +77,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-An <Term>agent-computer interface</Term> is the set of tool contracts through which an agent observes and acts on an execution environment.
-
-Agent-computer interfaces determine which actions are expressible and how feedback reaches a model. Broad shell interfaces are flexible but can create large output and unstable commands. Structured tools make operations clear, bounded and easier to validate. Good designs expose task-relevant affordances and actionable failures.
-
-## Mechanism and worked example
-
-Compare two editing tools on a repository task: shell commands manipulating lines versus a patch operation with path, expected text and replacement. The patch tool can reject stale context with an explicit error, while a broad command may partially modify state before failing. Measure success, invalid actions, retries and token overhead.
-
-<Compare
-  title="Two ways to let an agent edit a file"
-  columns={[
-    { title: "Shell line edits", points: ["Flexible: any command is expressible", "Can produce large output and unstable commands", "May partially modify state before failing"], verdict: "Expressive, hard to validate", tone: "bad" },
-    { title: "Structured patch", points: ["Path, expected text and replacement", "Rejects stale context with an explicit error", "Clear, bounded operations"], verdict: "Easier to validate and recover from", tone: "good" }
-  ]}
-/>
-
 ## Failure modes and production relevance
 
 Use stable references, clear parameter constraints, separate read and write capabilities and cap outputs. Return enough context to recover from errors without sending huge files. Enforce permissions independently and benchmark interfaces under identical tasks.
@@ -102,6 +104,8 @@ An actionable error states what failed and which observation can resolve it. Cap
 ## Reject ambiguous patches explicitly
 
 Return line locations and the current revision when a target snippet matches more than once.
+
+<CodeGuide />
 
 ```python
 def apply_patch(text, revision, old, new, expected_matches=1):

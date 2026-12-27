@@ -13,9 +13,21 @@ quiz: [{"question":"What is a safe default when required authorization is missin
 lab: {"task":"Implement a policy engine for read/write/network actions.","acceptance":["Deny absent scopes, cross-tenant resources and unapproved effects."],"solution":"Evaluate typed action records against a scoped allowlist, check approval hash where required and use a fake executor to assert denials."}
 references: [{"title":"Harness engineering","url":"https://openai.com/index/harness-engineering/","author":"OpenAI","type":"Primary source","version":"2026-02-11","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P03","P19"]
+start: {"hook":"Does permission to read an invoice allow a correction?","scene":"Mira belongs to shop A and can read its invoices. She spots a wrong total. An assistant proposes saving a new amount. Should that request pass?","steps":["Write down the actor, shop, operation and exact invoice. A policy is a rule over these fields. Match each against trusted identity and resource records before executing. Deny a request that lacks a required grant.","Reading an invoice in another shop fails the shop check. Editing one in A fails the operation check. Explaining those differences internally helps diagnose a refusal without exposing someone else’s record."],"question":"The assistant rewrites “edit” as “correct typo”. Does its access change?","hint":"Identify the actual operation the program would perform.","answer":"Saving a change still requires write permission. Inspect the operation and target that will actually run, independently of the description.","trace":"The first check matches both A and read. The second changes the tenant and the third changes the operation. Both fail. A real invoice service must also verify access to the particular invoice.","transfer":"Test missing scope, cross-tenant access, changed arguments and unapproved effects. Assert zero forbidden dispatches and explain each decision."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+A <Term>policy decision</Term> is a trusted determination whether a particular identity may execute an exact requested action.
+
+A registry advertises capabilities. A permission engine decides whether a caller may use a capability on the requested resource. Evaluate identity, tenant, resource, action, task, environment and risk. Default deny when required facts or rules are absent.
+
+## Mechanism and worked example
+
+A user requests read of docs/A and write of config/system. Their read policy permits docs/A but grants no write scope. The model can propose either, but the executor runs only authorized actions. Risky changes may require an action-bound approval after policy permits the operation.
 
 <KeyIdeas>
 
@@ -57,16 +69,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-A <Term>policy decision</Term> is a trusted determination whether a particular identity may execute an exact requested action.
-
-A registry advertises capabilities. A permission engine decides whether a caller may use a capability on the requested resource. Evaluate identity, tenant, resource, action, task, environment and risk. Default deny when required facts or rules are absent.
-
-## Mechanism and worked example
-
-A user requests read of docs/A and write of config/system. Their read policy permits docs/A but grants no write scope. The model can propose either, but the executor runs only authorized actions. Risky changes may require an action-bound approval after policy permits the operation.
-
 ## Failure modes and production relevance
 
 Place authorization checks on every execution path, including workers, retries and resumed actions. Prevent policy bypass through arbitrary shell commands or alternate tool names. Record scoped decision metadata and ensure a denied request cannot reach the executor. That is the engine's core <Term>invariant</Term>: no denied request ever reaches the executor, on any path.
@@ -74,6 +76,8 @@ Place authorization checks on every execution path, including workers, retries a
 ## Runnable Python fixture
 
 Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+<CodeGuide />
 
 ```python
 def authorize(identity, action):
