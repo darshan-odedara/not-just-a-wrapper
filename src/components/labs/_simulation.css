@@ -19,8 +19,13 @@
   color: var(--color-ink);
   margin-bottom: var(--space-xs);
 }
+.simulation table {
+  table-layout: fixed;
+}
 .figure .simulation :is(th, td) {
   white-space: normal;
+  overflow-wrap: anywhere;
+  hyphens: auto;
   padding: var(--space-xs) var(--space-3xs);
 }
 .simulation thead {
@@ -56,14 +61,13 @@
   font-weight: 700;
 }
 .simulation [data-tile='A'],
-.simulation [data-tile='+'],
+.simulation .sim-path li[aria-current='step'],
 .simulation [aria-current='step'] {
   color: var(--color-accent-ink);
   background: var(--color-accent-fill);
   font-weight: 700;
 }
-.simulation [data-tile='B'],
-.simulation [data-tile='−'] {
+.simulation [data-tile='B'] {
   background: var(--color-panel);
   color: var(--color-panel-ink);
 }

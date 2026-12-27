@@ -7,13 +7,14 @@ export default function CompatibilityLab() {
       {(v2, region, i) => (
         <>
           <Ledger
-            title="Version pair · selected result highlighted below"
+            title="Version pair · selected contract highlighted"
             headings={['Client', 'Server v1', 'Server v2']}
             rows={[
               ['v1', 'Match', 'Missing region'],
               ['v2', 'Extra region', 'Match'],
             ]}
             active={Number(v2)}
+            column={Number(region)}
           />
           <Path
             title="Selected contract"

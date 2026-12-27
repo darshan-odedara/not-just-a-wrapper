@@ -148,11 +148,13 @@ export function Ledger({
   headings,
   rows,
   active,
+  column,
 }: {
   title: string;
   headings: string[];
   rows: ReactNode[][];
   active?: number;
+  column?: number;
 }) {
   return (
     <table>
@@ -168,10 +170,12 @@ export function Ledger({
       </thead>
       <tbody>
         {rows.map(([name, ...cells], i) => (
-          <tr key={i} aria-current={i === active ? 'step' : undefined}>
+          <tr key={i} aria-current={i === active && column === undefined ? 'step' : undefined}>
             <th scope="row">{name}</th>
             {cells.map((cell, j) => (
-              <td key={j}>{cell}</td>
+              <td key={j} aria-current={i === active && j === column ? 'step' : undefined}>
+                {cell}
+              </td>
             ))}
           </tr>
         ))}

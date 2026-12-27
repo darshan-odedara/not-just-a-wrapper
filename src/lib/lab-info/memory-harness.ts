@@ -228,7 +228,7 @@ export const epoch: Measurement = {
     ['Lease expires', 10 + lease, 's'],
     ['Original worker resumes', 12 + pause, 's'],
     pause + 12 >= 11 + lease
-      ? 'Reject epoch 7. Epoch 8 owns the job.'
+      ? 'Reject epoch 7. A replacement has already claimed the job.'
       : pause + 12 >= 10 + lease
         ? 'Expired. Do not commit even before replacement.'
         : 'Epoch 7 remains valid at resume.',

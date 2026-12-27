@@ -14,7 +14,7 @@ export default function EpochLab() {
             ['Epoch 7 valid', 10, expiry],
             ['A paused', 12, 12 + pause],
             ['Gap before claim', expiry, expiry + 1],
-            ['Epoch 8 if unrenewed', 11 + lease, 92],
+            ['Epoch 8 starts if unrenewed', 11 + lease, Math.min(11 + 2 * lease, 92)],
           ]}
         />
       )}

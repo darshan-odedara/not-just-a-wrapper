@@ -20,11 +20,17 @@ test('glossary stays in the phone viewport and diagram text stays legible', asyn
   for (const edge of ['left', 'right']) {
     await word.evaluate((el, side) => {
       const parent = el.parentElement!;
-      Object.assign(parent.style, { position: 'fixed', top: '40%', left: '', right: '', [side]: '2px' });
+      Object.assign(parent.style, {
+        position: 'fixed',
+        top: '40%',
+        left: '',
+        right: '',
+        [side]: '2px',
+      });
     }, edge);
     await word.focus();
     const tip = page.locator('.term-tip').first();
-    await expect(tip).toHaveCSS('opacity','1');
+    await expect(tip).toHaveCSS('opacity', '1');
     const bounds = (await tip.boundingBox())!;
     expect(bounds.x).toBeGreaterThanOrEqual(0);
     expect(bounds.x + bounds.width).toBeLessThanOrEqual(320);
@@ -33,8 +39,14 @@ test('glossary stays in the phone viewport and diagram text stays legible', asyn
   await page.setViewportSize({ width: 360, height: 760 });
   const diagram = page.locator('.wt-tall').first();
   await expect(diagram).toBeVisible();
-  const sizes = await diagram.locator('text').evaluateAll(nodes => nodes.map(node =>
-    parseFloat(getComputedStyle(node).fontSize) * (node as SVGTextElement).getScreenCTM()!.a));
+  const sizes = await diagram
+    .locator('text')
+    .evaluateAll((nodes) =>
+      nodes.map(
+        (node) =>
+          parseFloat(getComputedStyle(node).fontSize) * (node as SVGTextElement).getScreenCTM()!.a,
+      ),
+    );
   expect(Math.min(...sizes)).toBeGreaterThanOrEqual(13);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });
