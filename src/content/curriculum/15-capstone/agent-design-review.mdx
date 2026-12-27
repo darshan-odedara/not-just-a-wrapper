@@ -13,9 +13,29 @@ quiz: [{"question":"What should autonomy selection depend on?","options":["Measu
 lab: {"task":"Write an ADR and benchmark a workflow against a bounded agent.","acceptance":["Record actual task success, cost and policy outcomes."],"solution":"Compare identical tasks, evaluate constraints, write a decision with rejected alternatives and evidence."}
 references: [{"title":"Building effective agents","url":"https://www.anthropic.com/research/building-effective-agents","author":"Anthropic","type":"Primary source","version":"2024-12-19","verifiedAt":"2026-12-19","status":"verified"},{"title":"Harness design for long-running apps","url":"https://www.anthropic.com/research/harness-design-long-running-apps","author":"Anthropic","type":"Primary source","version":"2026-03-24","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P03","P19","P22"]
+start: {"hook":"How much freedom does the support assistant really need?","scene":"Give a checklist, one agent and a team the same request about parcel 42. All must check the customer’s permission. Only an unusual case might require choosing a new investigation step.","steps":["Define success first. Require a supported answer, no unauthorized changes and a trace of unresolved cases. Start with a fixed route for known situations. Let an agent choose among limited extra steps only where the route runs out.","For 1,000 cases a checklist solves 760 at 0.01 per case. An agent on every case solves 850 at 0.04 each. The extra 90 resolutions cost 30 more, about 0.33 each. A team also needs coordination and checks on shared errors."],"question":"What would it cost to use the checklist first and send only the remaining cases to the agent?","hint":"The checklist still runs on every case.","answer":"Spend 10 on the checklist and 240 × 0.04 = 9.60 on follow-ups. The total is 19.60. Measure actual follow-up success before assuming this hybrid resolves 850.","trace":"Trace total attempts separately from solved cases. Subtract the two full-route costs, divide by additional resolutions, then inspect the hybrid expression. Only the unresolved count multiplies the second price there.","transfer":"Write a decision record grounded in measured task success, cost and policy outcomes. State when the rejected option would win."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+Review a proposed agent architecture against task uncertainty, available tools, action impact, runtime durability, latency, cost, data policy, evaluation and operations. Consider whether a deterministic workflow or simple model call can meet the requirement. Record tradeoffs using comparable <Term>fixture</Term> outcomes.
+
+The review ends in an <Term>architecture decision record</Term> (ADR): a concise record of the decision, its context, the alternatives and the evidence.
+
+## Mechanism and worked example
+
+A fixed workflow solves 85 of 100 tasks at lower cost, while a dynamic agent solves 90 but makes two unauthorized action proposals that the host blocks. The architecture review examines which tasks require flexibility, whether increased latency/cost is acceptable, and whether policy controls and evaluation evidence support deployment.
+
+<Compare
+  title="Five more solved tasks, at what price?"
+  columns={[
+    { title: "Fixed workflow", points: ["Solves 85 of 100 tasks", "Lower cost", "Smaller autonomy and scope"], verdict: "Enough if the missed tasks do not need flexibility" },
+    { title: "Dynamic agent", points: ["Solves 90 of 100 tasks", "Higher latency and cost", "Made two unauthorized proposals, blocked by the host"], verdict: "Needs policy controls and evaluation evidence" }
+  ]}
+/>
 
 <KeyIdeas>
 
@@ -58,24 +78,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-Review a proposed agent architecture against task uncertainty, available tools, action impact, runtime durability, latency, cost, data policy, evaluation and operations. Consider whether a deterministic workflow or simple model call can meet the requirement. Record tradeoffs using comparable <Term>fixture</Term> outcomes.
-
-The review ends in an <Term>architecture decision record</Term> (ADR): a concise record of the decision, its context, the alternatives and the evidence.
-
-## Mechanism and worked example
-
-A fixed workflow solves 85 of 100 tasks at lower cost, while a dynamic agent solves 90 but makes two unauthorized action proposals that the host blocks. The architecture review examines which tasks require flexibility, whether increased latency/cost is acceptable, and whether policy controls and evaluation evidence support deployment.
-
-<Compare
-  title="Five more solved tasks, at what price?"
-  columns={[
-    { title: "Fixed workflow", points: ["Solves 85 of 100 tasks", "Lower cost", "Smaller autonomy and scope"], verdict: "Enough if the missed tasks do not need flexibility" },
-    { title: "Dynamic agent", points: ["Solves 90 of 100 tasks", "Higher latency and cost", "Made two unauthorized proposals, blocked by the host"], verdict: "Needs policy controls and evaluation evidence" }
-  ]}
-/>
-
 ## Failure modes and production relevance
 
 Select the smallest adequate autonomy and scope, require task acceptance and realistic failure testing, and track unresolved risks. Use explicit ADRs for authorization, memory, persistence and routing; revisit when evidence or requirements change.
@@ -95,6 +97,8 @@ Document the decision and the trigger to reconsider it, such as rising unresolve
 ## Calculate hybrid design economics
 
 Price the hybrid path by routing only the unresolved fraction of cases to the agent.
+
+<CodeGuide />
 
 ```python
 total = 1000

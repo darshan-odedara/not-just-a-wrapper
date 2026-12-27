@@ -13,9 +13,33 @@ quiz: [{"question":"What determines steady-state average work in progress?","opt
 lab: {"task":"Write ADRs and capacity model for capstone.","acceptance":["Compare failure domains, latency, cost and operational overhead."],"solution":"Use workload rates and service times, estimate concurrency and deployment needs, then document uncertainty and recovery paths."}
 references: [{"title":"Service Level Objectives","url":"https://sre.google/sre-book/service-level-objectives/","author":"Google SRE","type":"Primary source","version":"2016","verifiedAt":"2026-12-19","status":"verified"},{"title":"Harness design for long-running apps","url":"https://www.anthropic.com/research/harness-design-long-running-apps","author":"Anthropic","type":"Primary source","version":"2026-03-24","verifiedAt":"2026-12-19","status":"verified"},{"title":"Horizontal Pod Autoscaling","url":"https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/","author":"Kubernetes","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P02","P17","P20","P22"]
+start: {"hook":"Where will the queue form if ten times as many people arrive?","scene":"One request takes five seconds from arrival to completion. Two requests arrive each second. Draw five overlapping seconds of arrivals and count how many requests are still in the system.","steps":["In a stable service, average requests present equal the rate completed times average time in the system. At two per second and five seconds that is ten. At twenty per second it would take a hundred on average to hold the same time.","Inspect each stage, including permitted lookups, model calls and approval queues. A slow stage can hold resources needed by the others. Record the choice, alternatives, constraints and a reason to reconsider in an architecture decision record (ADR)."],"question":"The provider allows only twelve completions per second while twenty arrive. Can you promise five seconds indefinitely?","hint":"How many unfinished requests accumulate each second?","answer":"Eight per second accumulate without shedding or slowing arrivals. The stable-average calculation no longer applies. Bound waiting and decide which requests to delay or decline.","trace":"Seconds cancel when multiplying jobs per second by seconds per job. The result ten describes mean jobs present, including waiting under this definition. It cannot predict the slowest case.","transfer":"Submit architecture decisions with rejected alternatives, explicit assumptions, a unit-checked capacity calculation and a sensitivity test."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+Choose hosted versus self-managed model execution, synchronous versus durable processing and deterministic control versus dynamic agents. Tradeoffs depend on workload, security boundaries, skills, reliability targets and support costs. Capacity planning uses arrival rates and resource demand rather than request count alone.
+
+Compare the options by their <Term term="Failure domain">failure domains</Term>, the sets of components that may fail together or share a common dependency, as well as by latency, cost and operational overhead.
+
+## Mechanism and worked example
+
+A workload averages 2 requests/sec with 5 seconds of active service time; under steady-state assumptions about 10 requests are active on average. A single worker with concurrency 2 cannot meet that demand by itself. Add capacity for burst and tail behavior; model token throughput, queue waiting and dependency quotas must also be considered.
+
+<Flow
+  title="From arrival rate to capacity"
+  direction="row"
+  steps={[
+    { label: "Arrival rate", note: "2 requests per second on average." },
+    { label: "Service time", note: "5 seconds of active work each." },
+    { label: "Mean active", note: "2 × 5 = about 10. One worker with concurrency 2 is not enough." },
+    { label: "Add headroom", note: "Burst, tail, token throughput, queue waiting and quotas." }
+  ]}
+  highlight={2}
+/>
 
 <KeyIdeas>
 
@@ -60,28 +84,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-Choose hosted versus self-managed model execution, synchronous versus durable processing and deterministic control versus dynamic agents. Tradeoffs depend on workload, security boundaries, skills, reliability targets and support costs. Capacity planning uses arrival rates and resource demand rather than request count alone.
-
-Compare the options by their <Term term="Failure domain">failure domains</Term>, the sets of components that may fail together or share a common dependency, as well as by latency, cost and operational overhead.
-
-## Mechanism and worked example
-
-A workload averages 2 requests/sec with 5 seconds of active service time; under steady-state assumptions about 10 requests are active on average. A single worker with concurrency 2 cannot meet that demand by itself. Add capacity for burst and tail behavior; model token throughput, queue waiting and dependency quotas must also be considered.
-
-<Flow
-  title="From arrival rate to capacity"
-  direction="row"
-  steps={[
-    { label: "Arrival rate", note: "2 requests per second on average." },
-    { label: "Service time", note: "5 seconds of active work each." },
-    { label: "Mean active", note: "2 × 5 = about 10. One worker with concurrency 2 is not enough." },
-    { label: "Add headroom", note: "Burst, tail, token throughput, queue waiting and quotas." }
-  ]}
-  highlight={2}
-/>
-
 ## Failure modes and production relevance
 
 Record failure domains, recovery behavior and operational ownership. Include explicit assumptions and alternatives in ADRs. Revisit the decision when usage, provider contracts or data residency requirements change.
@@ -89,6 +91,8 @@ Record failure domains, recovery behavior and operational ownership. Include exp
 ## Runnable Python fixture
 
 Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture. As a <Term>fixture</Term>, its inputs are fixed, so the result repeats on every run.
+
+<CodeGuide />
 
 ```python
 def mean_active_jobs(arrivals_per_second, mean_time_seconds):
