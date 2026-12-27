@@ -1,0 +1,65 @@
+---
+key: "P10"
+title: "How can two lists produce one number?"
+outcome: "Calculate a grocery bill, then reuse the arithmetic to compare directions."
+aliases: ["dot product","cosine","normalization","scalar","zip"]
+needs: ["P09"]
+question: "Compare [3, 4] and [6, 8]. What are the lengths, dot product and cosine? How could correct arithmetic still mislead?"
+hint: "Compute 3 × 6 and 4 × 8. Divide their sum by the product of the lengths."
+answer: "The lengths are √25 = 5 and √100 = 10. The dot product is 18 + 32 = 50. Cosine is 50 ÷ (5 × 10) = 1. This means the same direction only if the positions describe the same axes in both lists. Swapping labels in one file silently invalidates that interpretation."
+source: "https://www.mathsisfun.com/algebra/vectors-dot-product.html"
+---
+
+You buy three apples at ₹1 each and four oranges at ₹2 each. Try to predict the total before reading the receipt.
+
+| Item | Quantity | Price each | Cost |
+|---|---:|---:|---:|
+| Apples | 3 | ₹1 | ₹3 |
+| Oranges | 4 | ₹2 | ₹8 |
+| Total | | | ₹11 |
+
+Multiply each quantity by its own price. Add the two costs. We matched the first entry of `[3, 4]` with the first entry of `[1, 2]` and likewise for the second. This is a **dot product**.
+
+## Read the shorthand
+
+**[3, 4] · [1, 2] = 3 × 1 + 4 × 2 = 11**
+
+Say the dot aloud as “dot”. In the general rule **a · b = Σᵢ aᵢ bᵢ**, a and b are the two lists. The small i picks a position, starting at the first and ending at the last. Neighbouring letters here mean multiply. The large Σ means add those products. Both lists need the same number of entries in matching order.
+
+Swapping the prices alone gives 3 × 2 + 4 × 1 = ₹10. That perfectly legal calculation produces a wrong receipt. Removing a price is easier to catch. Stop before charging.
+
+## Follow the total by hand
+
+In [Python](/primer/running-python/), each trip through the loop takes the next pair. Start at 0, add 3 to get 3, then add 8 to get 11. The last two lines recompute the bill in one expression and check both results.
+
+```python
+total = 0
+for count, price in zip([3, 4], [1, 2], strict=True):
+    total = total + count * price
+bill = sum(n * p for n, p in zip([3, 4], [1, 2], strict=True))
+assert total == bill == 11
+
+try:
+    list(zip([3, 4], [1], strict=True))
+except ValueError:
+    print("Missing price")
+else:
+    raise AssertionError("Expected unequal lengths to fail")
+```
+
+Use Python 3.10 or later. Plain `zip` stops as soon as one list runs out. Asking for strict pairs makes the mismatch raise a `ValueError` as the pairs are read. Here `list` reads them all. The error handler prints “Missing price”.
+
+## From a bill to a direction
+
+Now both lists measure movements on the same map. Draw three arrows from the origin.
+
+```text
+ C ↑ (0,1)
+   |
+   •──→ A (1,0)
+   └──────→ B (2,0)
+```
+
+A dot B gives 1 × 2 + 0 × 0 = 2. A dot C gives 1 × 0 + 0 × 1 = 0. To remove the effect of size, divide each arrow by its own length. This is **normalization** to length one. Taking the dot product after this gives the **cosine** of the angle between them. Equivalently, divide each original result by both lengths.
+
+A and B point together, so 2 ÷ (1 × 2) = 1. A and C are at right angles, so 0 ÷ (1 × 1) = 0. Try B and C. Even with B twice as long the result stays zero. A zero arrow has no direction. Flag it before dividing. A drawing helps explain this operation, but the meaning of similarity depends on how the model learned its numbers.

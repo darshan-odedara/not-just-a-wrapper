@@ -1,0 +1,33 @@
+---
+key: "P04"
+title: "How do I find the right item?"
+outcome: "Choose between a position and a name, and spot the difference between missing and empty."
+aliases: ["list","map","dictionary","record","type","key","ID"]
+needs: ["P03"]
+question: "Parcel 42 has zero items. Parcel 43 is missing. Can you report that neither parcel contains anything?"
+hint: "Which parcel has an actual recorded count?"
+answer: "Only 42 has a known count. A missing row for 43 could mean the wrong shop was searched. Reporting zero would invent a fact."
+source: "https://docs.python.org/3/tutorial/datastructures.html"
+---
+
+Write a shopping list in order, `["rice", "tea", "milk"]`. We can fetch the third entry, milk, by its position, 2, because counting starts at 0. Insert coffee at the beginning and position 2 becomes tea.
+
+## Keep a label when the order changes
+
+| Parcel ID | Items | Town |
+|---|---:|---|
+| 41 | 2 | Rajkot |
+| 42 | 0 | Surat |
+
+Each row is a **record**. Each named column is one field. An identifier, often shortened to ID, picks out a particular parcel. A **map** pairs a key such as 42 with a value such as a whole record. Python calls this a dictionary.
+
+```python
+orders = {41: {"items": 2}, 42: {"items": 0}}
+row = orders.get(42)
+assert row is not None and row["items"] == 0
+assert orders.get(43) is None
+```
+
+Read the outer braces as a collection of pairs. The colon joins each key to its value. `get` returns the row when present and `None` here when absent. Only after finding a row do we read its item count.
+
+The type tells us what sort of value we have. The text `"42"` and the whole number `42` are different keys. Agree on a type before looking up orders. Writing another value at the same dictionary key replaces the first. If two parcels claim ID 42, flag that conflict before inserting them.

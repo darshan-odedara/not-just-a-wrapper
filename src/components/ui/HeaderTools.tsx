@@ -15,6 +15,7 @@ export default function HeaderTools() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [index, setIndex] = useState<SearchEntry[]>([]);
+  const [primer, setPrimer] = useState<SearchEntry[]>([]);
   const [error, setError] = useState('');
   useEffect(() => {
     setReady(true);
@@ -35,6 +36,10 @@ export default function HeaderTools() {
   }, [open]);
   useEffect(() => {
     if (open && !index.length) {
+      fetch('/primer.json')
+        .then(r => r.json())
+        .then(setPrimer)
+        .catch(() => setPrimer([]));
       setError('');
       fetch('/search.json')
         .then((r) => {
@@ -47,6 +52,7 @@ export default function HeaderTools() {
   }, [open, index.length]);
   const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
   const results = rankResults(index, query);
+  const basics = rankResults(primer, query);
   function toggleTheme() {
     const next = theme === 'dark' ? 'light' : 'dark';
     setTheme(next);
@@ -123,11 +129,18 @@ export default function HeaderTools() {
               )}
               {index.length > 0 &&
                 terms.length > 0 &&
-                (results.length ? (
+                (results.length || basics.length ? (
                   <>
-                    <div className="search-count">
+                    {basics.length>0 && <>
+                      <div className="search-count">Primer · Start with the basics</div>
+                      {basics.map(item=><a key={item.url} href={item.url}>
+                        <div className="text-sm font-medium">{item.title}</div>
+                        <ArrowUpRight size={15} className="muted shrink-0" />
+                      </a>)}
+                    </>}
+                    {results.length>0 && <div className="search-count">
                       {results.length} matching {results.length === 1 ? 'lesson' : 'lessons'}
-                    </div>
+                    </div>}
                     {results.map((item) => (
                       <a key={item.url} href={item.url}>
                         <div className="min-w-0">

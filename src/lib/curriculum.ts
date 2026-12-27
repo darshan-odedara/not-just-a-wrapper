@@ -23,7 +23,13 @@ export function displayId(id: string) {
 export const lessonUrl = (domain: string, slug: string) =>
   '/learn/' + domain.toLowerCase() + '/' + slug + '/';
 export async function curriculum() {
-  const entries = await getCollection('curriculum');
+  const [entries, primer] = await Promise.all([getCollection('curriculum'), getCollection('primer')]);
+  const units = new Map(primer.sort((a,b) => a.data.key.localeCompare(b.data.key)).map(unit => [unit.data.key, unit]));
+  if (units.size !== primer.length) throw new Error('Duplicate primer keys');
+  for (const {data} of primer) {
+    if (data.needs.some(key=> !units.has(key) || key >= data.key))
+      throw new Error('Missing or out-of-order primer dependency at '+data.key);
+  }
   const byId = new Map(entries.map((entry) => [entry.data.lessonId, entry]));
   if (byId.size !== entries.length) throw new Error('Duplicate lesson IDs');
   if (entries.length !== allSeeds.length)
@@ -43,6 +49,7 @@ export async function curriculum() {
     visited.add(id);
   }
   entries.forEach((entry) => {
+    if(entry.data.primerRefs.some(key=>!units.has(key))) throw new Error('Unknown primer at '+entry.id);
     const seed = allSeeds.find((item) => item.id === entry.data.lessonId);
     if (!seed || seed.domainId !== entry.data.domainId || seed.slug !== entry.data.slug)
       throw new Error('Manifest mismatch: ' + entry.data.lessonId);
@@ -53,5 +60,5 @@ export async function curriculum() {
       throw new Error('Missing case or incorrect lesson mapping: ' + id);
     visit(entry.data.lessonId);
   });
-  return { entries, byId };
+  return { entries, byId, units };
 }

@@ -1,0 +1,33 @@
+---
+key: "P01"
+title: "What happens when I ask a question?"
+outcome: "Find the part of a chat app that knows where your parcel is."
+aliases: ["model","input","output","prediction","lookup"]
+needs: []
+question: "The tracking page is offline. Can the app still help someone who asks how to find a tracking number?"
+hint: "Does this require the history of parcel 42?"
+answer: "Yes, if it has the instructions. It can explain where the number appears while saying that today’s parcel status is unavailable. Unavailable and lost are different claims."
+source: "https://developers.google.com/machine-learning/intro-to-ml/what-is-ml"
+---
+
+Imagine typing “Where is parcel 42?” into a shop’s chat box. Which reply would you trust more?
+
+- “Your parcel will arrive tomorrow.”
+- “The last scan I can see was at Surat at 9 this morning. There’s no delivery estimate yet.”
+
+The second sounds more careful. But anyone could write either sentence. **What did the shop actually check?**
+
+## Follow the question
+
+1. **You → shop.** The words you type are the *input*. The application is the program that receives them and decides what to do next.
+2. **Shop → shipment records.** After checking that the order belongs to you, it looks for the row numbered 42.
+
+| Parcel | Last scan | Estimate |
+|---|---|---|
+| 41 | Delivered, 08:30 | Yesterday |
+| 42 | Surat, 09:00 | Unknown |
+
+3. **Shop → writer.** A language *model* is a program trained on examples of text. It can suggest how to continue some words. Give it the question and row 42 and it can turn the row into a sentence.
+4. **Shop → you.** The app checks the suggested sentence against the row. The reply you see is its *output*.
+
+A lookup retrieves something recorded. A prediction suggests what might fit. Even with a good record, “last scanned in Surat” leaves open where the parcel is right now. Reading the record carefully is part of building the application.

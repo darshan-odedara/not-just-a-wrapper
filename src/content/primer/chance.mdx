@@ -1,0 +1,30 @@
+---
+key: "P06"
+title: "What does a probability mean?"
+outcome: "Use ten cards to separate a likely answer from a guaranteed one."
+aliases: ["probability","distribution","conditional","sampling"]
+needs: ["P02"]
+question: "You drew a yellow card and put it back. Is another yellow possible? Is it now due to be blue?"
+hint: "Count what is in the bag after replacement."
+answer: "Another yellow is possible. The bag again has two yellow cards out of ten. After thorough mixing the next chance is still 20%. Blue is more likely, with no guarantee."
+source: "https://www.openintro.org/book/os/"
+---
+
+Put eight blue cards and two yellow cards in a bag. Mix thoroughly so every card is equally likely. Pick one without looking.
+
+<figure>
+  <div class="basket-bar" aria-hidden="true"><span style="width:80%"></span><span style="width:20%"></span></div>
+  <figcaption>Blue fills eight of ten spaces (0.8). Yellow fills the last two (0.2).</figcaption>
+</figure>
+
+A **probability** describes how likely an outcome is on a scale from zero to one. Zero rules it out in this bag. One means certain. For yellow, divide two possible yellow cards by ten possible cards. You get 0.2, or 20%.
+
+## One prediction, one draw
+
+The whole list of outcomes and chances is a **distribution**. Check the total. Here 0.8 + 0.2 = 1 because every card is exactly one colour. Guessing blue picks the most likely outcome. Drawing a card, called sampling, can still give yellow. Replace the card and mix each time. Ten draws can easily give a count different from eight blue.
+
+## What changes when you learn something?
+
+Suppose three cards carry a star, two blue and one yellow. Someone peeks and says your card has a star. Cross out the seven cards without a star. Now one of the three remaining possibilities is yellow. The probability of yellow **given** a star is 1/3. The extra information changed which possibilities counted.
+
+A language model makes a similar kind of list for what could come next given some text. The numbers reflect patterns it learned. A high chance of a particular word does not establish that a shipment arrived.

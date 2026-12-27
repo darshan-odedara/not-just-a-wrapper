@@ -13,6 +13,7 @@ const curriculum = defineCollection({
     level: z.enum(['Foundation', 'Intermediate', 'Advanced']),
     estimatedMinutes: z.number().positive(),
     prerequisites: z.array(z.string()),
+    primerRefs: z.array(z.string()).default([]),
     objectives: z.array(z.string()).min(2),
     glossary: z
       .array(z.object({ term: z.string().trim().min(1), definition: z.string().trim().min(1) }))
@@ -53,4 +54,18 @@ const curriculum = defineCollection({
     status: z.enum(['reviewed', 'draft']),
   }),
 });
-export const collections = { curriculum };
+const primer = defineCollection({
+  loader: glob({ pattern: '*.mdx', base: './src/content/primer' }),
+  schema: z.object({
+    key: z.string().regex(/^P\d{2}$/),
+    title: z.string(),
+    outcome: z.string(),
+    aliases: z.array(z.string()),
+    needs: z.array(z.string()),
+    question: z.string(),
+    hint: z.string(),
+    answer: z.string(),
+    source: z.httpUrl(),
+  }),
+});
+export const collections = { curriculum, primer };

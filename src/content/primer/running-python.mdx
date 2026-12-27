@@ -1,0 +1,65 @@
+---
+key: "P05"
+title: "How do I run and check an example?"
+outcome: "Read code by hand first, then optionally run it on your computer."
+aliases: ["Python","terminal","setup","assertion","exceptions","virtual environment","venv"]
+needs: ["P03","P04"]
+question: "Should add(True, 2) and add(2.0, 3) pass the same check as add(2, 3)? Try predicting the error before running."
+hint: "Read the exact type test. Does a decimal value count as an integer object?"
+answer: "Both calls raise TypeError under this rule. Python allows arithmetic with True, but we explicitly require the exact int type. A caller that wants to accept decimals needs a different agreement."
+source: "https://docs.python.org/3/tutorial/"
+---
+
+Start with `print(2 + 3)`. Python works out 2 + 3, then shows **5**. You can follow every example here with paper and a pencil. Text after a `#` on a line is a note to the reader.
+
+## A small program
+
+```python
+print(2 + 3)
+
+def add(a: int, b: int) -> int:
+    for value in [a, b]:
+        if type(value) is not int:
+            raise TypeError("expected two integers")
+    return a + b
+
+order = {"small": 2, "large": 3}
+assert add(order["small"], order["large"]) == 5
+
+for bad in ["3", True, 2.0]:
+    try:
+        add(bad, 2)
+    except TypeError:
+        print("Rejected", bad)
+    else:
+        raise AssertionError("accepted invalid input")
+```
+
+1. `def` gives a reusable rule, a function, the name `add`. The labels `int` tell readers to expect whole numbers. Python doesn’t enforce those hints by itself.
+2. The named values in `order` supply the arguments 2 and 3. Calling `add` sets a to 2 and b to 3. The indented lines now run. The loop visits the two values in turn. Both have exactly the required type.
+3. `return` hands back 5. The assertion checks that answer. Change the expected 5 to 6 and it stops with `AssertionError`. Read the last line of the error report, then the indicated line in your file. Undo the change and rerun.
+4. The last loop sends three bad inputs. Each raises an exception, a signal that the normal path stopped. The `except` instructions catch this particular signal and print “Rejected” followed by the value. If one slipped through, the `else` check would fail. Keep validation in the function because assertions can be disabled.
+
+## Optional local setup
+
+A folder groups files. Save the program as a plain text file named `check_sum.py` in a new folder. Open a terminal there, the window where you type commands. Run one line at a time. The first asks which Python is installed. Use Python 3.10 or newer for these examples. If the command is missing, follow the [Python installation instructions](https://www.python.org/downloads/) for your computer and reopen the terminal.
+
+**Windows PowerShell**
+
+```powershell
+py -3 --version
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe check_sum.py
+```
+
+**macOS or Linux**
+
+```sh
+python3 --version
+python3 -m venv .venv
+.venv/bin/python check_sum.py
+```
+
+The second line asks Python to run its `venv` tool. It creates a private folder for this project’s packages. The last line uses that folder’s Python to run your file. Expect 5, then three rejection lines. No package downloads are needed for this exercise.
+
+Later, `import` loads code from a module. For example, `import math` makes `math.sqrt(9)` available and gives 3.0. That module comes with Python. For lessons using the external array library NumPy, replace `check_sum.py` in the last command with `-m pip install numpy` once. This asks that same Python’s package installer to add NumPy to this environment. Then run the downloaded lesson file by its name from the same folder.

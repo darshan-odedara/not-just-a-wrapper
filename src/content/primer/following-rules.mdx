@@ -1,0 +1,32 @@
+---
+key: "P03"
+title: "How do I follow a rule?"
+outcome: "Predict what a short program will do, even with nothing to process."
+aliases: ["function","loop","condition","index","boolean","assignment"]
+needs: ["P02"]
+question: "What happens if the loop gets an empty list? What about a list containing only −2?"
+hint: "Which lines can run without reaching an item?"
+answer: "Both totals stay at 0. The empty list skips the loop entirely. With −2 the loop starts, but its test is false and the addition is skipped."
+source: "https://docs.python.org/3/tutorial/controlflow.html"
+---
+
+A parcel costs two coins per item plus one coin for the box. Four items → double four → add one → nine coins. Give the rule a name, f, and call the changing input x. Then **f(x) = 2x + 1**. Read this as “the result for x is twice x plus one”. Put 4 wherever x appears to recover 2 × 4 + 1 = 9.
+
+## Choosing and repeating
+
+Suppose we total only positive counts. Trace this [Python example](/primer/running-python/) on paper. Indented lines belong to the instruction above them.
+
+```python
+total = 0
+for count in [4, -1, 2]:
+    if count > 0:
+        total = total + count
+assert total == 6
+```
+
+- A single `=` assigns a name to a value. The starting value is zero.
+- `for` repeats the indented steps, taking one count each time. Positions are numbered from zero, so the 4 is at index 0.
+- `if` asks a true or false question. Four is greater than zero, so replace the total with 0 + 4. Negative one fails the test. Two passes. The total becomes 4 + 2.
+- When the list ends the loop stops. `==` compares values. The final check, called an assertion, would complain if the answer differed from six.
+
+A repeated rule that keeps asking for more input also needs a stopping condition. With a fixed list we get one for free.

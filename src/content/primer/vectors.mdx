@@ -1,0 +1,32 @@
+---
+key: "P09"
+title: "Why keep numbers in order?"
+outcome: "Read a pair of numbers as a basket, then measure the length of an arrow."
+aliases: ["vector","component","norm","L2","distance","dimension"]
+needs: ["P02"]
+question: "Double both movements. Where do you end up, and how far is it from the start?"
+hint: "Square the new movements separately, then add."
+answer: "The point is (6, 8). The squared length is 36 + 64 = 100. Taking the square root gives 10. The length doubled and the direction stayed the same."
+source: "https://www.mathsisfun.com/algebra/vectors.html"
+---
+
+Write the number of apples first and oranges second. The little list `[3, 4]` means three apples and four oranges. Swap its entries and the shop packs the wrong fruit. The labels and their order give the numbers meaning.
+
+A **vector** is an ordered collection of numbers. Each place is a component. This one has two places, so its dimension is two.
+
+## Walk the same numbers
+
+Give the positions new labels, horizontal movement and vertical movement, in metres. Walk three metres right and four up the map. A negative first entry would send you left. Draw a straight arrow from the start to your finish.
+
+```text
+          • (3, 4)
+        / |
+      /   | 4 up
+    /     |
+  •-------•
+   3 right
+```
+
+The turn is a right angle. For this triangle the square on the sloping side has the same area as the two smaller squares combined. That’s the Pythagorean theorem. The squares on our walking legs have areas 3² = 9 and 4² = 16. Together they make 25. The straight distance is therefore √25 = 5 metres, shorter than the seven metres you walked.
+
+This straight length is also called the **L2 norm**. To measure the gap between two points, first subtract their coordinates. From (1, 2) to (4, 6) the movements are 4 − 1 = 3 and 6 − 2 = 4. We already know that length. In a model the positions may be learned numbers with no single everyday label. The arithmetic still needs a consistent order.

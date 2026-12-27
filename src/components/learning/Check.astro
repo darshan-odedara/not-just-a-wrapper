@@ -1,0 +1,10 @@
+---
+interface Props { title?:string; question:string; hint:string; answer:string }
+const {title='Try it yourself',question,hint,answer} = Astro.props;
+---
+<section class="study-check" aria-label={title}>
+  <div class="eyebrow">{title}</div>
+  <p>{question}</p>
+  <details><summary>Give me a hint</summary><p>{hint}</p></details>
+  <details><summary>Show the answer</summary><p>{answer}</p></details>
+</section>
