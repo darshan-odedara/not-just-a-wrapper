@@ -12,3 +12,13 @@ const props = Astro.props;
 ---
 
 <Walkthrough client:idle {...props} />
+<details class="study-related walkthrough-script">
+  <summary>Read all steps as text</summary>
+  <ol>
+    {props.steps.map((step) => (
+      <li>
+        <strong>{step.title}</strong> {step.text}
+      </li>
+    ))}
+  </ol>
+</details>

@@ -38,6 +38,7 @@ export default function CaseLab({ lessonId = '' }: LabProps) {
         intro={experiment.assumptions}
       >
         <div data-case={lessonId}>
+          <p className="lab-note">Before moving {experiment.axes[0][0]}, predict what will happen to {a[0]}. Keep {experiment.axes[1][0]} fixed for the first run. Reset to compare.</p>
           {experiment.axes.map(([label, , min, max, step], i) => (
             <Slider
               key={label}
@@ -70,6 +71,7 @@ export default function CaseLab({ lessonId = '' }: LabProps) {
   return (
     <LabFrame id={'case-' + lessonId} title={title} label="Interactive case with synthetic data" intro={question}>
       <div data-case={lessonId}>
+        <p className="lab-note">Follow the first run to the end. Reset and change only “{controls[0]}”. Predict the first event that will differ.</p>
         {controls.map((label, i) => (
           <Toggle key={label} label={label} checked={!!values[i]} onChange={(on) => update(i, Number(on))} />
         ))}
