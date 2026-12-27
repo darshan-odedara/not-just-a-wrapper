@@ -20,6 +20,8 @@ options.add_argument("--compare-git", action="store_true")
 args = options.parse_args()
 root = Path(__file__).resolve().parents[1]
 docs = root / "docs/curriculum-overhaul"
+lesson_labs = json.loads((root / "src/data/lesson-labs.json").read_text(encoding="utf-8"))
+assert len(lesson_labs) == len(set(lesson_labs.values())) == 45
 reviews = docs / "reviews"
 base = json.loads((docs / "baseline.json").read_text(encoding="utf-8"))
 inventory = base["lessons"]
@@ -64,9 +66,26 @@ def sheet(rows):
 # Allow only a named correction or expansion. Preserve every other original line,
 # even when explanations moved to a different place in the lesson.
 edits = {
-    "M12.06": [("An offline candidate improves", "A separate offline candidate improves"),
+    "M12.06": [("An offline candidate improves", "The candidate scores 88% offline"),
+               ('    { id: "offline", label:', 'sub: "88% on prior mix"'),
+               ('    { title: "The candidate passes offline evals"', 'On last week’s mix the candidate scores 88%.'),
+               ('    { title: "A guardrail is violated"', 'Live success is 77.5% on the new mix.'),
                ("Last week, easy tasks", "Return to the two weeks from the opening.")],
-    "M12.07": [("In 100 paired tasks, candidate improves 18", "In the primary experiment 70 tasks")],
+    "M12.07": [("In 100 paired tasks, candidate improves 18", "In the primary experiment 70 tasks"),
+               ("baseline = [True, False, True, False]", "baseline = ties + [False] * 14 + [True] * 6"),
+               ("candidate = [True, True, False, True]", "candidate = ties + [True] * 14 + [False] * 6"),
+               ("assert (improved, regressed, delta) == (2, 1, .25)", "assert (improved, regressed, delta) == (14, 6, .08)")],
+}
+# Only the explanations changed. Questions, answer choices and keys must still match.
+quiz_corrections = {
+    "M12.06": [
+        "An offline candidate improves fixture success from 82% to 87%, but a canary",
+        "The candidate scores 88% on the historical mix and 77.5% on the new mix. A concurrent canary comparison"
+    ],
+    "M12.07": [
+        "In 100 paired tasks, candidate improves 18 and regresses 10, yielding net +8 percentage points. The 28 discordant pairs matter for uncertainty.",
+        "In 100 paired tasks, the candidate improves 14 and regresses 6, yielding net +8 percentage points. The 20 discordant pairs matter for uncertainty."
+    ]
 }
 with (reviews / "sources.csv").open(encoding="utf-8", newline="") as source_file:
     source_locations = {entry["reference"] for entry in csv.DictReader(source_file)}
@@ -88,7 +107,9 @@ for module in manifest:
         assert old["displayId"] == label == core[key]["displayId"]
         assert old["title"] == f["title"] == lesson["title"]
         assert f["slug"] == lesson["slug"]
-        assert f["contentVersion"] == old["contentVersion"] + 1
+        replacement = lesson_labs.get(key)
+        assert ("case" in old["visualizationIds"]) == bool(replacement)
+        assert f["contentVersion"] == old["contentVersion"] + (2 if replacement else 1)
         assert old["prerequisites"] == f["prerequisites"] and set(f["prerequisites"]) <= seen
         seen.add(key)
         assert old["objectives"] == f["objectives"]
@@ -96,7 +117,7 @@ for module in manifest:
         assert old["glossaryTerms"] == [g["term"] for g in f["glossary"]]
         assert old["currentTask"] == f["lab"]["task"]
         assert old["acceptance"] == f["lab"]["acceptance"]
-        assert old["visualizationIds"] == f["visualizationIds"]
+        assert [replacement if v == "case" else v for v in old["visualizationIds"]] == f["visualizationIds"]
         assert old["referenceCount"] <= len(f["references"])
         assert old["headings"] == re.findall(r"^## (.+)$", body, re.M), key
         assert body.index("## ") < body.index("<Walkthrough") and body.count("<CodeGuide />") == 1
@@ -104,6 +125,12 @@ for module in manifest:
         used.update(f["primerRefs"])
         if args.compare_git:
             original, original_body = parse(archive[src])
+            if replacement:
+                original_body = original_body.replace(f'<Lab id="case" lesson="{key}" />', f'<Lab id="{replacement}" />')
+            if label in quiz_corrections:
+                before, after = quiz_corrections[label]
+                for question in original["quiz"]:
+                    question["explanation"] = question["explanation"].replace(before, after)
             for field in ("quiz", "lab", "glossary", "objectives", "references"):
                 assert original[field] == f[field], (key, field)
             lost = Counter(original_body.splitlines()) - Counter(body.splitlines())
@@ -136,11 +163,13 @@ for module in manifest:
             first = next((name for name,text in pages if item["term"].casefold() in text.casefold()), "glossary only")
             concepts.append([item["term"], label, item["definition"], first, " ".join(f["primerRefs"]+f["prerequisites"])])
         for n,item in enumerate(f["quiz"],1):
-            row(f"quiz-{n}", item["question"], "practice", "Answer options and explanation unchanged")
+            row(f"quiz-{n}", item["question"], "practice", "Answer options and key unchanged, example aligned" if label in quiz_corrections else "Answer options and explanation unchanged")
         for n,item in enumerate(f["lab"]["acceptance"],1):
             row(f"criterion-{n}", item, "engineering-lab", "Original acceptance test and solution")
         for n,item in enumerate(f["visualizationIds"],1):
             anchor = "lab-"+item
+            if item == replacement:
+                assert anchor in anchors and 'id="lab-case"' in html and f'data-lab="{item}"' in html, key
             row(f"control-{n}", item, anchor if anchor in anchors else "simulation", "Exercise at phone width")
         for n,item in enumerate(f["references"],1):
             cited.add(item["url"])

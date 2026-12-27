@@ -2215,31 +2215,6 @@ textarea.field {
   list-style: none;
   padding: 0;
 }
-.case-list {
-  margin-top: var(--space-xl);
-}
-.case-list > h3 {
-  font: 700 var(--text-lg) / 1.3 var(--font-body);
-  margin-bottom: var(--space-xs);
-}
-.case-row {
-  border-top: 1px solid var(--color-rule);
-  padding-top: var(--space-sm);
-}
-.case-row:last-child {
-  border-bottom: 1px solid var(--color-rule);
-}
-.case-row-head {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-sm);
-}
-.case-row-head a:hover {
-  color: var(--color-accent-text);
-}
-.case-row .lab-about {
-  border-top: 0;
-}
 /* phones: shorter cards; the title is the link, the summary stops at three lines */
 @media (max-width: 48rem) {
   .lab-card {

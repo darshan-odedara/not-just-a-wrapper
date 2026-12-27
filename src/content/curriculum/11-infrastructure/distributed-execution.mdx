@@ -8,12 +8,12 @@ estimatedMinutes: 25
 prerequisites: ["D5.09","D7.01"]
 objectives: ["Explain control plane in the production AI system.","Implement and measure distributed execution against a controlled fixture."]
 glossary: [{"term":"Control plane","definition":"Services coordinating work, policy, routing and state rather than performing each job's computation."},{"term":"Fixture","definition":"Controlled input and environment for repeatable testing."}]
-visualizationIds: ["case", "infra"]
+visualizationIds: ["redelivery", "infra"]
 quiz: [{"question":"What does at-least-once delivery allow?","options":["Duplicate messages","Exactly one effect guarantees","No failures"],"answer":0,"explanation":"A distributed runtime separates control-plane admission and scheduling from data-plane workers. Durable queues buffer load and may deliver tasks at least once. Each work item has a stable ID, attempt number, lease owner and deadline. Workers heartbeat, record results and acknowledge only after durable state."},{"question":"When acknowledge a durable job?","options":["Before any work","After result commit or defined responsibility transfer","After deleting state"],"answer":1,"explanation":"If a worker crashes after result persistence but before queue acknowledgement, the message may be delivered again. The next worker checks the durable operation record and completes without repeating the effect. Use unique constraints or compare-and-set for state, plus remote idempotency/reconciliation for external services."},{"question":"What protects stale worker writes?","options":["Ownership epoch/fencing","A model prompt","Queue length"],"answer":0,"explanation":"Design for queue backlog, worker failure, duplicate delivery and uneven tenant traffic. Fencing protects stale writes, and cancellation must be checked at execution boundaries. Measure queue age and throughput before scaling."}]
 lab: {"task":"Build a queue-backed worker with fake at-least-once delivery and a crash test.","acceptance":["Detect duplicate work and recover durable terminal state."],"solution":"Persist task ID, operation key, lease and outcome; acknowledge only after commit; inject crash before and after commit."}
 references: [{"title":"Temporal Workflow","url":"https://docs.temporal.io/workflows","author":"Temporal","type":"Primary source","version":"Rolling documentation","verifiedAt":"2026-12-19","status":"verified"},{"title":"Transactional outbox pattern","url":"https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html","author":"AWS","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"},{"title":"Activities","url":"https://docs.temporal.io/activities","author":"Temporal","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"}]
 lastReviewed: "2026-12-19"
-contentVersion: 4
+contentVersion: 5
 primerRefs: ["P16","P17","P18"]
 start: {"hook":"Why did two workers receive the same job?","scene":"A dispatcher sends job J1 to a worker. The worker completes it but loses the message confirming completion. The dispatcher still sees unfinished work.","steps":["A queue holds jobs until a worker acknowledges them. Redelivery helps recover from crashes but can repeat effects. Give the intended action a stable key and store the confirmed result before acknowledging the job.","After a restart, look up the local result first. If it is missing, check the service that performed the action. A new delivery does not imply a new intention."],"question":"A worker saved the confirmed result and crashed just before acknowledgement. What should the replacement do?","hint":"Which record already exists?","answer":"Check that J1’s saved result matches this operation, reuse it and acknowledge the job. Avoid issuing another external action.","trace":"The first run loses the local save after the remote action. The second saves but misses acknowledgement. The third finds the result. The final one-element list verifies one outside effect across three attempts.","transfer":"Restart the worker between external commit and acknowledgement. Verify durable terminal state, deduplication and recovery evidence."}
 status: "draft"
@@ -120,7 +120,7 @@ assert run_job("J1", "op-1") == "done:op-1"
 assert remote_effects == ["op-1"]
 ```
 
-<Lab id="case" lesson="D7.02" />
+<Lab id="redelivery" />
 
 <Lab id="infra" />
 

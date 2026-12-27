@@ -185,8 +185,7 @@ test('mobile labs fit and all playground sliders start with valid values', async
       route,
     ).toBeLessThanOrEqual(320);
     if (route === '/playground/') {
-      await expect(page.locator('.lab-card')).toHaveCount(44);
-      await expect(page.locator('.case-row')).toHaveCount(45);
+      await expect(page.locator('.lab-card')).toHaveCount(89);
     }
   }
   expect(errors).toEqual([]);
@@ -199,12 +198,24 @@ test('every playground lab page fits a phone and starts with valid controls', as
   await page.setViewportSize({ width: 320, height: 720 });
   await page.goto('/playground/');
   const links = await page
-    .locator('.lab-card h3 a, .case-row-head a')
+    .locator('.lab-card h3 a')
     .evaluateAll((nodes) => nodes.map((n) => (n as HTMLAnchorElement).getAttribute('href')!));
   expect(links).toHaveLength(89);
   for (const href of links) {
     await page.goto(href);
     await expect(page.locator('.lab-stage section.lab fieldset').first()).toBeEnabled();
+    const visual = page.locator('.lab-stage .simulation');
+    if (await visual.count()) {
+      expect(await visual.evaluate((el) => el.scrollWidth - el.clientWidth), href).toBeLessThanOrEqual(1);
+      const activeNode = visual.locator('.sim-path [aria-current=step]');
+      if (await activeNode.count()) {
+        const fills = await activeNode.evaluate((node) => {
+          const background = (el:Element) => getComputedStyle(el).backgroundColor;
+          return [background(node),background(node.nextElementSibling!)];
+        });
+        expect(fills[0], href).not.toEqual(fills[1]);
+      }
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth), href).toBeLessThanOrEqual(320);
     const invalid = await page
       .locator('input[type=range]')

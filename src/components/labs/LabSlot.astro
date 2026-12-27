@@ -1,6 +1,5 @@
 ---
-// Used inside lesson MDX as <Lab id="kv" />, or <Lab id="case" lesson="D5.02" /> for labs with
-// lesson-specific fixtures. Renders the lab where the text needs it and hydrates it once the browser is idle.
+import lessonLabs from '../../data/lesson-labs.json';
 import Lab from './Lab';
 interface Props {
   id: string;
@@ -10,5 +9,7 @@ const { id, lesson } = Astro.props;
 ---
 
 <div class="lab-slot" id={'lab-' + id}>
+  <!-- Retain incoming links saved before the visual labs shipped. -->
+  {Object.values(lessonLabs).includes(id) && <span id="lab-case" aria-hidden="true"></span>}
   <Lab client:idle id={id} lessonId={lesson} />
 </div>

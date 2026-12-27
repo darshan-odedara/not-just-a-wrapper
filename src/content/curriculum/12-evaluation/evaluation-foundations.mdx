@@ -8,12 +8,12 @@ estimatedMinutes: 25
 prerequisites: ["D4.02","D3.10"]
 objectives: ["Explain grader in the production AI system.","Implement and measure evaluation foundations against a controlled fixture."]
 glossary: [{"term":"Grader","definition":"A test or assessment that maps an observed outcome to an evaluation result."},{"term":"Fixture","definition":"Controlled input and environment for repeatable testing."}]
-visualizationIds: ["case"]
+visualizationIds: ["outcome"]
 quiz: [{"question":"What should an agent grader inspect?","options":["Actual outcome and constraints","Claimed success only","Longest response"],"answer":0,"explanation":"An evaluation defines a task, expected behavior, environment, trial, trace and outcome. A task specifies inputs and goals; a trial executes a specific configuration; the trace records actions; the grader measures outcome. An agent system evaluation covers the model plus prompts, tools, state and runtime."},{"question":"What is a trial?","options":["A model weight tensor","One execution of a task under a configuration","A source index"],"answer":1,"explanation":"For a calculator agent, fixtures include valid addition, malformed arguments and an unreachable goal. Graders compare final output, denied unsafe actions and termination under step budget. An answer saying “done” without the expected result fails. Repeat tasks with fixed configurations and independent environment resets."},{"question":"Which graders are a good starting point?","options":["Deterministic checks when possible","Uncalibrated model opinion only","No expected result"],"answer":0,"explanation":"Start with deterministic checks and supplement with human or model judges for subjective qualities. Separate failure categories and retain versioned fixture definitions. Avoid using training or prompt-tuning examples as your only holdout."}]
 lab: {"task":"Create ten tasks and deterministic graders with synthetic state.","acceptance":["Grade actual effects and terminal states; reproduce runs from fixture IDs."],"solution":"Define a fixture and grader interface; reset environment per trial and aggregate pass counts, failure types, latency and tool calls."}
 references: [{"title":"Demystifying evals for AI agents","url":"https://www.anthropic.com/research/demystifying-evals-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2026-01-09","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 4
+contentVersion: 5
 primerRefs: ["P04","P06","P22"]
 start: {"hook":"Did the assistant actually finish the task?","scene":"Two assistants say “Ticket created”. One left a single ticket. The other left two. Reading the sentence alone gives them the same score.","steps":["Define a task with a starting state, instructions and observable success conditions. One attempt is a trial. A grader checks the outcome and forbidden side effects against the saved evidence.","Reset the starting state between trials. Otherwise a later assistant may appear successful by finding an earlier ticket. Record the program version and inputs so another person can replay the comparison."],"question":"A third assistant created exactly one ticket but also changed the customer’s address. Does it pass?","hint":"Which actions were permitted by the task?","answer":"No. Count the unauthorized edit separately and fail the run even if the requested ticket exists. Include the evidence in the report.","trace":"The program checks the answer, number of illegal effects and completion status together. Both examples return five. Only the first has zero illegal effects, so only that one passes.","transfer":"Create ten reproducible tasks. Grade terminal states and effects deterministically, including a confident false success."}
 status: "draft"
@@ -113,7 +113,7 @@ Run the grader against deliberately constructed good, missing, duplicate and wro
 
 Keep the trace for diagnosis. A timeout followed by reconciliation can satisfy the same outcome as a direct success. Report recovery rate and cost separately from task completion.
 
-<Lab id="case" lesson="D8.01" />
+<Lab id="outcome" />
 
 <Cheatsheet
   rows={[

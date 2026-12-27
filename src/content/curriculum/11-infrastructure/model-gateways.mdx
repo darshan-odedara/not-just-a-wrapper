@@ -8,12 +8,12 @@ estimatedMinutes: 25
 prerequisites: ["D5.02","D7.02"]
 objectives: ["Explain model gateway in the production AI system.","Implement and measure model gateways against a controlled fixture."]
 glossary: [{"term":"Model gateway","definition":"A service routing model requests through policy, provider adapters and capacity controls."},{"term":"Fixture","definition":"Controlled input and environment for repeatable testing."}]
-visualizationIds: ["case"]
+visualizationIds: ["gateway"]
 quiz: [{"question":"What must fallback preserve?","options":["Required capabilities and policy","Only model name","Nothing"],"answer":0,"explanation":"A gateway centralizes provider compatibility, model selection, credentials, per-tenant quotas, rate limits, tracing and fallback. It accepts an internal model request contract and selects a route based on required capabilities, policy, cost and available capacity. Keep provider credentials on trusted infrastructure."},{"question":"What does a circuit breaker do?","options":["Removes authorization","Temporarily avoids failing dependency","Trains a provider"],"answer":1,"explanation":"If route A supports tools but returns a rate limit error and route B lacks tools, the request cannot safely fall back to B when tool use is required. If C supports tools with sufficient permissions and quota, fallback may be allowed. Count attempts and preserve distinct request IDs."},{"question":"Where keep API credentials?","options":["Trusted gateway environment","Client bundle","Model prompt"],"answer":0,"explanation":"Rate limiting protects provider and internal budgets; circuit breakers temporarily avoid persistently failing routes. Fallback changes model behavior and must pass an evaluation gate. Keep sensitive data region and tenancy constraints explicit."}]
 lab: {"task":"Build a gateway with fake providers and policy-aware fallback.","acceptance":["Test rate limit, incompatible route, breaker opening and quota exhaustion."],"solution":"Use a typed routing table with capability predicates, token budget counters and a small circuit-breaker state machine."}
 references: [{"title":"LiteLLM","url":"https://docs.litellm.ai/docs/","author":"LiteLLM","type":"Primary source","version":"Rolling documentation","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 4
+contentVersion: 5
 primerRefs: ["P14","P17","P19"]
 start: {"hook":"When should a router refuse every supplier?","scene":"One supplier is overloaded. Another is available but cannot run the required lookup. Sending the job to the second would give a reply without evidence.","steps":["A gateway sits between applications and model providers. It checks required features, permitted regions and traffic limits before choosing a route. A circuit breaker can temporarily mark a failing supplier unavailable.","If allowed 60 requests and 90,000 tokens each minute, a steady 3,000 tokens per request allows 30 requests. The smaller of the two limits wins. Leave room for variation in real requests."],"question":"A 1,000-token job replaces each 3,000-token job. Can the gateway now send 90 per minute?","hint":"Which limit stayed fixed?","answer":"No. The token allowance could cover 90, but the request ceiling still limits you to 60. Queue within a deadline or report overload.","trace":"The route check skips A because its circuit is open. B lacks tools. C meets both the required region and the tool requirement. Removing C would leave no eligible choice.","transfer":"Drive fake providers through throttling, an incompatible route, an open breaker and quota exhaustion. Record the decision and usage in each case."}
 status: "draft"
@@ -122,7 +122,7 @@ routes = [
 assert choose_route(routes, True, "EU") == "C"
 ```
 
-<Lab id="case" lesson="D7.04" />
+<Lab id="gateway" />
 
 <Cheatsheet
   rows={[

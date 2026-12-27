@@ -8,12 +8,12 @@ estimatedMinutes: 25
 prerequisites: ["D1.07"]
 objectives: ["Explain backpressure in the production AI system.","Implement and measure async backend against a controlled fixture."]
 glossary: [{"term":"Backpressure","definition":"A mechanism that limits incoming work to the ability of consumers to process it."},{"term":"Fixture","definition":"Controlled input and environment for repeatable testing."}]
-visualizationIds: ["case"]
+visualizationIds: ["eventLoop"]
 quiz: [{"question":"What does await permit?","options":["Cooperative scheduling during waiting","Unlimited CPU speed","Automatic permissions"],"answer":0,"explanation":"An asynchronous Python event loop schedules coroutines that cooperatively yield at await points. I/O waits can overlap; CPU-heavy or blocking synchronous operations can stall other coroutines. A FastAPI handler can await model API and database operations without dedicating one blocking thread per request. Use bounded concurrency instead of launching an unbounded task per item."},{"question":"What bounds active I/O tasks?","options":["A larger prompt","Semaphore or bounded queue","An embedding model"],"answer":1,"explanation":"Ten requests each wait 200 ms. Sequential processing takes roughly 2 s. A concurrency limit of 2 produces five waves and takes roughly 1 s in a synthetic no-overhead setting. A limit of ten takes 200 ms, but may exceed upstream capacity. Use a semaphore or bounded queue and enforce deadlines."},{"question":"How should blocking CPU work be handled?","options":["Appropriate worker/process isolation","Block the loop indefinitely","Ignore deadlines"],"answer":0,"explanation":"Cancel child tasks when parent scope ends, handle task exceptions, and isolate CPU work appropriately. Measure event-loop lag, pending tasks and queue age. Apply admission decisions before accepting excess work."}]
 lab: {"task":"Implement bounded concurrent requests and cancellation tests.","acceptance":["Assert active work never exceeds the configured limit and cleanup happens on cancellation."],"solution":"Use asyncio.TaskGroup, a semaphore and asyncio.timeout around fake I/O; inject a failure and verify sibling cancellation and resource cleanup."}
 references: [{"title":"Coroutines and tasks","url":"https://docs.python.org/3/library/asyncio-task.html","author":"Python","type":"Primary source","version":"3.15.3","verifiedAt":"2026-12-19","status":"verified"},{"title":"Resource constraints","url":"https://docs.docker.com/engine/containers/resource_constraints/","author":"Docker","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"}]
 lastReviewed: "2026-12-19"
-contentVersion: 4
+contentVersion: 5
 primerRefs: ["P05","P17"]
 start: {"hook":"How can one program keep three people waiting less?","scene":"Three jobs each wait one second for a reply. Waiting for each in turn takes three seconds. Let two start together and the third can finish around second two.","steps":["An asynchronous program can pause a job during a wait. An event loop schedules other ready jobs. A blocking call that holds the loop prevents everyone else from making progress, even when their replies have arrived.","Limit the number of active jobs. Picture two entry passes. A waiting job borrows a pass on entry and must return it on success, failure or cancellation. The programming tool for this limit is a semaphore."],"question":"One of the first two jobs is cancelled while waiting. What could leave the third job stuck?","hint":"Follow the entry passes on the error path.","answer":"If cancelled jobs leak passes, the pool can shrink to zero. Release on every exit path and test that active work returns to zero.","trace":"Ten tasks compete for two slots. Count active on entry and update peak. The finally block subtracts one even when work stops early. The last assertion checks both the highest count and cleanup.","transfer":"Measure peak active work. Cancel a request mid-run, verify cleanup and prove the concurrency limit holds during failures."}
 status: "draft"
@@ -124,7 +124,7 @@ A blocking library call inside an async endpoint still holds the event loop. Swi
 
 Test cancellation while waiting for capacity and while a request is active. Release permits in cleanup and verify no child task survives the request unless durable ownership was transferred.
 
-<Lab id="case" lesson="D7.01" />
+<Lab id="eventLoop" />
 
 <Cheatsheet
   rows={[

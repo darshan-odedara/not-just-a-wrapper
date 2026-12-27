@@ -8,12 +8,12 @@ estimatedMinutes: 25
 prerequisites: ["D6.02"]
 objectives: ["Explain capability declaration and the associated protocol boundary.","Implement and verify mcp capabilities and discovery with deterministic fixtures."]
 glossary: [{"term":"Capability declaration","definition":"Structured metadata advertising a supported feature under a protocol revision."},{"term":"Contract","definition":"Explicit agreed behavior and message shape between components."}]
-visualizationIds: ["case"]
+visualizationIds: ["discovery"]
 quiz: [{"question":"What distinguishes tools from resources?","options":["Tools are invocable capabilities; resources are addressable data","Both are always model weights","Resources always write data"],"answer":0,"explanation":"Load descriptions for available features, retain their provenance and schemas, and expose only allowed operations to the model. For supported server tools, tools/list discovers descriptions and tools/call invokes an approved named tool. A protocol client should distinguish unsupported feature, invalid parameters, authorization denial and execution failure."},{"question":"Does discovery grant access?","options":["Yes, always","No, authorization is separate","Only when a server name is known"],"answer":1,"explanation":"A server publishes search_docs and create_ticket. A read-only user is permitted search_docs only, even if the other tool is discoverable. An extension requiring a client capability should be selected only if the current client supports it. For older server-initiated sampling, elicitation or roots, consult that revision instead of assuming legacy message directions apply to modern MCP."},{"question":"What should unsupported extensions cause?","options":["Explicit unsupported-feature handling","Silent undefined behavior","Unlimited fallback"],"answer":0,"explanation":"Tool discovery supplies named operations and input schemas. Resources provide addressable data, while prompts provide reusable prompt templates. Their exact methods, metadata and extension contracts depend on the pinned MCP revision. Modern 2026-07-28 protocol messages carry version and capability metadata per request; legacy revisions negotiated them during initialization."}]
 lab: {"task":"Implement discovery and typed invocation with unsupported-feature tests.","acceptance":["Validate tool schemas and capability metadata.","Verify unavailable or forbidden features are denied."],"solution":"Create a fake discovery response and registry filtered by host policy; test invocation success, unknown capability, malformed args and cross-scope resources."}
 references: [{"title":"MCP Tools","url":"https://modelcontextprotocol.io/specification/2026-07-28/server/tools","author":"MCP project","type":"Primary source","version":"2026-07-28","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 4
+contentVersion: 5
 primerRefs: ["P04","P14","P19"]
 start: {"hook":"What can you learn from a service menu?","scene":"The menu offers a document, a reusable question template and an action to create a ticket. Reading the menu has created zero tickets.","steps":["A resource provides information, a prompt offers prepared messages and a tool exposes an operation. Discovery means asking what is available. Access to a listing does not grant permission to use every entry.","A large menu arrives in pages. Follow the continuation marker, called a cursor, until the service says there are no more pages. Remember markers and impose a limit so a broken menu cannot trap the app."],"question":"Page two points straight back to page two. Does an empty page mean discovery succeeded?","hint":"Inspect both the contents and the continuation marker.","answer":"The repeated marker means the listing is stuck. Report it as incomplete. A missing tool in this partial result may still exist.","trace":"The first page supplies search and sends us to p2. That page adds export and ends the list. Change its marker to p2 again and the seen set catches the cycle before another fetch.","transfer":"Remove a capability after discovery and test a typed invocation. Explain why discovery alone cannot grant permission."}
 status: "draft"
@@ -127,7 +127,7 @@ else:
     raise AssertionError("Missed cycle")
 ```
 
-<Lab id="case" lesson="D6.04" />
+<Lab id="discovery" />
 
 <Cheatsheet
   rows={[

@@ -8,12 +8,12 @@ estimatedMinutes: 20
 prerequisites: ["D1.06","D2.03"]
 objectives: ["Compare exact-prefix, response and semantic caching.","Design versioned cache keys with scope and freshness."]
 glossary: [{"term":"Cache key","definition":"A value identifying reusable computation or data under declared equivalence."},{"term":"Provenance","definition":"Recorded origin and identity of information."}]
-visualizationIds: ["case", "cache"]
+visualizationIds: ["prefix", "cache"]
 quiz: [{"question":"What can a prefix cache reuse?","options":["Intermediate computation for matching prefixes","Every earlier final answer","External actions"],"answer":0,"explanation":"Prefix computation and response reuse are different."},{"question":"How should a cache handle changed policy?","options":["Ignore it","Include policy version or invalidate","Increase expiry"],"answer":1,"explanation":"A policy change may invalidate the cached result."},{"question":"What is the risk of semantic caching?","options":["Similar queries can require different answers","It always corrupts embeddings","It cannot reduce work"],"answer":0,"explanation":"Approximate matching can produce incorrect substitutions."}]
 lab: {"task":"Benchmark repeated prompts and implement versioned tenant-safe response keys.","acceptance":["Prove same-scope requests hit and cross-tenant requests miss.","Test policy-version change and expired entries."],"solution":"Hash a canonical serialization of tenant, model revision, prompt revision, policy revision, evidence versions and request content. Store expiry and test each key field independently."}
 references: [{"title":"Effective context engineering for AI agents","url":"https://www.anthropic.com/research/effective-context-engineering-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2025-09-29","verifiedAt":"2026-12-19","status":"verified"},{"title":"Prompt caching","url":"https://developers.openai.com/api/docs/guides/prompt-caching","author":"OpenAI","type":"Primary source","version":"Responses API, rolling","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 4
+contentVersion: 5
 primerRefs: ["P14","P16","P19","P22"]
 start: {"hook":"When can you safely reuse yesterday’s answer?","scene":"Two customers ask “How much is shipping?” Their questions match exactly. One has a different contract. Reusing the whole reply could expose a private rate.","steps":["An unchanged opening section can sometimes reuse saved calculations while the service still writes a new answer. Reusing a complete reply skips that work, including any fresh lookup it would have performed.","A cache is a store of results for later use. Label entries with the customer boundary, policy version, model and other inputs that affect the answer. Similar wording is only a clue. Check permissions and freshness again."],"question":"The question and customer stay the same. A price update lands at noon. Can you reuse the morning reply?","hint":"Which part of the answer depends on the updated record?","answer":"Invalidate the old answer or require the current price revision in its lookup key. A fixed opening block may still be reusable if its actual contents match.","trace":"The program writes the inputs in a fixed order and computes a compact label for that text. Switching shop A to B or policy p1 to p2 changes the label. A missing input could allow unsafe reuse even with a correct label calculation.","transfer":"Benchmark cold and warm requests. Demonstrate misses for policy, model or tenant changes, and a similar question that must receive a different answer."}
 status: "draft"
@@ -125,7 +125,7 @@ A prompt has 8,000 reusable tokens and a changing suffix of 2,000. Suppose cache
 
 Log actual cached-token usage. A timestamp at the beginning of the request can invalidate later prefix reuse. Move genuinely variable data after stable instructions when semantics permit. For stored final answers, expiry alone cannot handle revoked access. Recheck eligibility at read time and invalidate derived entries when the policy or evidence changes.
 
-<Lab id="case" lesson="D2.09" />
+<Lab id="prefix" />
 
 <Lab id="cache" />
 

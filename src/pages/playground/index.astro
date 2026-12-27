@@ -4,17 +4,14 @@ import LabAbout from '../../components/labs/LabAbout.astro';
 import { labCatalog } from '../../lib/labs';
 import { groups } from '../../lib/groups';
 import { modules } from '../../lib/curriculum';
-const catalog = await labCatalog();
-const labs = catalog.filter((l) => l.kind === 'lab');
-const cases = catalog.filter((l) => l.kind === 'case');
+const labs = await labCatalog();
 const moduleTitle = (id: string) => modules.find((m) => m.id === id)?.title ?? id;
 const sections = groups
   .map((g) => ({
     ...g,
     labs: labs.filter((l) => l.group === g.id),
-    cases: cases.filter((l) => l.group === g.id),
   }))
-  .filter((g) => g.labs.length + g.cases.length);
+  .filter((g) => g.labs.length);
 ---
 
 <Base title="Playground">
@@ -22,7 +19,7 @@ const sections = groups
     <div class="eyebrow">Interactive playground</div>
     <h1 class="page-title">Explore the mechanics</h1>
     <p class="lede">
-      {labs.length} labs and {cases.length} lesson cases. Each one runs on deterministic fixtures, so the
+      {labs.length} interactive labs. Each one runs on deterministic fixtures, so the
       same inputs always give the same result. Open one to try it, or read what it covers first.
     </p>
 
@@ -54,22 +51,6 @@ const sections = groups
                   Open lab
                 </a>
               </article>
-            ))}
-          </div>
-        )}
-        {s.cases.length > 0 && (
-          <div class="case-list">
-            <h3>Lesson cases</h3>
-            {s.cases.map((lab) => (
-              <div class="case-row">
-                <div class="case-row-head">
-                  <span class="id">{lab.lessons[0].displayId}</span>
-                  <a class="font-semibold" href={'/playground/' + lab.slug + '/'}>
-                    {lab.title}
-                  </a>
-                </div>
-                <LabAbout lab={lab} />
-              </div>
             ))}
           </div>
         )}

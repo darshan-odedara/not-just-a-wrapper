@@ -1,5 +1,5 @@
 import type { Measurement, Scenario } from './simulation';
-import { rate } from './simulation';
+import { rate } from './simulation.ts';
 
 export const admission: Measurement = {
   title: 'Tool admission deadline',

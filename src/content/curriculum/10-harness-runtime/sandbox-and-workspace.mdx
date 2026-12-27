@@ -8,12 +8,12 @@ estimatedMinutes: 25
 prerequisites: ["D5.01","D6.06"]
 objectives: ["Explain sandbox and its architectural purpose.","Implement sandbox and workspace with typed state, validation and failure tests."]
 glossary: [{"term":"Sandbox","definition":"Enforced limits on an execution environment's resources and access."},{"term":"Invariant","definition":"A required property that must hold across valid state transitions."}]
-visualizationIds: ["case"]
+visualizationIds: ["cleanup"]
 quiz: [{"question":"What do containers typically share?","options":["Host kernel","All credentials necessarily","Every model context"],"answer":0,"explanation":"Tool execution can run code or commands with side effects. Process isolation, containers and microVMs provide different isolation properties. Containers usually share a host kernel; stronger boundaries may use virtualized kernels. Security depends on configuration, host exposure and threat model."},{"question":"How to validate a requested file path?","options":["Check substring only","Resolve and enforce workspace boundary","Trust model claim"],"answer":1,"explanation":"Create an ephemeral workspace rooted in a permitted directory with explicit mounts, nonprivileged identity, limited CPU, memory, time and outbound connectivity. Resolve symlinks and paths against the workspace boundary, and exclude host secrets. On completion or cancellation, collect intended artifacts and clean up transient resources."},{"question":"Why set resource limits?","options":["Bound runaway execution","Increase vocabulary","Automatically authorize writes"],"answer":0,"explanation":"A tool proposes reading ../secret.txt from a workspace root. The executor resolves the target and rejects it before opening the file. A path prefix string match alone is insufficient against sibling directories or symlink escapes. Test both direct and indirect boundary violations."}]
 lab: {"task":"Run benign commands in an isolated local fixture and test restrictions.","acceptance":["Deny outside paths, network targets and resource limit violations."],"solution":"Use a dedicated restricted execution environment; resolve paths safely, apply OS-level enforcement and test resource/time bounds."}
 references: [{"title":"Harness engineering","url":"https://openai.com/index/harness-engineering/","author":"OpenAI","type":"Primary source","version":"2026-02-11","verifiedAt":"2026-12-19","status":"verified"},{"title":"Resource constraints","url":"https://docs.docker.com/engine/containers/resource_constraints/","author":"Docker","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"}]
 lastReviewed: "2026-12-19"
-contentVersion: 4
+contentVersion: 5
 primerRefs: ["P19","P20"]
 start: {"hook":"What should survive a disposable workspace?","scene":"A temporary helper can read a project, build a package and leave. You want the package, without copying its whole working folder into permanent storage.","steps":["A sandbox restricts what a running process can reach. Decide which files are readable, which directory is writable, whether the network is needed and how much time and memory the job can use.","At the end check each proposed output against an allowed list and size budget. Keep only verified artifacts, then discard temporary files. A folder name alone provides no isolation."],"question":"The build produces the expected package and an unexpected settings file. Should both leave the workspace?","hint":"What information might a settings file contain?","answer":"Keep only the authorized package after inspection. Reject the settings file and check whether sensitive settings were available unnecessarily.","trace":"Both dist.whl and secret.env appear in the first result set. Only the wheel is allowed out. The second job takes 61 against a limit of 60, so even a small package cannot turn it into an on-time success.","transfer":"Run benign commands in an isolated fixture. Verify outside paths, denied destinations and excess resource use are blocked and cleanup occurs on failure."}
 status: "draft"
@@ -131,7 +131,7 @@ assert collect_outputs({"dist.whl": 500, "secret.env": 10}, {"dist.whl"}, 1000, 
 assert collect_outputs({"dist.whl": 500}, {"dist.whl"}, 1000, 61, 60)["status"] == "timeout"
 ```
 
-<Lab id="case" lesson="D5.04" />
+<Lab id="cleanup" />
 
 <Cheatsheet
   rows={[

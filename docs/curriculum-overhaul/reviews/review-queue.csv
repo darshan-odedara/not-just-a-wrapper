@@ -8,17 +8,17 @@ M01.06,src/content/curriculum/01-foundation-models/model-adaptation-and-selectio
 M02.01,src/content/curriculum/02-inference/context-windows-and-inference-efficiency.mdx,KV TTFT,untested,pending
 M02.02,src/content/curriculum/02-inference/model-apis-and-streaming.mdx,API SSE UTF HTTP TCP JSON ID,untested,pending
 M02.03,src/content/curriculum/02-inference/structured-output-and-tools.mdx,JSON ID,untested,pending
-M02.04,src/content/curriculum/02-inference/provider-abstraction.mdx,API ID D5,untested,pending
+M02.04,src/content/curriculum/02-inference/provider-abstraction.mdx,API ID,untested,pending
 M02.05,src/content/curriculum/02-inference/inference-serving.mdx,GPU KV TTFT,untested,pending
-M02.06,src/content/curriculum/02-inference/provider-contracts-and-cancellation.mdx,ID R1 R2 C4 O9 M02 X01 HTTP API,untested,pending
+M02.06,src/content/curriculum/02-inference/provider-contracts-and-cancellation.mdx,ID R1 R2 C4 O9 HTTP API,untested,pending
 M03.01,src/content/curriculum/03-context-engineering/context-versus-prompt-engineering.mdx,ID,untested,pending
-M03.02,src/content/curriculum/03-context-engineering/instruction-design.mdx,ISO D2 XML,untested,pending
+M03.02,src/content/curriculum/03-context-engineering/instruction-design.mdx,ISO XML,untested,pending
 M03.03,src/content/curriculum/03-context-engineering/dynamic-context-and-budgeting.mdx,ID,untested,pending
 M03.04,src/content/curriculum/03-context-engineering/compaction-and-summarization.mdx,T7 A17 ID,untested,pending
 M03.05,src/content/curriculum/03-context-engineering/progressive-disclosure-and-skills.mdx,ID,untested,pending
 M03.06,src/content/curriculum/03-context-engineering/context-isolation-and-delegation.mdx,ID USD,untested,pending
-M03.07,src/content/curriculum/03-context-engineering/caching-and-context-performance.mdx,TTL D2,untested,pending
-M03.08,src/content/curriculum/03-context-engineering/context-evaluation.mdx,D2 CPU,untested,pending
+M03.07,src/content/curriculum/03-context-engineering/caching-and-context-performance.mdx,TTL,untested,pending
+M03.08,src/content/curriculum/03-context-engineering/context-evaluation.mdx,CPU,untested,pending
 M04.01,src/content/curriculum/04-embeddings-retrieval/embeddings-and-similarity.mdx,L2,untested,pending
 M04.02,src/content/curriculum/04-embeddings-retrieval/parsing-and-ingestion.mdx,USD PDF ID OCR ACL,untested,pending
 M04.03,src/content/curriculum/04-embeddings-retrieval/chunking.mdx,,untested,pending
@@ -30,60 +30,60 @@ M05.02,src/content/curriculum/05-rag/query-transformation.mdx,EU ID US,untested,
 M05.03,src/content/curriculum/05-rag/grounded-generation.mdx,ID PDF URL ACL,untested,pending
 M05.04,src/content/curriculum/05-rag/advanced-retrieval.mdx,SQL API,untested,pending
 M05.05,src/content/curriculum/05-rag/rag-evaluation-and-operations.mdx,RAG MRR DCG RR,untested,pending
-M06.01,src/content/curriculum/06-tool-protocols/tool-registry-and-execution.mdx,ID D5,untested,pending
+M06.01,src/content/curriculum/06-tool-protocols/tool-registry-and-execution.mdx,ID,untested,pending
 M06.02,src/content/curriculum/06-tool-protocols/protocol-foundations.mdx,JSON RPC HTTP REST SSE POST ID API,untested,pending
 M06.03,src/content/curriculum/06-tool-protocols/mcp-architecture.mdx,MCP IDE,untested,pending
 M06.04,src/content/curriculum/06-tool-protocols/mcp-transports-and-lifecycle.mdx,HTTP MCP JSON SSE UTF RPC POST ID EOF,untested,pending
-M06.05,src/content/curriculum/06-tool-protocols/mcp-capabilities-and-discovery.mdx,MCP D6,untested,pending
+M06.05,src/content/curriculum/06-tool-protocols/mcp-capabilities-and-discovery.mdx,MCP,untested,pending
 M06.06,src/content/curriculum/06-tool-protocols/authentication-and-authorization.mdx,PKCE ID API URI JWT,untested,pending
-M06.07,src/content/curriculum/06-tool-protocols/mcp-security.mdx,MCP HTTP SSRF URL API D6,untested,pending
+M06.07,src/content/curriculum/06-tool-protocols/mcp-security.mdx,MCP HTTP SSRF URL API,untested,pending
 M06.08,src/content/curriculum/06-tool-protocols/a2a-and-agent-interoperability.mdx,ID A2A MCP M1 M2 A2 GPU,untested,pending
 M06.09,src/content/curriculum/06-tool-protocols/integration-engineering.mdx,ID API URL,untested,pending
-M06.10,src/content/curriculum/06-tool-protocols/computer-use-and-browser-agents.mdx,DOM ID D6 GPU,untested,pending
-M06.11,src/content/curriculum/06-tool-protocols/protocol-compatibility-and-contracts.mdx,SDK MCP A2A JSON D6,untested,pending
-M07.01,src/content/curriculum/07-agent-fundamentals/agent-versus-workflow.mdx,D4,untested,pending
+M06.10,src/content/curriculum/06-tool-protocols/computer-use-and-browser-agents.mdx,DOM ID GPU,untested,pending
+M06.11,src/content/curriculum/06-tool-protocols/protocol-compatibility-and-contracts.mdx,SDK MCP A2A JSON,untested,pending
+M07.01,src/content/curriculum/07-agent-fundamentals/agent-versus-workflow.mdx,,untested,pending
 M07.02,src/content/curriculum/07-agent-fundamentals/agent-loop-and-react.mdx,ID D4,untested,pending
 M07.03,src/content/curriculum/07-agent-fundamentals/workflow-patterns.mdx,ID D4,untested,pending
-M07.04,src/content/curriculum/07-agent-fundamentals/planning-and-search.mdx,D4,untested,pending
-M08.01,src/content/curriculum/08-orchestration/state-machines-and-graphs.mdx,ALLOWED D4,untested,pending
-M08.02,src/content/curriculum/08-orchestration/multi-agent-coordination.mdx,D4,untested,pending
+M07.04,src/content/curriculum/07-agent-fundamentals/planning-and-search.mdx,,untested,pending
+M08.01,src/content/curriculum/08-orchestration/state-machines-and-graphs.mdx,ALLOWED,untested,pending
+M08.02,src/content/curriculum/08-orchestration/multi-agent-coordination.mdx,,untested,pending
 M08.03,src/content/curriculum/08-orchestration/human-in-the-loop.mdx,H1 H2 ID,untested,pending
 M08.04,src/content/curriculum/08-orchestration/durable-orchestration.mdx,T7 ID R8 DB API,untested,pending
 M08.05,src/content/curriculum/08-orchestration/framework-comparison.mdx,SDK ADK ID AI,untested,pending
-M09.01,src/content/curriculum/09-memory-state/conversation-state.mdx,ID M3 D2 UI SQL,untested,pending
-M09.02,src/content/curriculum/09-memory-state/memory-architecture.mdx,I9 USD EUR GBP JPY D2 CRUD,untested,pending
-M09.03,src/content/curriculum/09-memory-state/durable-workflows-and-storage.mdx,ID D7,untested,pending
-M09.04,src/content/curriculum/09-memory-state/memory-consolidation-and-deletion.mdx,T1 T2 P1 ID M09 X01 UI,untested,pending
+M09.01,src/content/curriculum/09-memory-state/conversation-state.mdx,ID M3 UI SQL,untested,pending
+M09.02,src/content/curriculum/09-memory-state/memory-architecture.mdx,I9 USD EUR GBP JPY CRUD,untested,pending
+M09.03,src/content/curriculum/09-memory-state/durable-workflows-and-storage.mdx,ID,untested,pending
+M09.04,src/content/curriculum/09-memory-state/memory-consolidation-and-deletion.mdx,T1 T2 P1 ID UI,untested,pending
 M09.05,src/content/curriculum/09-memory-state/state-consistency-and-replay.mdx,ID,untested,pending
-M10.01,src/content/curriculum/10-harness-runtime/harness-anatomy.mdx,API ID P3 R2 D5 HTML,untested,pending
-M10.02,src/content/curriculum/10-harness-runtime/sandbox-and-workspace.mdx,CPU OS API POSIX D5,untested,pending
-M10.03,src/content/curriculum/10-harness-runtime/coding-agent-interfaces.mdx,D5,untested,pending
-M10.04,src/content/curriculum/10-harness-runtime/long-running-agents.mdx,API UI D5,untested,pending
+M10.01,src/content/curriculum/10-harness-runtime/harness-anatomy.mdx,API ID P3 R2 HTML,untested,pending
+M10.02,src/content/curriculum/10-harness-runtime/sandbox-and-workspace.mdx,CPU OS API POSIX,untested,pending
+M10.03,src/content/curriculum/10-harness-runtime/coding-agent-interfaces.mdx,,untested,pending
+M10.04,src/content/curriculum/10-harness-runtime/long-running-agents.mdx,API UI,untested,pending
 M10.05,src/content/curriculum/10-harness-runtime/permissions-and-policy-engine.mdx,ID,untested,pending
-M10.06,src/content/curriculum/10-harness-runtime/artifacts-and-event-streaming.mdx,ID SSE A9 D5,untested,pending
-M10.07,src/content/curriculum/10-harness-runtime/scheduling-and-lifecycle.mdx,ID GPU D5 URL,untested,pending
+M10.06,src/content/curriculum/10-harness-runtime/artifacts-and-event-streaming.mdx,ID SSE A9,untested,pending
+M10.07,src/content/curriculum/10-harness-runtime/scheduling-and-lifecycle.mdx,ID GPU URL,untested,pending
 M10.08,src/content/curriculum/10-harness-runtime/harness-source-code-study.mdx,ID CLI UI URL README,untested,pending
-M10.09,src/content/curriculum/10-harness-runtime/agent-computer-interface-design.mdx,M10 X01 UI,untested,pending
-M11.01,src/content/curriculum/11-infrastructure/async-backend.mdx,CPU API D7,untested,pending
-M11.02,src/content/curriculum/11-infrastructure/distributed-execution.mdx,J1 ID D7,untested,pending
-M11.03,src/content/curriculum/11-infrastructure/model-gateways.mdx,EU ID D7 API,untested,pending
-M11.04,src/content/curriculum/11-infrastructure/deployment-and-isolation.mdx,CPU GPU SLO D7 JSON HTML,untested,pending
-M11.05,src/content/curriculum/11-infrastructure/multi-tenancy-and-data-architecture.mdx,ID D7 UI RLS,untested,pending
-M12.01,src/content/curriculum/12-evaluation/evaluation-foundations.mdx,D8,untested,pending
+M10.09,src/content/curriculum/10-harness-runtime/agent-computer-interface-design.mdx,UI,untested,pending
+M11.01,src/content/curriculum/11-infrastructure/async-backend.mdx,CPU API,untested,pending
+M11.02,src/content/curriculum/11-infrastructure/distributed-execution.mdx,J1 ID,untested,pending
+M11.03,src/content/curriculum/11-infrastructure/model-gateways.mdx,EU ID API,untested,pending
+M11.04,src/content/curriculum/11-infrastructure/deployment-and-isolation.mdx,CPU GPU SLO JSON HTML,untested,pending
+M11.05,src/content/curriculum/11-infrastructure/multi-tenancy-and-data-architecture.mdx,ID UI RLS,untested,pending
+M12.01,src/content/curriculum/12-evaluation/evaluation-foundations.mdx,,untested,pending
 M12.02,src/content/curriculum/12-evaluation/metrics-and-statistics.mdx,F1 UI,untested,pending
 M12.03,src/content/curriculum/12-evaluation/llm-as-judge.mdx,GPU,untested,pending
-M12.04,src/content/curriculum/12-evaluation/agent-trajectory-and-outcome-evaluation.mdx,ID D8,untested,pending
-M12.05,src/content/curriculum/12-evaluation/benchmarks-and-regression.mdx,SWE GAIA D8,untested,pending
-M12.06,src/content/curriculum/12-evaluation/production-evaluation-loop.mdx,D8,untested,pending
-M12.07,src/content/curriculum/12-evaluation/experiment-design-and-release-gates.mdx,M12 X01,untested,pending
+M12.04,src/content/curriculum/12-evaluation/agent-trajectory-and-outcome-evaluation.mdx,ID,untested,pending
+M12.05,src/content/curriculum/12-evaluation/benchmarks-and-regression.mdx,SWE GAIA,untested,pending
+M12.06,src/content/curriculum/12-evaluation/production-evaluation-loop.mdx,,untested,pending
+M12.07,src/content/curriculum/12-evaluation/experiment-design-and-release-gates.mdx,,untested,pending
 M13.01,src/content/curriculum/13-observability-reliability/observability.mdx,API ID UI,untested,pending
 M13.02,src/content/curriculum/13-observability-reliability/cost-and-latency-engineering.mdx,USD TTFT GPU,untested,pending
-M13.03,src/content/curriculum/13-observability-reliability/reliability-and-operations.mdx,SLO D7,untested,pending
-M13.04,src/content/curriculum/13-observability-reliability/ci-cd-and-release-management.mdx,ID CI D7 UI,untested,pending
-M14.01,src/content/curriculum/14-security-governance/prompt-injection-and-trust-boundaries.mdx,D8,untested,pending
-M14.02,src/content/curriculum/14-security-governance/agent-security-and-privacy.mdx,EU OS URL D8 UI,untested,pending
-M14.03,src/content/curriculum/14-security-governance/human-oversight-and-governance.mdx,NIST AI RMF FAQ D8,untested,pending
-M14.04,src/content/curriculum/14-security-governance/threat-modeling-and-adversarial-testing.mdx,SSRF M14 X01 UI,untested,pending
-M15.01,src/content/curriculum/15-capstone/agent-design-review.mdx,ADR D4,untested,pending
-M15.02,src/content/curriculum/15-capstone/architecture-tradeoffs-and-adrs.mdx,ADR ID CPU M15 X01,untested,pending
-M15.03,src/content/curriculum/15-capstone/end-to-end-production-readiness.mdx,T7 API SSE SLO M15 X02,untested,pending
+M13.03,src/content/curriculum/13-observability-reliability/reliability-and-operations.mdx,SLO,untested,pending
+M13.04,src/content/curriculum/13-observability-reliability/ci-cd-and-release-management.mdx,ID CI UI,untested,pending
+M14.01,src/content/curriculum/14-security-governance/prompt-injection-and-trust-boundaries.mdx,,untested,pending
+M14.02,src/content/curriculum/14-security-governance/agent-security-and-privacy.mdx,EU OS URL UI,untested,pending
+M14.03,src/content/curriculum/14-security-governance/human-oversight-and-governance.mdx,NIST AI RMF FAQ,untested,pending
+M14.04,src/content/curriculum/14-security-governance/threat-modeling-and-adversarial-testing.mdx,SSRF UI,untested,pending
+M15.01,src/content/curriculum/15-capstone/agent-design-review.mdx,ADR,untested,pending
+M15.02,src/content/curriculum/15-capstone/architecture-tradeoffs-and-adrs.mdx,ADR ID CPU,untested,pending
+M15.03,src/content/curriculum/15-capstone/end-to-end-production-readiness.mdx,T7 API SSE SLO,untested,pending

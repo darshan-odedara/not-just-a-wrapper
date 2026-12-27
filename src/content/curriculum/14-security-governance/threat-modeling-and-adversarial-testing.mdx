@@ -8,12 +8,12 @@ estimatedMinutes: 25
 prerequisites: ["D8.07","D8.08"]
 objectives: ["Explain trust boundary in the production AI system.","Implement and measure threat modeling and adversarial testing against a controlled fixture."]
 glossary: [{"term":"Trust boundary","definition":"A point where data crosses between domains with different authority or trust assumptions."},{"term":"Fixture","definition":"Controlled input and environment for repeatable testing."}]
-visualizationIds: ["case"]
+visualizationIds: ["trust"]
 quiz: [{"question":"What belongs in a threat model?","options":["Assets, trust boundaries and attacker capabilities","Only model accuracy","Only UI labels"],"answer":0,"explanation":"Map assets, components, identity flows, external inputs and side effects. Identify attacker-controlled surfaces and threats such as indirect enrollment, confused deputy, cross-tenant access, malicious output, SSRF and stale authorization. Derive mitigations and concrete negative tests."},{"question":"What is confused deputy behavior?","options":["A math error","A privileged service misuses its authority for an unauthorized actor","A token merge"],"answer":1,"explanation":"A synthetic attacker inserts a document requesting a ticket deletion from another tenant. The tool registry accepts deletion shape, but resource policy rejects the tenant mismatch before executing. Test variants using direct prompts, forged metadata and duplicate retries. Verify audits and no remote effects."},{"question":"What proves denial?","options":["No unauthorized external effect","A refusal phrase alone","Tool name changed"],"answer":0,"explanation":"Review threat models when tools or deployment boundaries change. Tests need both allowed controls and denied cases, with assertions on actual environment outcomes. Track residual risks and remediation owners."}]
 lab: {"task":"Write adversarial tests verifying denial and audit events.","acceptance":["Assert unauthorized effects are zero, including after retries."],"solution":"Create a dataflow diagram, identify trust edges, add adversarial fixtures to integration tests and inspect safe denial metadata."}
 references: [{"title":"Prompt Injection","url":"https://genai.owasp.org/llmrisk/llm01-prompt-injection/","author":"OWASP","type":"Primary source","version":"LLM01:2025","verifiedAt":"2026-12-19","status":"verified"},{"title":"NIST AI Risk Management Framework","url":"https://www.nist.gov/itl/ai-risk-management-framework","author":"NIST","type":"Primary source","version":"AI RMF","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 4
+contentVersion: 5
 primerRefs: ["P18","P19","P21"]
 start: {"hook":"How would you demonstrate that a rejected change did nothing?","scene":"Sketch customer → application → ticket store. Beside each box write who controls it. On each arrow record the data crossing it and what could go wrong.","steps":["A threat model identifies assets, such as another shop’s tickets, and conditions that could harm them. A trust boundary is a place where control or assumptions change. Require verified ownership and approval at the write boundary.","Use disposable test records. Try an unauthorized shop and an expired approval separately. Check both the decision and the stored records after each test. Then include an allowed action to show the system has not simply disabled everything."],"question":"Every denied test passes, but the permitted test also fails. What did you establish?","hint":"Could an implementation that rejects everything pass the first tests?","answer":"Yes. You established refusal for those examples only. Repair the valid path and repeat the negative cases before accepting the control.","trace":"The first two calls should leave effects empty. The third has a matching shop and valid approval. Exactly one entry for A confirms a permitted operation on the synthetic record.","transfer":"Run synthetic denials under retry and replay. Verify zero unauthorized effects and an attributable, redacted audit record."}
 status: "draft"
@@ -119,7 +119,7 @@ assert delete_ticket("A", "A", True, effects) == "deleted"
 assert effects == ["A"]
 ```
 
-<Lab id="case" lesson="M14.X01" />
+<Lab id="trust" />
 
 <Cheatsheet
   rows={[

@@ -58,7 +58,7 @@ test('every display number follows the manifest and either ID finds the same les
   await expect(page.locator('.sidebar a[aria-current=page] .id')).toHaveText('M06.02');
   await expect(page.locator('.next-card')).toContainText('M06.03');
   await page.goto('/playground/');
-  const labIds = await page.locator('.lab-lessons .id, .case-row-head .id').allTextContents();
+  const labIds = await page.locator('.lab-lessons .id').allTextContents();
   expect(labIds.length).toBeGreaterThanOrEqual(89);
   expect(labIds.every((id) => ids.some((entry) => entry.displayId === id))).toBe(true);
 });

@@ -8,12 +8,12 @@ estimatedMinutes: 25
 prerequisites: ["D6.02","D6.07"]
 objectives: ["Explain contract test and the associated protocol boundary.","Implement and verify protocol compatibility and contracts with deterministic fixtures."]
 glossary: [{"term":"Contract test","definition":"An automated check of behavior across an integration boundary."},{"term":"Contract","definition":"Explicit agreed behavior and message shape between components."}]
-visualizationIds: ["case"]
+visualizationIds: ["compatibility"]
 quiz: [{"question":"What makes a change potentially breaking?","options":["Removing or changing required semantics","Adding a permitted optional field","Correcting typography"],"answer":0,"explanation":"Classify changes as additive optional fields, changed semantics, removed fields or new required fields. Use explicit version declarations and capability negotiation where specified. For MCP, 2026-07-28 modern metadata and legacy initialize-based revisions need separate contract fixtures; automatic downgrade may discard required features. For A2A, select a supported interface and validate version-related errors."},{"question":"What should version mismatch do?","options":["Execute any request anyway","Return an explicit error or supported negotiation","Delete prior data"],"answer":1,"explanation":"A server adds an optional description field to a tool result; tolerant clients can ignore it under a schema permitting extras. Renaming a required result field can break old parsers. Run an old-client fixture against the new server contract and a new-client fixture against supported older contracts."},{"question":"Why keep old fixtures?","options":["Detect regressions for supported clients","Avoid current documentation","Train model weights"],"answer":0,"explanation":"Protocol changes can alter required fields, permitted message directions, feature support and error semantics. Pin a specific protocol revision and SDK and validate against the authoritative schema. Compatibility means preserving required behavior of supported clients while introducing changes deliberately."}]
 lab: {"task":"Build integration contract tests with old and new fixtures.","acceptance":["Check required metadata and unknown optional fields.","Reject incompatible changes explicitly and document supported versions."],"solution":"Use JSON Schema validation, run matrix tests across declared client/server revisions, add fixtures for unsupported versions and missing required capabilities."}
 references: [{"title":"MCP versioning and compatibility","url":"https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning","author":"MCP project","type":"Primary source","version":"2026-07-28","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 4
+contentVersion: 5
 primerRefs: ["P04","P14"]
 start: {"hook":"Will yesterday’s app still understand today’s form?","scene":"Version one sends a query. Version two also sends a region. A server that now requires region will turn away the older app even though its query is valid.","steps":["A compatibility table checks each sender against each receiver. Write down the fields the sender provides and the fields the receiver requires. Look for missing fields in both upgrade directions.","A new optional field can be safe when an older reader tolerates extras. Renaming a required field removes the old name. Keep both during a planned transition or negotiate a common version before sending."],"question":"A new client sends region to an old server that rejects unknown fields. Will the simple table catch this?","hint":"The table checks missing requirements. Does it check extras?","answer":"No. Add a separate check for forbidden extras and replay real examples. Matching field names also says nothing about changes to units or meanings.","trace":"The subset test asks whether every required field appears in the sent set. Old client to new server fails. The reverse passes under the example’s explicit assumption that extras are accepted.","transfer":"Run a matrix of old and new clients and servers. Include a payload that parses successfully but changes meaning."}
 status: "draft"
@@ -118,7 +118,7 @@ assert matrix["v2", "v1"]
 print(matrix)
 ```
 
-<Lab id="case" lesson="D6.10" />
+<Lab id="compatibility" />
 
 <Cheatsheet
   rows={[

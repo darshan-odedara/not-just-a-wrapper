@@ -8,12 +8,12 @@ estimatedMinutes: 25
 prerequisites: ["D4.02"]
 objectives: ["Explain plan and its architectural purpose.","Implement planning and search with typed state, validation and failure tests."]
 glossary: [{"term":"Plan","definition":"A proposed sequence of actions that may be revised using evidence."},{"term":"Invariant","definition":"A required property that must hold across valid state transitions."}]
-visualizationIds: ["case"]
+visualizationIds: ["prune"]
 quiz: [{"question":"What is a plan?","options":["A revisable action hypothesis","A completed outcome","Proof of authorization"],"answer":0,"explanation":"Planning decomposes a goal into subtasks and dependencies. Plan-execute separates proposing actions from executing them; replanning adapts when the environment changes. Search explores several candidate actions rather than committing immediately. A plan is a hypothesis about what will succeed."},{"question":"What limits exponential search growth?","options":["An unlimited prompt","Pruning and depth/branch budgets","More agents without bounds"],"answer":1,"explanation":"A route-finding task has three candidates with estimated values 7,5,2. Expand the best two, run a deterministic verifier and prune branches if they exceed budget or fail constraints. Search costs grow quickly with branching factor and depth: three branches at each of four levels yield up to 81 leaves."},{"question":"What should drive replanning?","options":["Observed state and failures","An invented hidden thought","Random retry only"],"answer":0,"explanation":"Use search when candidate evaluation is informative; many tasks are best solved directly. Validate plan steps against actual state, ensure bounded actions and persist verified intermediate results. Confidence scores from a model alone are not reliable objective measures."}]
 lab: {"task":"Compare direct execution and plan-execute on fixed tasks.","acceptance":["Report success, number of model calls and total cost."],"solution":"Define a deterministic planner fixture, executor and verifier; impose a depth and branching budget and compare with direct attempts."}
 references: [{"title":"Tree of Thoughts","url":"https://arxiv.org/abs/2305.10601v2","author":"Yao et al.","type":"Primary source","version":"v2","verifiedAt":"2026-12-19","status":"verified","publishedAt":"17 May 2023"}]
 lastReviewed: "2026-12-19"
-contentVersion: 4
+contentVersion: 5
 primerRefs: ["P07","P21","P22"]
 start: {"hook":"When is it worth changing a plan?","scene":"A courier picks a short route. A road closure removes the next turn. There are two legal detours and a shorter road closed to deliveries.","steps":["A plan is a proposed sequence of actions. Search compares alternatives. First remove routes the courier cannot take. Only then rank the remaining ones by estimated usefulness or travel time.","Looking ahead costs work too. Count each route considered, road check and failed detour against a limit. Replan when new evidence invalidates a step. Stop if no safe route fits the remaining allowance."],"question":"The prohibited route has the highest score. Should a tighter deadline make it eligible?","hint":"Is a rule about access a preference or a condition?","answer":"It remains unavailable. Pick a permitted route that fits or report that no plan fits. A high estimated reward cannot confer access.","trace":"C scores nine but fails the allowed check. A scores above B and is explored first. Compare the returned work counts. Reducing the allowance from nine to six leaves room only for A.","transfer":"Hold tasks and budgets fixed. Compare success, steps and recovery. Identify a plan that was internally coherent but contradicted by observations."}
 status: "draft"
@@ -134,7 +134,7 @@ assert expand(plans, 3, 9, 2) == (["A", "B"], 9)
 assert expand(plans, 3, 6, 2) == (["A"], 6)
 ```
 
-<Lab id="case" lesson="D4.04" />
+<Lab id="prune" />
 
 <Cheatsheet
   rows={[

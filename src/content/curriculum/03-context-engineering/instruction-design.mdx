@@ -8,12 +8,12 @@ estimatedMinutes: 20
 prerequisites: ["D2.01"]
 objectives: ["Write clear task and failure contracts.","Evaluate instruction changes against ambiguous and adversarial fixtures."]
 glossary: [{"term":"Output contract","definition":"Explicit shape and semantics an application expects."},{"term":"Provenance","definition":"Recorded origin and identity of information."}]
-visualizationIds: ["case"]
+visualizationIds: ["extract"]
 quiz: [{"question":"What is the purpose of an example?","options":["Clarify patterns and edge cases","Grant new permissions","Change model weights at inference"],"answer":0,"explanation":"In-context examples specify expected behavior."},{"question":"How should missing evidence be handled?","options":["Invent plausible values","Use the declared abstention or null behavior","Always output an empty string"],"answer":1,"explanation":"A meaningful failure contract avoids ungrounded values."},{"question":"Are delimiters a security boundary?","options":["No","Yes, if XML","Always with Markdown"],"answer":0,"explanation":"Trusted runtime checks enforce actual boundaries."}]
 lab: {"task":"Design a structured extraction prompt and test ten ambiguous/adversarial fixtures.","acceptance":["Report schema and semantic accuracy separately.","Include missing fields and injection-like text as input data."],"solution":"Define a JSON schema plus written evidence rules; label fixtures and compare prompt revisions with a fixed test set. Add a business-rule validator."}
 references: [{"title":"Effective context engineering for AI agents","url":"https://www.anthropic.com/research/effective-context-engineering-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2025-09-29","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 4
+contentVersion: 5
 primerRefs: ["P04","P14","P19"]
 start: {"hook":"What date does “next Friday” mean?","scene":"You are filling in a delivery form. The customer wrote “next Friday” but the message has no date. Two careful readers could choose different weeks.","steps":["State the task narrowly. Copy a confirmed delivery date, use year-month-day order and return “missing” when confirmation is absent. Give one accepted and one rejected example.","If two confirmed dates disagree, report a conflict. These instructions define what a usable reply looks like. Separating the source text with labels helps readers follow it. The app must still check the reply."],"question":"The note says “Expected May 3, delivered May 4”. Which date belongs on a confirmed-delivery form?","hint":"Look at the verb attached to each date.","answer":"Only May 4 is confirmed. If the year is required and unavailable, ask for it or report missing. Choosing the first date would mistake a forecast for an event.","trace":"Track the matching dates. “Expected” contributes nothing. “Delivered” supplies one date. Two distinct confirmed dates make the set larger than one, which triggers conflict before a value can be returned.","transfer":"Run clear, ambiguous and misleading records against two instruction versions. Grade the expected abstention as well as correct extraction."}
 status: "draft"
@@ -131,7 +131,7 @@ assert extract("Delivered May 3, 2026") == "2026-05-03"
 assert extract("Delivered May 3, 2026. Delivered May 4, 2026") == "conflict"
 ```
 
-<Lab id="case" lesson="D2.02" />
+<Lab id="extract" />
 
 <Cheatsheet
   rows={[

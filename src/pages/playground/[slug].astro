@@ -1,4 +1,5 @@
 ---
+import lessonLabs from '../../data/lesson-labs.json';
 import Base from '../../layouts/Base.astro';
 import Lab from '../../components/labs/Lab';
 import LabAbout from '../../components/labs/LabAbout.astro';
@@ -25,9 +26,10 @@ const module = modules.find((m) => m.id === lab.module)!;
       </span>
     </nav>
     <h1 class="page-title">{lab.title}</h1>
-    {lab.kind === 'lab' && <p class="lede">{lab.summary}</p>}
+
+    {!Object.values(lessonLabs).includes(lab.id) && <p class="lede">{lab.summary}</p>}
     <div class="lab-stage">
-      <Lab client:load id={lab.id} lessonId={lab.lessonId} />
+      <Lab client:load id={lab.id} />
     </div>
     <LabAbout lab={lab} open />
     <nav class="lab-pager" aria-label="More labs">

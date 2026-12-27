@@ -8,12 +8,12 @@ estimatedMinutes: 25
 prerequisites: ["D8.04","D5.01","D8.07"]
 objectives: ["Explain architecture decision record in the production AI system.","Implement and measure agent design review against a controlled fixture."]
 glossary: [{"term":"Architecture decision record","definition":"A concise record of a consequential decision, context, alternatives and evidence."},{"term":"Fixture","definition":"Controlled input and environment for repeatable testing."}]
-visualizationIds: ["case"]
+visualizationIds: ["autonomy"]
 quiz: [{"question":"What should autonomy selection depend on?","options":["Measured task need and constraints","Framework popularity","Number of agents"],"answer":0,"explanation":"Review a proposed agent architecture against task uncertainty, available tools, action impact, runtime durability, latency, cost, data policy, evaluation and operations. Consider whether a deterministic workflow or simple model call can meet the requirement. Record tradeoffs using comparable fixture outcomes."},{"question":"What belongs in an ADR?","options":["Only code output","Decision, context, alternatives and evidence","All raw secrets"],"answer":1,"explanation":"A fixed workflow solves 85 of 100 tasks at lower cost, while a dynamic agent solves 90 but makes two unauthorized action proposals that the host blocks. The architecture review examines which tasks require flexibility, whether increased latency/cost is acceptable, and whether policy controls and evaluation evidence support deployment."},{"question":"What validates a design?","options":["Outcome and failure tests","Component diagram alone","Agent claims"],"answer":0,"explanation":"Select the smallest adequate autonomy and scope, require task acceptance and realistic failure testing, and track unresolved risks. Use explicit ADRs for authorization, memory, persistence and routing; revisit when evidence or requirements change."}]
 lab: {"task":"Write an ADR and benchmark a workflow against a bounded agent.","acceptance":["Record actual task success, cost and policy outcomes."],"solution":"Compare identical tasks, evaluate constraints, write a decision with rejected alternatives and evidence."}
 references: [{"title":"Building effective agents","url":"https://www.anthropic.com/research/building-effective-agents","author":"Anthropic","type":"Primary source","version":"2024-12-19","verifiedAt":"2026-12-19","status":"verified"},{"title":"Harness design for long-running apps","url":"https://www.anthropic.com/research/harness-design-long-running-apps","author":"Anthropic","type":"Primary source","version":"2026-03-24","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 4
+contentVersion: 5
 primerRefs: ["P03","P19","P22"]
 start: {"hook":"How much freedom does the support assistant really need?","scene":"Give a checklist, one agent and a team the same request about parcel 42. All must check the customer’s permission. Only an unusual case might require choosing a new investigation step.","steps":["Define success first. Require a supported answer, no unauthorized changes and a trace of unresolved cases. Start with a fixed route for known situations. Let an agent choose among limited extra steps only where the route runs out.","For 1,000 cases a checklist solves 760 at 0.01 per case. An agent on every case solves 850 at 0.04 each. The extra 90 resolutions cost 30 more, about 0.33 each. A team also needs coordination and checks on shared errors."],"question":"What would it cost to use the checklist first and send only the remaining cases to the agent?","hint":"The checklist still runs on every case.","answer":"Spend 10 on the checklist and 240 × 0.04 = 9.60 on follow-ups. The total is 19.60. Measure actual follow-up success before assuming this hybrid resolves 850.","trace":"Trace total attempts separately from solved cases. Subtract the two full-route costs, divide by additional resolutions, then inspect the hybrid expression. Only the unresolved count multiplies the second price there.","transfer":"Write a decision record grounded in measured task success, cost and policy outcomes. State when the rejected option would win."}
 status: "draft"
@@ -112,7 +112,7 @@ assert round((agent_cost_all - wf_cost) / incremental_resolutions, 2) == 0.33
 assert round(hybrid_cost, 2) == 19.6
 ```
 
-<Lab id="case" lesson="D4.10" />
+<Lab id="autonomy" />
 
 <Cheatsheet
   rows={[

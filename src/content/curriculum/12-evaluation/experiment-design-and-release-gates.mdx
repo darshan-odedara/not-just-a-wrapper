@@ -8,14 +8,14 @@ estimatedMinutes: 25
 prerequisites: ["D8.02","D8.05"]
 objectives: ["Explain paired comparison in the production AI system.","Implement and measure experiment design and release gates against a controlled fixture."]
 glossary: [{"term":"Paired comparison","definition":"An experiment applying two configurations to the same task units."},{"term":"Fixture","definition":"Controlled input and environment for repeatable testing."}]
-visualizationIds: ["case", "stats"]
-quiz: [{"question":"Why pair tasks?","options":["Control task-difficulty differences","Remove all uncertainty","Avoid test fixtures"],"answer":0,"explanation":"A paired design reduces variation due to task difficulty. Run baseline and candidate on matched task fixtures under the same model, environment and budgets except the intended treatment. Randomize order where feasible and predefine primary and secondary metrics."},{"question":"What should gate thresholds be?","options":["Chosen to ensure a pass","Defined before examining candidate results","Ignored for rare tasks"],"answer":1,"explanation":"In 100 paired tasks, candidate improves 18 and regresses 10, yielding net +8 percentage points. The 28 discordant pairs matter for uncertainty. Separate high-severity regressions and estimate paired differences using a task-level bootstrap or suitable paired test. Stratification ensures rare but important categories are visible."},{"question":"How handle severe regressions?","options":["Evaluate separately against hard criteria","Average them away","Remove labels"],"answer":0,"explanation":"Avoid choosing success criteria only after seeing results. A release gate can require no security regressions, acceptable quality uncertainty and bounded p95/cost increase. Report sample composition, leakage checks and limitations."}]
+visualizationIds: ["paired", "stats"]
+quiz: [{"question":"Why pair tasks?","options":["Control task-difficulty differences","Remove all uncertainty","Avoid test fixtures"],"answer":0,"explanation":"A paired design reduces variation due to task difficulty. Run baseline and candidate on matched task fixtures under the same model, environment and budgets except the intended treatment. Randomize order where feasible and predefine primary and secondary metrics."},{"question":"What should gate thresholds be?","options":["Chosen to ensure a pass","Defined before examining candidate results","Ignored for rare tasks"],"answer":1,"explanation":"In 100 paired tasks, the candidate improves 14 and regresses 6, yielding net +8 percentage points. The 20 discordant pairs matter for uncertainty. Separate high-severity regressions and estimate paired differences using a task-level bootstrap or suitable paired test. Stratification ensures rare but important categories are visible."},{"question":"How handle severe regressions?","options":["Evaluate separately against hard criteria","Average them away","Remove labels"],"answer":0,"explanation":"Avoid choosing success criteria only after seeing results. A release gate can require no security regressions, acceptable quality uncertainty and bounded p95/cost increase. Report sample composition, leakage checks and limitations."}]
 lab: {"task":"Build a paired regression gate.","acceptance":["Test cases where aggregate success improves but severe errors worsen."],"solution":"Store task-level baseline/candidate outcomes and severity; compute paired deltas, uncertainty and declared threshold checks."}
 references: [{"title":"Demystifying evals for AI agents","url":"https://www.anthropic.com/research/demystifying-evals-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2026-01-09","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 4
+contentVersion: 5
 primerRefs: ["P02","P07","P22"]
-start: {"hook":"Can the same eight-point gain hide different risks?","scene":"Run the current and proposed programs on the same 100 tasks. Mark 70 where both pass and 10 where both fail. Twenty tasks still need a decision.","steps":["The new program alone passes 14. The old one alone passes six. So the old score is 70 + 6 = 76 and the new score is 70 + 14 = 84. Net improvement is eight divided by all 100 tasks.","Only the twenty disagreements tell us which version won on a changed task. Keep the ties in the overall denominator. Inspect each regression for severity before drawing a release conclusion."],"question":"Another experiment has 18 gains and 10 losses in 100 pairs. Does it have the same evidence?","hint":"Subtract for net change. Add for the number of disagreements.","answer":"The gain is still eight percentage points. Now 28 outcomes changed and ten regressed. The direction evidence and risk can differ even at the same net improvement.","trace":"The code uses a miniature four-task example. Pair results by position, remove ties for counting and find two gains and one loss. Divide their difference by all four tasks to get 0.25. Never divide the overall change by only the disagreements.","transfer":"Use 70 both pass, 10 both fail, 14 gains and 6 losses for the primary fixture. Explain an eight-point gain and block a serious regression despite it."}
+start: {"hook":"Can the same eight-point gain hide different risks?","scene":"Run the current and proposed programs on the same 100 tasks. Mark 70 where both pass and 10 where both fail. Twenty tasks still need a decision.","steps":["The new program alone passes 14. The old one alone passes six. So the old score is 70 + 6 = 76 and the new score is 70 + 14 = 84. Net improvement is eight divided by all 100 tasks.","Only the twenty disagreements tell us which version won on a changed task. Keep the ties in the overall denominator. Inspect each regression for severity before drawing a release conclusion."],"question":"If one tied pass becomes a loss and one tied failure becomes a gain, what happens to the net change and uncertainty?","hint":"Subtract for net change. Add for the number of disagreements.","answer":"The gain is still eight percentage points. The counts rise together, so the difference stays fixed. More outcomes disagree, widening the approximate interval and adding a regression to inspect.","trace":"The first 70 entries pass both ways and the next 10 fail both ways. Pair the remaining positions to find 14 gains and six losses. Divide their difference by all 100 tasks to get 0.08. Never divide the overall change by only the disagreements.","transfer":"Use 70 both pass, 10 both fail, 14 gains and 6 losses for the primary fixture. Explain an eight-point gain and block a serious regression despite it."}
 status: "draft"
 ---
 
@@ -25,7 +25,7 @@ A <Term term="Paired comparison">paired design</Term> reduces variation due to t
 
 ## Mechanism and worked example
 
-In the primary experiment 70 tasks pass both ways, 10 fail both ways, 14 improve and 6 regress. That gives 20 disagreements and a gain of 8 percentage points. Compare a separate experiment with 18 improvements and 10 regressions among 100 pairs. It also gains 8 points, but its 28 disagreements give different evidence about uncertainty. Separate high-severity regressions and estimate paired differences using a task-level bootstrap or suitable paired test. Stratification ensures rare but important categories are visible.
+In the primary experiment 70 tasks pass both ways, 10 fail both ways, 14 improve and 6 regress. That gives 20 disagreements and a gain of 8 percentage points. Try adding a gain and a loss together in the lab. The net effect stays fixed while the disagreement count rises. Separate high-severity regressions and estimate paired differences using a task-level bootstrap or suitable paired test. Stratification ensures rare but important categories are visible.
 
 <KeyIdeas>
 
@@ -91,15 +91,17 @@ Run this deterministic example locally with Python 3.11 or later. It isolates a 
 <CodeGuide />
 
 ```python
-baseline = [True, False, True, False]
-candidate = [True, True, False, True]
+# Shared passes and failures, followed by candidate wins and losses
+ties = [True] * 70 + [False] * 10
+baseline = ties + [False] * 14 + [True] * 6
+candidate = ties + [True] * 14 + [False] * 6
 
 disagreements = [(a, b) for a, b in zip(baseline, candidate) if a != b]
 improved = sum(not a and b for a, b in disagreements)
 regressed = sum(a and not b for a, b in disagreements)
 delta = (improved - regressed) / len(baseline)
 
-assert (improved, regressed, delta) == (2, 1, .25)
+assert (improved, regressed, delta) == (14, 6, .08)
 ```
 
 ## Estimate a paired effect from disagreements
@@ -110,7 +112,7 @@ Assign each pair a value of +1, −1 or zero. Their mean is 0.08. The sample var
 
 When tasks share a customer or repository, resample whole independent groups. Predeclare the tolerated regression and severe-failure rules before looking at candidate results.
 
-<Lab id="case" lesson="M12.X01" />
+<Lab id="paired" />
 
 <Lab id="stats" />
 
@@ -124,9 +126,9 @@ When tasks share a customer or repository, resample whole independent groups. Pr
   ]}
 />
 
-### Check both sets of 100 pairs
+### Check the 100 pairs
 
-Keep the direction counts separate from the total task count. In the second set we choose 66 shared successes and six shared misses to keep both headline rates the same. Read each tuple in the order “both pass, both fail, gain, loss”.
+Keep the direction counts separate from the total task count. The two kinds of tie account for 80 of the tasks. Read each tuple in the order “both pass, both fail, gain, loss”.
 
 ```python
 def paired(both, neither, gains, losses):
@@ -134,7 +136,7 @@ def paired(both, neither, gains, losses):
     return ((both + losses) / total, (both + gains) / total, gains + losses)
 
 assert paired(70, 10, 14, 6) == (0.76, 0.84, 20)
-assert paired(66, 6, 18, 10) == (0.76, 0.84, 28)
+assert paired(70, 10, 14, 6)[2] == 100 - 70 - 10
 ```
 
 ## Summary

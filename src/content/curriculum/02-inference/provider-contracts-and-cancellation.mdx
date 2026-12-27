@@ -8,12 +8,12 @@ estimatedMinutes: 25
 prerequisites: ["D5.02"]
 objectives: ["Distinguish stable request, conversation and idempotency identifiers.","Design explicit cancellation, retry and timeout policies."]
 glossary: [{"term":"Idempotency key","definition":"An identifier used by a service to recognize repeated operation intents."},{"term":"Cancellation","definition":"A request to stop local or remote ongoing work."}]
-visualizationIds: ["case", "stream"]
+visualizationIds: ["interrupt", "stream"]
 quiz: [{"question":"What does a request ID usually identify?","options":["A specific attempt for tracing","An authorized write","A unique user password"],"answer":0,"explanation":"Correlation IDs help diagnose a request attempt."},{"question":"Can closing a transport guarantee cancellation everywhere?","options":["Yes","No","Only on HTTP"],"answer":1,"explanation":"The remote provider may continue work depending on its API contract."},{"question":"What should happen after an ambiguous external side effect?","options":["Reconcile before retrying","Retry blindly","Ignore possible effects"],"answer":0,"explanation":"Local failure cannot prove a remote operation failed."}]
 lab: {"task":"Build a provider adapter with fixture contract tests.","acceptance":["Exercise timeout before first token, midstream interruption and cancellation.","Keep partial output separate from terminal outcomes."],"solution":"Model each attempt with request ID, stable operation key, deadline and event state. Cancel the task and invoke server-side cancellation where supported. Treat interrupted or ambiguous work as an explicit recoverable status."}
 references: [{"title":"Python asyncio tasks","url":"https://docs.python.org/3/library/asyncio-task.html","author":"Python","type":"Primary source","version":"3.15.3","verifiedAt":"2026-12-19","status":"verified"},{"title":"Streaming responses","url":"https://developers.openai.com/api/docs/guides/streaming-responses","author":"OpenAI","type":"Primary source","version":"Responses API, rolling","verifiedAt":"2026-12-19","status":"verified"},{"title":"Activities","url":"https://docs.temporal.io/activities","author":"Temporal","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"}]
 lastReviewed: "2026-12-19"
-contentVersion: 4
+contentVersion: 5
 primerRefs: ["P14","P15","P17","P18"]
 start: {"hook":"Does pressing Stop undo a request?","scene":"A customer sees half a reply and presses Stop. The browser stops drawing text. The shop may still be waiting for the provider, and a ticket might already exist.","steps":["Give the conversation a lasting number. Give each network attempt a fresh request number. Separately name the intended action, such as opening one ticket for parcel 42. That operation keeps the same key across safe retries.","Pass a deadline along the chain. On cancellation ask the provider to stop, close the stream and release local resources. If an action might have reached the provider, find its receipt before sending it again. Record uncertainty explicitly."],"question":"The provider accepted the ticket, then the connection broke. Should a reconnect invent a new action key?","hint":"Which number identifies the same intention across attempts?","answer":"Keep the operation key, use a new request number and reconcile the receipt. A fresh action key might authorize a second ticket. A timeout measures waiting and cannot tell you whether the first ticket exists.","trace":"The simulated service waits two seconds. The caller allows 0.05 seconds, or 50 milliseconds. Python’s timeout interrupts the wait, and the handler returns “timed out”. This local exercise cannot establish what a remote service would have done.","transfer":"Inject failures before sending, after a fragment and after acceptance. Test resource cleanup and prevent blind retries of ambiguous effects."}
 status: "draft"
@@ -132,7 +132,7 @@ First stop consuming the abandoned stream and request upstream cancellation if a
 
 Test a late success from R1 arriving after R2 has started. Accept a single terminal result under a conditional update. A cancellation request alone gives no proof that the remote service reversed an effect.
 
-<Lab id="case" lesson="M02.X01" />
+<Lab id="interrupt" />
 
 <Lab id="stream" />
 

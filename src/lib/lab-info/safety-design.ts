@@ -1,5 +1,5 @@
 import type { Measurement, Scenario } from './simulation';
-import { rate } from './simulation';
+import { rate } from './simulation.ts';
 
 export const boundary: Scenario = {
   title: 'Inspect an indirect instruction',

@@ -8,12 +8,12 @@ estimatedMinutes: 20
 prerequisites: ["D2.03","D2.05","D2.09"]
 objectives: ["Create controlled context ablations and evaluation metrics.","Separate retrieval, instruction and generation failures."]
 glossary: [{"term":"Ablation","definition":"Experiment that removes or changes one component to estimate its contribution."},{"term":"Provenance","definition":"Recorded origin and identity of information."}]
-visualizationIds: ["case", "eval"]
+visualizationIds: ["packing", "eval"]
 quiz: [{"question":"What does an ablation change?","options":["One context component to study its effect","All configuration at once","The test labels"],"answer":0,"explanation":"Controlled changes make attribution more credible."},{"question":"Why measure evidence recall separately?","options":["It replaces answer grading","It distinguishes retrieval from generation failures","It measures CPU usage"],"answer":1,"explanation":"A missing fact differs from a fact ignored by generation."},{"question":"What should a regression report include?","options":["Paired results and high-severity regressions","Only average token count","Only best example"],"answer":0,"explanation":"Aggregate gains can conceal critical task failures."}]
 lab: {"task":"Evaluate full context, selective retrieval and compaction on fixed tasks.","acceptance":["Hold model and task fixture versions constant.","Report token usage, task success, evidence recall and failure categories."],"solution":"Run identical tasks with three context assemblers, persist source IDs, grade deterministic outcomes and compare paired results with uncertainty."}
 references: [{"title":"Effective context engineering for AI agents","url":"https://www.anthropic.com/research/effective-context-engineering-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2025-09-29","verifiedAt":"2026-12-19","status":"verified"},{"title":"Lost in the Middle","url":"https://arxiv.org/abs/2307.03172v3","author":"Liu et al.","type":"Primary source","version":"v3","verifiedAt":"2026-12-19","status":"verified","publishedAt":"6 Jul 2023"}]
 lastReviewed: "2026-12-19"
-contentVersion: 4
+contentVersion: 5
 primerRefs: ["P02","P06","P22"]
 start: {"hook":"Where did the answer lose its evidence?","scene":"An open-book test needs two paragraphs. Search finds both. Only one reaches the writer. The reply misses the exception. Should you replace the search engine?","steps":["Count evidence at each handoff. Search found 2 of 2, or 100%. Packing retained 1 of 2, or 50%. The writer never saw the exception. Inspect the space limit and selection rule before changing search.","Compare the full book, selected pages and a summary on identical questions. Track the first missing fact, whether the answer followed instructions and how many tokens were spent."],"question":"Both paragraphs reach the writer but it quotes an obsolete rule. Where would you investigate?","hint":"Check whether the evidence itself is current before blaming the writer.","answer":"If the supplied paragraphs are obsolete, fix freshness upstream. If both contain current evidence and the writer misread them, investigate generation. A single final score hides the difference.","trace":"Each row records success as 1 and failure as 0. Scan left to right. For (1, 0, 0) the first zero is packing. Count it once. The four rows give one failure per stage and one complete success.","transfer":"Run fixed tasks for all three strategies. Localize a failure to evidence selection, compression or generation before recommending a cheaper option."}
 status: "draft"
@@ -113,7 +113,7 @@ assert counts == dict(retrieval=1, packing=1, generation=1, success=1)
 print(counts)
 ```
 
-<Lab id="case" lesson="D2.10" />
+<Lab id="packing" />
 
 <Lab id="eval" />
 

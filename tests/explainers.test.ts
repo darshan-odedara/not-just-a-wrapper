@@ -153,7 +153,7 @@ function checkLesson(file: string): Problem[] {
     if (strings.includes('—')) problems.push(`<${name}> text uses an em dash`);
     if (name === 'Lab') {
       if (!kinds.includes(a.id as string)) problems.push(`<Lab id="${a.id}"> is not in visualizationIds`);
-      if ((a.id === 'case' || a.id === 'workflow') && !a.lesson) problems.push(`<Lab id="${a.id}"> needs lesson`);
+      if (a.id === 'workflow' && !a.lesson) problems.push(`<Lab id="${a.id}"> needs lesson`);
     }
     if (name === 'Walkthrough') checkWalkthrough(a, problems);
     if (name === 'Flow') {

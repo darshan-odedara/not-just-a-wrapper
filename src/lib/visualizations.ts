@@ -1,3 +1,4 @@
+import lessonLabs from '../data/lesson-labs.json';
 export const visualizationIds = [
   'tokenizer',
   'attention',
@@ -43,4 +44,5 @@ export const visualizationIds = [
   'reasoning',
   'selection',
   'replay',
+  ...Object.values(lessonLabs),
 ] as const;

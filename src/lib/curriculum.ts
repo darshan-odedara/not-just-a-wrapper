@@ -1,6 +1,5 @@
 import { getCollection } from 'astro:content';
-import { experiments } from '../components/visualizations/experiments';
-import { traces } from '../components/visualizations/traces';
+import lessonLabs from '../data/lesson-labs.json';
 import manifest from '../data/curriculum.json';
 
 // Display numbers follow the manifest. Stable lesson IDs remain the storage and fixture keys.
@@ -63,9 +62,12 @@ export async function curriculum() {
       throw new Error('Manifest mismatch: ' + entry.data.lessonId);
     if (entry.data.quiz.some((item) => item.answer >= item.options.length))
       throw new Error('Invalid quiz answer: ' + entry.data.lessonId);
-    const id = entry.data.lessonId;
-    if (entry.data.visualizationIds.includes('case') !== Boolean(experiments[id] || traces[id]))
-      throw new Error('Missing case or incorrect lesson mapping: ' + id);
+    const expected = lessonLabs[entry.data.lessonId as keyof typeof lessonLabs];
+    const assigned = entry.data.visualizationIds.filter((v) =>
+      Object.values(lessonLabs).includes(v),
+    );
+    if (assigned.length !== (expected ? 1 : 0) || assigned[0] !== expected)
+      throw new Error('Unexpected lesson lab: ' + entry.data.lessonId);
     visit(entry.data.lessonId);
   });
   return { entries, byId, units };
