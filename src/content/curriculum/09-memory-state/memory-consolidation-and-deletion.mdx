@@ -13,9 +13,33 @@ quiz: [{"question":"What should happen to conflicting facts?","options":["Retain
 lab: {"task":"Implement versioned memory and deletion.","acceptance":["Test conflicts, expiry and removal of derived records."],"solution":"Store fact versions with source IDs, select current eligible records, atomically mark deletion and schedule derivative cleanup with verification."}
 references: [{"title":"MemGPT","url":"https://arxiv.org/abs/2310.08560v2","author":"Packer et al.","type":"Primary source","version":"v2","verifiedAt":"2026-12-19","status":"verified","publishedAt":"12 Oct 2023"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P04","P16","P19"]
+start: {"hook":"What does “forget this” need to remove?","scene":"Two chats mention a preferred delivery time. A nightly job combines them into one preference. Deleting a chat could leave the preference in tomorrow’s answer.","steps":["Consolidation turns several observations into a reusable record. Keep links back to the source events, their versions and the permission that supported use. A newer correction can supersede an older value.","On withdrawal stop serving the affected records. Follow the links to summaries, search copies and stored answers. Remove or rebuild them from remaining permitted evidence. Track which copies are still pending cleanup."],"question":"The latest version disappears. Is returning the older preference automatically correct?","hint":"Did the person revoke one observation or the entire preference?","answer":"Check the scope of withdrawal. If it covers the preference, hide every version and prevent a later rebuild from restoring it. Test retrieval again.","trace":"The first lookup chooses the highest eligible version in A, giving T2. Marking every A record deleted leaves no eligible version. Returning None demonstrates filtering, not physical erasure.","transfer":"Correct one source and delete another. Query each representation and account for delayed cleanup without exposing erased information."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+<Term>Consolidation</Term> derives durable summaries or facts from prior records while retaining linkable provenance.
+
+Episodic records preserve what happened; semantic facts summarize what might remain useful; procedural records capture methods. Consolidation should reconcile conflicts and retain links to source events. A newly generated fact is a candidate until checked against scope and evidence.
+
+## Mechanism and worked example
+
+A memory record says the user's timezone is T1; a later user correction specifies T2. Store a new version with correction provenance, mark T1 superseded and update the index. If the user requests deletion, remove the persisted records and invalidate derived caches under the retention policy.
+
+<Flow
+  title="Correcting a fact without losing its history"
+  direction="row"
+  steps={[
+    { label: "Record says T1", note: "The stored timezone." },
+    { label: "User corrects to T2", note: "Store a new version with correction provenance." },
+    { label: "Mark T1 superseded", note: "The old version is kept, not overwritten." },
+    { label: "Update the index", note: "Retrieval now returns T2." }
+  ]}
+  highlight={1}
+/>
 
 <KeyIdeas>
 
@@ -56,28 +80,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-<Term>Consolidation</Term> derives durable summaries or facts from prior records while retaining linkable provenance.
-
-Episodic records preserve what happened; semantic facts summarize what might remain useful; procedural records capture methods. Consolidation should reconcile conflicts and retain links to source events. A newly generated fact is a candidate until checked against scope and evidence.
-
-## Mechanism and worked example
-
-A memory record says the user's timezone is T1; a later user correction specifies T2. Store a new version with correction provenance, mark T1 superseded and update the index. If the user requests deletion, remove the persisted records and invalidate derived caches under the retention policy.
-
-<Flow
-  title="Correcting a fact without losing its history"
-  direction="row"
-  steps={[
-    { label: "Record says T1", note: "The stored timezone." },
-    { label: "User corrects to T2", note: "Store a new version with correction provenance." },
-    { label: "Mark T1 superseded", note: "The old version is kept, not overwritten." },
-    { label: "Update the index", note: "Retrieval now returns T2." }
-  ]}
-  highlight={1}
-/>
-
 ## Failure modes and production relevance
 
 Define which fields may be remembered, for what purpose and for how long. Consolidation must not invent facts or silently combine tenants. Deletion should follow references into all derivative stores, including embeddings. Audit deletion by IDs rather than retaining sensitive text in logs.
@@ -89,6 +91,8 @@ A deletion log that repeats the deleted text keeps the very data it records remo
 ## Runnable Python fixture
 
 Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+<CodeGuide />
 
 ```python
 records = [

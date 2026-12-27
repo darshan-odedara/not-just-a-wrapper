@@ -13,9 +13,40 @@ quiz: [{"question":"What happens when expected version differs?","options":["Rej
 lab: {"task":"Recover state after a crash without repeating a committed effect.","acceptance":["Test competing writer and duplicate event delivery."],"solution":"Use a unique event key, expected-version update and deterministic reducer. Restore snapshot plus later events; query fake provider by operation ID for uncertain effects."}
 references: [{"title":"Temporal Workflow","url":"https://docs.temporal.io/workflows","author":"Temporal","type":"Primary source","version":"Rolling documentation","verifiedAt":"2026-12-19","status":"verified"},{"title":"Transactions","url":"https://www.postgresql.org/docs/19/tutorial-transactions.html","author":"PostgreSQL","type":"Technical documentation","version":"19","status":"verified","verifiedAt":"2026-12-19"},{"title":"Event History","url":"https://docs.temporal.io/encyclopedia/event-history","author":"Temporal","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P16","P18","P21"]
+start: {"hook":"Can two editors both save version eight?","scene":"Two people start at version seven. One records success and another records failure. Writing whichever reply arrives last would silently erase a decision.","steps":["Ask each writer to include the version it read. The first successful save advances seven to eight. A second writer expecting seven must read the new state and reconsider the edit.","A retry of the very same saved event is different from a competing edit. Check event identity and contents. Replay accepted events in order to rebuild the record without repeating outside actions."],"question":"An editor resends the first event with exactly the same contents after losing a reply. Should the version advance?","hint":"Was any new fact supplied?","answer":"No. Return the known result or acknowledge a duplicate. Reusing the same ID with different contents requires a conflict check.","trace":"Start at zero. Appending e1 advances the version once. The repeated e1 adds nothing. A different event e2 claiming version zero is stale, and the test expects rejection.","transfer":"Inject a competing writer and duplicate delivery around a crash. Reconcile to one consistent state and verify the external effect was never repeated."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+<Term>Optimistic concurrency</Term> conditions an update on the previously read version still matching current state.
+
+Workflow state records execution progress. Context is a view of selected information for inference. Remote effects are state changes in other services. Conflating these makes crash recovery ambiguous. Use append-only events, snapshots and versioned state updates.
+
+## Mechanism and worked example
+
+Two workers read run version 5. Worker A commits outcome event and increments to 6; worker B attempts an update conditioned on version 5 and fails. It reloads state and determines whether work was already committed. An event ID or sequence constraint deduplicates repeated delivery. Snapshot version plus later events reconstructs state.
+
+<Sequence
+  title="Two workers, one version check"
+  actors={["Worker A", "State store", "Worker B"]}
+  messages={[
+    { from: 0, to: 1, label: "Read run" },
+    { from: 1, to: 0, label: "Version 5" },
+    { from: 2, to: 1, label: "Read run" },
+    { from: 1, to: 2, label: "Version 5" },
+    { from: 0, to: 1, label: "Commit outcome if version 5" },
+    { from: 1, to: 0, label: "Committed, now version 6", tone: "ok" },
+    { from: 2, to: 1, label: "Update if version 5" },
+    { from: 1, to: 2, label: "Rejected: version changed", tone: "fail" },
+    { from: 2, to: 1, label: "Reload state" },
+    { from: 1, to: 2, label: "Version 6, with A’s outcome" }
+  ]}
+/>
+
+The <Term>invariant</Term> in the fixture below is the version: an append succeeds only when the expected version equals the current one, and each success adds exactly one.
 
 <KeyIdeas>
 
@@ -59,35 +90,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-<Term>Optimistic concurrency</Term> conditions an update on the previously read version still matching current state.
-
-Workflow state records execution progress. Context is a view of selected information for inference. Remote effects are state changes in other services. Conflating these makes crash recovery ambiguous. Use append-only events, snapshots and versioned state updates.
-
-## Mechanism and worked example
-
-Two workers read run version 5. Worker A commits outcome event and increments to 6; worker B attempts an update conditioned on version 5 and fails. It reloads state and determines whether work was already committed. An event ID or sequence constraint deduplicates repeated delivery. Snapshot version plus later events reconstructs state.
-
-<Sequence
-  title="Two workers, one version check"
-  actors={["Worker A", "State store", "Worker B"]}
-  messages={[
-    { from: 0, to: 1, label: "Read run" },
-    { from: 1, to: 0, label: "Version 5" },
-    { from: 2, to: 1, label: "Read run" },
-    { from: 1, to: 2, label: "Version 5" },
-    { from: 0, to: 1, label: "Commit outcome if version 5" },
-    { from: 1, to: 0, label: "Committed, now version 6", tone: "ok" },
-    { from: 2, to: 1, label: "Update if version 5" },
-    { from: 1, to: 2, label: "Rejected: version changed", tone: "fail" },
-    { from: 2, to: 1, label: "Reload state" },
-    { from: 1, to: 2, label: "Version 6, with A’s outcome" }
-  ]}
-/>
-
-The <Term>invariant</Term> in the fixture below is the version: an append succeeds only when the expected version equals the current one, and each success adds exactly one.
-
 ## Failure modes and production relevance
 
 Replay should not run external effects as ordinary state-reducer code. Side effects require recorded intent/results and service reconciliation. Avoid ordering assumptions across independent runs; sequence numbers are per stream, and concurrent writes need atomic ordering.
@@ -95,6 +97,8 @@ Replay should not run external effects as ordinary state-reducer code. Side effe
 ## Runnable Python fixture
 
 Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+<CodeGuide />
 
 ```python
 class State:

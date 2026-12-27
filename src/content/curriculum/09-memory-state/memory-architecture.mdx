@@ -13,9 +13,31 @@ quiz: [{"question":"What is working memory in this design?","options":["Current 
 lab: {"task":"Implement scoped memory CRUD with expiry and deletion tests.","acceptance":["Filter by tenant and purpose; exclude expired and deleted rows."],"solution":"Store immutable versions and retrieval metadata, validate scope before search and remove corresponding index records on deletion."}
 references: [{"title":"MemGPT","url":"https://arxiv.org/abs/2310.08560v2","author":"Packer et al.","type":"Primary source","version":"v2","verifiedAt":"2026-12-19","status":"verified","publishedAt":"12 Oct 2023"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P04","P16","P19"]
+start: {"hook":"Which details should an assistant remember tomorrow?","scene":"A shopper says “Use dollars for this order”. The next day the shop displays every price in dollars. Was the original instruction meant to last?","steps":["Separate temporary working notes from past events, reusable facts and procedures. A request for this order describes its scope. Saving an enduring preference requires an appropriate reason and permission.","Record the customer, shop, purpose, source and expiry. Before using a memory, check that it still applies and has not been withdrawn. A highly relevant preference can still belong to someone else."],"question":"The same user name exists in a second shop. Should you carry the currency preference across?","hint":"Which boundary did the customer agree to?","answer":"Keep the preference within its recorded shop and user scope. Ask for a new preference when the new context lacks one.","trace":"Follow the filters at time 20. The revoked GBP record drops out. JPY belongs to another tenant. Only USD remains for the first user and the second receives an empty list.","transfer":"Implement create, read, update and delete. Test expiration, cross-scope denial and erasure with a controlled clock."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+<Term>Agent memory</Term> is persistent or working information made available to later tasks through controlled retrieval.
+
+Working memory is current context. Episodic memory stores events, semantic memory stores extracted facts and procedural memory stores reusable methods. These are engineering categories inspired by cognitive terminology; implement them as distinct data contracts with provenance.
+
+<Stack
+  title="Four kinds of memory, one billing customer"
+  layers={[
+    { label: "Working", value: "“Use euros for this invoice”", note: "Current context. Ends with the task." },
+    { label: "Episodic", value: "Invoice I9 was issued in euros", note: "An event. It does not establish a preference on its own." },
+    { label: "Semantic", value: "Confirmed billing preference", note: "An extracted fact, stored only after explicit confirmation." },
+    { label: "Procedural", value: "How to convert currencies", note: "A reusable method." }
+  ]}
+/>
+
+## Mechanism and worked example
+
+A support agent records a preference only with appropriate scope and purpose, stores its origin and timestamp, and retrieves it on authorized future requests. Use expiration and versioning for temporary preferences. If the user corrects a fact, supersede old entries and update retrieval indexes.
 
 <KeyIdeas>
 
@@ -55,26 +77,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-<Term>Agent memory</Term> is persistent or working information made available to later tasks through controlled retrieval.
-
-Working memory is current context. Episodic memory stores events, semantic memory stores extracted facts and procedural memory stores reusable methods. These are engineering categories inspired by cognitive terminology; implement them as distinct data contracts with provenance.
-
-<Stack
-  title="Four kinds of memory, one billing customer"
-  layers={[
-    { label: "Working", value: "“Use euros for this invoice”", note: "Current context. Ends with the task." },
-    { label: "Episodic", value: "Invoice I9 was issued in euros", note: "An event. It does not establish a preference on its own." },
-    { label: "Semantic", value: "Confirmed billing preference", note: "An extracted fact, stored only after explicit confirmation." },
-    { label: "Procedural", value: "How to convert currencies", note: "A reusable method." }
-  ]}
-/>
-
-## Mechanism and worked example
-
-A support agent records a preference only with appropriate scope and purpose, stores its origin and timestamp, and retrieves it on authorized future requests. Use expiration and versioning for temporary preferences. If the user corrects a fact, supersede old entries and update retrieval indexes.
-
 ## Failure modes and production relevance
 
 A retrieved memory record can be stale or contain an injection. Authorize by tenant and purpose, verify freshness and expose only relevant fields to context. Deletion must invalidate derived embeddings and caches, and the host should not treat memory as policy.
@@ -96,6 +98,8 @@ Test a second customer in the same organization and a second task for the origin
 Keep one-off task instructions out of persistent preferences and hide revoked records from retrieval.
 
 Treat scope as an <Term>invariant</Term>: every record retrieval returns must match the requesting tenant and user, carry preference scope, and be neither revoked nor expired.
+
+<CodeGuide />
 
 ```python
 def retrieve_memories(records, tenant, user, now):

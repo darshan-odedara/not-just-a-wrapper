@@ -13,9 +13,32 @@ quiz: [{"question":"What distinguishes provider input from UI history?","options
 lab: {"task":"Persist messages in SQL and reconstruct a selected branch.","acceptance":["Test branch edits and result lineage."],"solution":"Use immutable message rows and a parent relation; query selected ancestry, detect cycles and filter to authorized conversation scope."}
 references: [{"title":"Effective context engineering","url":"https://www.anthropic.com/research/effective-context-engineering-for-ai-agents","author":"Anthropic","type":"Primary source","version":"2025-09-29","verifiedAt":"2026-12-19","status":"verified"},{"title":"Event History","url":"https://docs.temporal.io/encyclopedia/event-history","author":"Temporal","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P04","P16","P21"]
+start: {"hook":"What happens when you edit a question halfway through a chat?","scene":"You ask about parcel A and get an answer. Then you edit A to B. The old reply is still useful history, but it would mislead anyone reading the new question.","steps":["Give each message an identifier and a link to the message it follows, called its parent. Two questions with the same parent form a fork. A branch is one path through the fork.","To rebuild a view, start at its last message, follow the parents backwards and reverse the collected list. Stop at the beginning. If a message repeats, the links contain a loop and history is unreliable."],"question":"A new reply to B arrives later than a follow-up to A. Does time order select the correct history?","hint":"Find the parent of each follow-up.","answer":"Use the links. Time can interleave two branches. Only messages on the selected parent chain belong in the next request.","trace":"Starting at b collects Answer A, Question A and System in reverse order. Starting at c skips both A messages. The seen set prevents endless traversal if a parent is corrupt.","transfer":"Rebuild one selected branch after restart. Prove an edited-away tool result cannot enter the new context."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+<Term>Conversation lineage</Term> records the parent relationships among message versions and branches.
+
+A chat transcript is the user-facing history. Provider messages are the serialized inference input. Durable state stores application truth such as task status, tool results and artifacts. These representations overlap but have different requirements.
+
+<Compare
+  title="Three representations of one conversation"
+  columns={[
+    { title: "Chat transcript", points: ["The user-facing history", "What the person saw and wrote"], verdict: "Shown to the user" },
+    { title: "Provider messages", points: ["The serialized inference input", "Assembled from one selected branch"], verdict: "Sent to the model" },
+    { title: "Durable state", points: ["Application truth", "Task status, tool results and artifacts"], verdict: "What the application relies on" }
+  ]}
+/>
+
+## Mechanism and worked example
+
+Represent a message with ID, parent ID, conversation ID, role, timestamp, version and content reference. Selecting a branch walks parent pointers to the root, reverses the sequence and rebuilds the context. Editing a previous user message creates another branch rather than silently overwriting an already executed history.
+
+Treat acyclic ancestry as an <Term>invariant</Term>: following parent pointers from any message must reach the root. The fixture below raises an error if it meets a cycle.
 
 <KeyIdeas>
 
@@ -53,27 +76,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-<Term>Conversation lineage</Term> records the parent relationships among message versions and branches.
-
-A chat transcript is the user-facing history. Provider messages are the serialized inference input. Durable state stores application truth such as task status, tool results and artifacts. These representations overlap but have different requirements.
-
-<Compare
-  title="Three representations of one conversation"
-  columns={[
-    { title: "Chat transcript", points: ["The user-facing history", "What the person saw and wrote"], verdict: "Shown to the user" },
-    { title: "Provider messages", points: ["The serialized inference input", "Assembled from one selected branch"], verdict: "Sent to the model" },
-    { title: "Durable state", points: ["Application truth", "Task status, tool results and artifacts"], verdict: "What the application relies on" }
-  ]}
-/>
-
-## Mechanism and worked example
-
-Represent a message with ID, parent ID, conversation ID, role, timestamp, version and content reference. Selecting a branch walks parent pointers to the root, reverses the sequence and rebuilds the context. Editing a previous user message creates another branch rather than silently overwriting an already executed history.
-
-Treat acyclic ancestry as an <Term>invariant</Term>: following parent pointers from any message must reach the root. The fixture below raises an error if it meets a cycle.
-
 ## Failure modes and production relevance
 
 If message M3 is edited after tool execution under branch A, branch B should not inherit an unrelated tool result unless the application explicitly validates its applicability. Preserve source IDs and authorization state across reconstruction.
@@ -81,6 +83,8 @@ If message M3 is edited after tool execution under branch A, branch B should not
 ## Runnable Python fixture
 
 Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+<CodeGuide />
 
 ```python
 messages = {
