@@ -1,0 +1,35 @@
+---
+key: "P12"
+title: "How does a program learn from mistakes?"
+outcome: "Adjust one number and see why a good fit can still fail on new examples."
+aliases: ["gradient descent","learning rate","training","parameter","loss","overfitting"]
+needs: ["P03","P08"]
+question: "A second journey of three kilometres actually takes 15 minutes. Does the final rule still fit? Should we keep reporting that journey as unseen after tuning on it?"
+hint: "Multiply the new distance by four."
+answer: "We predict 12 minutes and miss by three. Once we tune using this trip it influences the rule. Save different trips to measure how well the revised rule travels."
+source: "https://developers.google.com/machine-learning/crash-course/linear-regression/gradient-descent"
+---
+
+A two-kilometre journey took eight minutes. Predict the time by multiplying distance by an adjustable number of minutes per kilometre. This number is a **parameter**. Start at two and try two changes.
+
+| Parameter | Prediction | Error (prediction − 8) | Error squared |
+|---|---:|---:|---:|
+| 2 | 4 | −4 | 16 |
+| 3 | 6 | −2 | 4 |
+| 4 | 8 | 0 | 0 |
+
+Squaring keeps an early prediction from cancelling a late one. The result is a penalty called a **loss**.
+
+## Which way should the number move?
+
+```text
+loss
+16 •
+ 4     •
+ 0         •
+   2   3   4   minutes per kilometre
+```
+
+Across the first step the height changes by 4 − 16 = −12 for one unit right. The next step drops only four. A slope measures change in height per horizontal unit. At a point, use the slope over ever smaller steps. For several adjustable numbers the collection of these local slopes is a **gradient**. Moving against it by a small amount tends to reduce loss. The learning rate scales the step. Too large a step can carry you past the bottom.
+
+Training repeats updates, often averaging over a group of examples called a batch. Save some journeys outside training to test the rule. Fitting the quirks of the training trips and doing poorly elsewhere is overfitting. A language model has many more parameters and typically learns from word-piece penalties. When it answers you, those parameters usually stay fixed.

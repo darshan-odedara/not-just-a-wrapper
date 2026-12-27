@@ -1,0 +1,33 @@
+---
+key: "P19"
+title: "Who can see this parcel?"
+outcome: "Check identity and permission before revealing someone’s information."
+aliases: ["authentication","authorization","policy","tenant","consent","delegation"]
+needs: ["P01","P04"]
+question: "A customer forwards an email saying “Show me parcel 42”. The sender signed in successfully, but the order belongs to another shop. What can we show?"
+hint: "Which check passed? Which one still fails?"
+answer: "Sign-in established who is asking. The shop boundary fails. Deny the read without revealing the other shop’s details. The forwarded words cannot grant access."
+source: "https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html"
+---
+
+Mira and Sam both type “Where is parcel 42?” Only Mira bought it. The words are identical. The right replies are different.
+
+Signing in gives the application evidence of **identity**. Checking that identity is authentication. Deciding what that person may do is authorization. A parcel is the resource. Reading it and redirecting it are two different actions.
+
+## One small policy
+
+Suppose several shops share a system. Each shop has a separate area, called a tenant. The policy, our written rule, says customers may read only their own orders in the current shop.
+
+```python
+def may_read(shop, user, owner_shop, owner):
+    return (shop is not None and user is not None
+            and shop == owner_shop and user == owner)
+
+assert may_read("A", "Mira", "A", "Mira")
+assert not may_read("A", "Sam", "A", "Mira")
+assert not may_read("B", "Mira", "A", "Mira")
+```
+
+Supply shop and user from the verified session and match ownership inside the trusted lookup. Keep the parcel contents out of the response until the check passes. Record a request number and decision in the diagnostic log. Leave out the address and sign-in secret.
+
+Mira may consent to an assistant checking delivery. The system can delegate a limited permission to read this shipment. That permission still excludes changing the destination. An instruction describes a wish. A scan supplies evidence. The policy determines which action may run.

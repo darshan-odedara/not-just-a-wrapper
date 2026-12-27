@@ -1,0 +1,36 @@
+---
+key: "P15"
+title: "Why does an answer arrive in pieces?"
+outcome: "Separate a piece of network traffic from a finished instruction."
+aliases: ["streaming","SSE","server sent events","delta","framing"]
+needs: ["P14"]
+question: "The final brace arrives but the connection closes before the required done event. May we create a ticket?"
+hint: "What evidence of completion does this particular agreement require?"
+answer: "No. Record an interrupted reply. Even valid JSON can be one unfinished proposal. Ask for a fresh or resumable response according to the protocol and check any prior action separately."
+source: "https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events"
+---
+
+A person reading a letter aloud can pause halfway through a word. Similarly, a program can send parts of a reply as it writes them. A chunk is whatever bytes happen to arrive together. A meaningful update may span several chunks.
+
+## Reassemble this fictional reply
+
+Our app uses server-sent events (SSE), a text format with blank lines between events. Each update carries some data. In this example the application defines two kinds of events.
+
+```text
+event: part
+data: {"parcel":
+
+event: part
+data: 42}
+
+event: done
+data: ok
+
+```
+
+1. Decode incoming bytes, keeping incomplete characters for later. Keep incomplete lines too. If a chunk ends at `eve`, wait.
+2. Read lines until the blank line completes an event. The first data fragment lacks a value. Store it.
+3. Append the second data fragment. We now have `{"parcel":42}`. It has the shape of a request, but the sender could still report failure.
+4. Wait for this app’s successful end event. Parse the assembled JSON, check the allowed fields and check permission before using the proposal.
+
+An explicit error event can explain a failure. A silent disconnect leaves us without that explanation. Neither authorizes an action. Showing provisional text is usually easier to undo than sending an email, so give those two outputs different rules.

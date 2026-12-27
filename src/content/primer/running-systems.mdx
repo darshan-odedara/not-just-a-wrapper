@@ -1,0 +1,30 @@
+---
+key: "P20"
+title: "Where does my change run?"
+outcome: "Follow a saved line from your folder to a running service."
+aliases: ["Git","diff","commit","branch","Docker","container","image","port","CPU","GPU","RAM","MiB"]
+needs: ["P05"]
+question: "You delete a temporary container after processing an order. What would you need to recover the receipt?"
+hint: "Separate the packaged program, working memory and saved records."
+answer: "Recreate the program from its image. Recover the receipt from an external durable store or retained volume. A record kept only in memory or the deleted writable layer is lost."
+source: "https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-a-container/"
+---
+
+Imagine a project folder named `shop`. The path `shop/total.py` tells you which file to open. Change the delivery fee from 2 to 3. Save it. A running copy of the program, called a process, might still be using 2 until you reload it.
+
+## Keep track of the edit
+
+Git records versions of a project in a repository. A branch names a line of work. Read a difference report, called a diff, from top to bottom.
+
+```diff
+-fee = 2
++fee = 3
+```
+
+The minus shows the old line and the plus shows the replacement. Test a ₹10 order. Expect ₹13 and check whether free delivery still works. A commit records a chosen set of changes. Its identifier lets another person find the same version.
+
+## From file to service
+
+Package the program and the libraries it depends on in an image. Start an isolated running instance, a container, with settings for this environment. A port is a numbered doorway for network requests. A log records observations such as “listening on port 8000”. Recording a commit alone doesn’t restart a service.
+
+A CPU handles general instructions. A GPU can perform many similar calculations together. Both need space for data. RAM is temporary working memory. Disk can keep files between runs. A mebibyte (MiB) is 1,048,576 bytes. If your limit is 512 MiB, the program takes 200 and each active job needs 100, then three jobs use 500. The remaining 12 may be too little for other work. Measure a peak before promising that capacity.

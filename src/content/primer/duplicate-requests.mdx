@@ -1,0 +1,38 @@
+---
+key: "P18"
+title: "Did the ticket get created twice?"
+outcome: "Distinguish a lost reply from failed work and decide when a retry is safe."
+aliases: ["idempotency","retry","operation key","reconciliation"]
+needs: ["P16","P17"]
+question: "We roll back our own row after the remote system creates ticket T7. Has T7 vanished? What if its service cannot search by our key?"
+hint: "Which system owns T7? What observation would settle the uncertainty?"
+answer: "The other system still owns T7. Without a safe repeated request or an authoritative lookup, keep the outcome unresolved. Ask an operator to reconcile it before risking another ticket."
+source: "https://docs.stripe.com/api/idempotent_requests"
+---
+
+A customer asks for help with parcel 42. The shop sends “open ticket”, the support service creates T7, and the reply gets lost. From the shop’s side, silence could also mean the request never arrived.
+
+## Name the intention
+
+Give this one request for help a key, `help-42-a`. Store it before sending. Both deliveries for that intention carry the same key. A later, genuinely new request gets its own key.
+
+```python
+receipts = {}
+def deliver(key, parcel):
+    if key in receipts:
+        old, ticket = receipts[key]
+        if old != parcel:
+            raise ValueError("different request under same key")
+        return ticket
+    ticket = "T" + str(len(receipts) + 7)
+    receipts[key] = (parcel, ticket)
+    return ticket
+
+deliver("help-42-a", 42)  # reply lost
+assert deliver("help-42-a", 42) == "T7"
+assert len(receipts) == 1
+```
+
+The first call writes a receipt. The second finds it. The observable effect of repeating the same operation is unchanged. That property is **idempotency**.
+
+This toy dictionary assumes one caller at a time and no restart. A real service needs durable uniqueness scoped to the customer and operation, plus a way to coordinate the receipt and the effect. Ask the service for the result by key. Compare the request details and check how long it keeps keys before relying on a repeat. Mark an unknown result as pending until you can establish what happened.

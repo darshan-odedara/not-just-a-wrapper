@@ -1,0 +1,28 @@
+---
+key: "P22"
+title: "How do I tell if something improved?"
+outcome: "Count missed cases, compare the same tasks and check whether the mix changed."
+aliases: ["precision","recall","confusion matrix","median","latency","paired evaluation","uncertainty"]
+needs: ["P02","P06","P07"]
+question: "A cautious system flags nothing on the same five queries. Are all its flags correct? How many real issues did it find?"
+hint: "Count the flags separately from the real issues."
+answer: "Precision is undefined because there were zero flags. Recall is 0 out of 3. Reporting perfect precision would reward silence without evidence."
+source: "https://developers.google.com/machine-learning/crash-course/classification/accuracy-precision-recall"
+---
+
+Read five messages. A person checks which need urgent help. The first three do. The program flags messages 1, 2 and 4. Put each message in exactly one cell.
+
+| Decision | Urgent in reality | Routine in reality |
+|---|---|---|
+| Flag | 1, 2 | 4 |
+| Leave alone | 3 | 5 |
+
+This is a **confusion matrix**. Read across the first row. Two of three flags were justified, so precision is 2/3. Read down the first column. We found two of three real emergencies, so recall is 2/3. Flag message 3 too. Precision becomes 3/4 and recall becomes 3/3.
+
+## Compare fairly
+
+Each message is a task. A single attempt is a trial. Pair the two versions on the same tasks to see which ones improved and which regressed. Running one message ten times tells us about variation on that message. To learn about new messages, collect more independent cases.
+
+Group easy and hard tasks separately. Suppose we always solve all easy cases and half the hard ones. With eight easy and two hard we get 9/10. With two easy and eight hard we get 6/10. The mix alone changed the total.
+
+Time matters too. Sort reply times of 1, 1, 2, 3 and 20 seconds. The middle, or median, is 2 seconds. The spread from 1 to 20 shows why a slow tail matters. With five observations, estimates of rare delays are uncertain. Collect more before promising a reliable upper limit.

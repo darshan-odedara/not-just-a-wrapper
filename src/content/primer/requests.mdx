@@ -1,0 +1,48 @@
+---
+key: "P14"
+title: "How do two programs talk?"
+outcome: "Read a request and find a missing piece before anyone acts on it."
+aliases: ["HTTP","JSON","API","schema","endpoint","client","server"]
+needs: ["P04","P13"]
+question: "What if the message has an ID and method but omits params? What if the parcel is text instead of a number?"
+hint: "Compare both shapes against the receiver’s written rules."
+answer: "Both fail our agreement. Supply params containing the integer parcel 42. An outer successful delivery cannot supply a missing field or prove the lookup succeeded."
+source: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Overview"
+---
+
+Imagine handing a written order across a counter. The sender is the **client**. The program receiving it is the **server**. A network carries messages between them. Their instructions for making requests and understanding replies form an application programming interface, or **API**.
+
+## Read the envelope first
+
+```text
+POST /orders HTTP/1.1
+Host: shop.example
+Content-Type: application/json
+Content-Length: 52
+
+{"id":"r1","method":"lookup","params":{"parcel":42}}
+```
+
+The first line selects the HTTP method POST and a destination path. Together with the host they identify the service endpoint. The following headers describe this message. A blank line separates them from the body. Here the body is one line of JSON with no final newline.
+
+Inside, `id` helps pair the reply with this request. Our application calls the requested operation `method`. Its name, lookup, has a different job from POST. The parameters supply the parcel number.
+
+## Check twice
+
+```python
+import json
+body = '{"id":"r1","method":"lookup","params":{"parcel":42}}'
+def valid(record):
+    return (isinstance(record, dict)
+            and isinstance(record.get("id"), str)
+            and record.get("method") == "lookup"
+            and isinstance(record.get("params"), dict)
+            and type(record["params"].get("parcel")) is int)
+
+assert len(body.encode()) == 52
+assert valid(json.loads(body))
+assert not valid({"id": "r1", "method": "lookup"})
+assert not valid({"id": "r2", "method": "lookup", "params": {"parcel": "42"}})
+```
+
+First read the text as JSON. Then compare the fields with a schema, the allowed shape. A status such as HTTP 200 describes success at the HTTP level. Our application can still report “parcel unknown” in the reply. Permission to read the record needs a separate check.

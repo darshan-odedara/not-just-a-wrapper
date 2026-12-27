@@ -1,0 +1,30 @@
+---
+key: "P21"
+title: "How do I follow a map of choices?"
+outcome: "Visit stops once, avoid a loop and see what a short search misses."
+aliases: ["graph","node","edge","cycle","queue","visited","BFS","complexity"]
+needs: ["P03","P04"]
+question: "Stop after inspecting only A and B. Can you conclude there is no parcel at C?"
+hint: "Is being on a waiting list the same as being inspected?"
+answer: "C was discovered but never checked. Report an incomplete search. Extending the budget by one inspection would cover C on this map."
+source: "https://algs4.cs.princeton.edu/41graph/"
+---
+
+A courier can travel A → B and B → C. Each stop is a **node**. Each allowed move is an **edge**. Together they form a graph. A directed arrow permits travel in that direction. A sequence of allowed moves is a path.
+
+Add B → A. B now offers a choice, or branch. A → B → A makes a cycle. Always taking the way home could keep you travelling forever.
+
+## Find the parcel without looping
+
+Keep two lists. A queue holds stops waiting for inspection, oldest first. A visited set remembers every stop already added.
+
+| Action | Waiting | Seen |
+|---|---|---|
+| Put A in line | A | A |
+| Inspect A, discover B | B | A, B |
+| Inspect B, skip A, add C | C | A, B, C |
+| Inspect C | Empty | A, B, C |
+
+We check each reachable stop at most once but still read its outgoing arrows. With a neighbour list and quick membership checks, work grows roughly with stops plus arrows. Double both counts and expect roughly twice the work on a full traversal. The two lists may need room for all stops.
+
+Checking every stop from a complete directory also covers disconnected depots. Starting at A misses those even with unlimited time. A faster search needs a clear account of what it can miss.

@@ -1,0 +1,34 @@
+---
+key: "P07"
+title: "Can I multiply two chances?"
+outcome: "See how two checks can fail together even when each usually works."
+aliases: ["independence","conditional probability","correlation"]
+needs: ["P06"]
+question: "Two sites both read one shared database. Each works exactly when that database is up, 80% of the time. How often does at least one work?"
+hint: "List what happens when the database is down."
+answer: "Both work together or fail together. At least one works 80% of the time. Treating them as independent would predict 96% and hide the common failure."
+source: "https://www.openintro.org/book/os/"
+---
+
+Two card draws, each with replacement and a thorough shuffle. A blue card counts as success. Number the blue cards 1 through 8 and yellow cards 9 and 10. Pick a row for the first draw and a column for the second. Every square is one equally likely ordered pair.
+
+```text
+         second draw
+         1234567890
+first  1 BBBBBBBB++
+       2 BBBBBBBB++
+       3 BBBBBBBB++
+       4 BBBBBBBB++
+       5 BBBBBBBB++
+       6 BBBBBBBB++
+       7 BBBBBBBB++
+       8 BBBBBBBB++
+       9 ++++++++..
+      10 ++++++++..
+```
+
+B means both successes. A plus means one. A dot means neither. The final column labelled 0 represents card 10.
+
+Count eight rows of eight B squares. Both succeed in 64 of 100 cases. Only four squares have two failures, leaving 100 − 4 = 96 with at least one success.
+
+Knowing the first draw leaves the chances for the second unchanged. That is **independence**. It lets us multiply 0.8 × 0.8 for two successes. Without replacement a first blue leaves seven blue among nine. Now the second chance depends on the first, so use 8/10 × 7/9 instead.

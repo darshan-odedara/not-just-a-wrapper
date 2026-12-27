@@ -1,0 +1,27 @@
+---
+key: "P08"
+title: "How does a score become a chance?"
+outcome: "Turn two scores into shares and measure the penalty for a wrong prediction."
+aliases: ["softmax","log","logits","exponential","loss","cross entropy"]
+needs: ["P02","P03","P06"]
+question: "If the correct choice gets probability ½ instead of ¼, does its penalty rise or fall? What happens at zero?"
+hint: "Which power of two takes you from 1 to ¼? Compare one halving with two."
+answer: "The penalty halves from about 1.386 to 0.693. As probability approaches zero the penalty grows without bound. The real logarithm of zero is undefined. Look for an impossible target or lost numerical precision."
+source: "https://developers.google.com/machine-learning/crash-course/logistic-regression/loss-regularization"
+---
+
+Two doublings take 1 to 4. Write 2² = 4. Ask the question backwards, “how many doublings reach 4?” That answer, 2, is the logarithm of 4 to base 2.
+
+For model scores we often use a different base, **e**, about 2.718. Raising e to a number x is written exp(x). Its reverse, ln, asks what power would get us there. So exp(ln 3) = 3.
+
+## Two candidate words
+
+Suppose “today” scores 0 and “tomorrow” scores ln 3, about 1.099. These raw scores, called logits, can be negative or bigger than one. To make probabilities, apply **softmax**.
+
+1. Turn the scores into positive weights. exp(0) = 1 and exp(ln 3) = 3.
+2. Add the weights, 1 + 3 = 4.
+3. Divide each weight by four. The chances are ¼ and ¾.
+
+Subtracting the highest score from both gives weights ⅓ and 1. Dividing by their new total gives the same shares. A common shift multiplies every weight by the same factor, which cancels. Subtracting the maximum also prevents extremely large exponentials from overflowing the computer’s number range.
+
+If “today” was the example we wanted, score the mistake by **negative log loss**. Read −ln(¼) as taking the natural logarithm of the assigned chance, then flipping the sign. That gives ln 4, about 1.386 in units called nats. A perfect probability of one would cost zero.

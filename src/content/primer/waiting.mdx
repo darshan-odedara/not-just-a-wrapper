@@ -1,0 +1,28 @@
+---
+key: "P17"
+title: "What happens while a program waits?"
+outcome: "Follow two overlapping jobs and decide what happens when the line fills up."
+aliases: ["async","await","event loop","queue","backpressure","concurrency","parallelism","cancellation"]
+needs: ["P03","P14"]
+question: "At second 1, C’s caller gives up. A is still cooking. Can D join? Could C still be cooked?"
+hint: "Did the kitchen actually remove C from its list?"
+answer: "D can join if C’s cancellation reached the kitchen and freed a slot. Otherwise the list is full. The caller stopping its wait gives no guarantee that work stopped elsewhere."
+source: "https://docs.python.org/3/library/asyncio-task.html"
+---
+
+One cook puts the kettle on and chops vegetables while the water heats. The jobs overlap. This is **concurrency**. Two cooks chopping different vegetables at the same instant illustrate **parallelism**.
+
+A computer’s processor, or CPU, takes steps in a program. While the program waits for a network reply, another job could use the processor. An event loop picks ready jobs. A Python function written with `async def` produces a pausable job called a coroutine when called. At `await` it can yield control if the result isn’t ready. A long calculation that never yields can keep everyone else waiting.
+
+## Draw the line
+
+One cook needs two seconds per order. There are two waiting spaces, separate from the stove. Serve in arrival order. This waiting list is a bounded queue.
+
+| Second | At stove | Waiting | Decision |
+|---|---|---|---|
+| 0 | A | B | Accept both |
+| 1 | A | B, C | Refuse D arriving after C |
+| 2 | B | C | A finished |
+| 3 | B | C, E | Full again |
+
+Making senders wait when the queue fills slows arrivals. That feedback is called backpressure. Refusing extra work explicitly is another option. If C has a deadline of second 3, it cannot finish in time. Remove expired work before starting. A request to cancel an order already cooking cannot unboil water. Check what happened before ordering again.

@@ -1,0 +1,41 @@
+---
+key: "P13"
+title: "How does text travel as numbers?"
+outcome: "Count the same message four different ways and reassemble a split letter."
+aliases: ["Unicode","UTF-8","bytes","emoji","Gujarati","UTF-16"]
+needs: ["P04"]
+question: "Can the number of bytes tell us how many pieces a model will read?"
+hint: "Imagine two dictionaries, one containing a whole word and the other only letters."
+answer: "No. Each model’s tokenizer has its own splitting rules and vocabulary. Run the exact tokenizer on the complete text. Byte counts are useful for transport limits."
+source: "https://docs.python.org/3/howto/unicode.html"
+---
+
+Compare A, ક and 🙂. Each looks like a single symbol. Unicode assigns numbers called code points to the building blocks of text. A displayed character can combine several building blocks. For instance the vowel sign in કિ joins the preceding letter.
+
+A byte holds eight yes-or-no digits. UTF-8 is a recipe for representing code points with bytes. JavaScript counts a different unit in its string length, a 16-bit piece of UTF-16.
+
+| Text | Visible clusters | Code points | UTF-8 bytes | UTF-16 units |
+|---|---:|---:|---:|---:|
+| A | 1 | 1 | 1 | 1 |
+| ક | 1 | 1 | 3 | 1 |
+| કિ | 1 | 2 | 6 | 2 |
+| 🙂 | 1 | 1 | 4 | 2 |
+
+## Split a message
+
+The three bytes for ક are written `E0 AA 95` in hexadecimal, a shorthand using 16 digits including A through F. A network might deliver E0 alone, then AA 95. Wait for all three. Decoding the pieces independently could produce errors or replacement characters.
+
+```python
+import json
+import codecs
+
+raw = "ક".encode("utf-8")
+decoder = codecs.getincrementaldecoder("utf-8")()
+assert decoder.decode(raw[:1]) == ""
+assert decoder.decode(raw[1:], final=True) == "ક"
+record = {"town": "ક"}
+wire = json.dumps(record, ensure_ascii=False).encode("utf-8")
+assert json.loads(wire.decode("utf-8")) == record
+```
+
+The decoder remembers an unfinished letter. The final two lines turn a named record into structured text called JSON, send it as bytes and reconstruct the same record. See [how to run Python](/primer/running-python/).

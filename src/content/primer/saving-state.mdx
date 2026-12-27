@@ -1,0 +1,36 @@
+---
+key: "P16"
+title: "What survives a restart?"
+outcome: "Save two changes together and rebuild a conversation after a crash."
+aliases: ["database","transaction","SQL","snapshot","atomicity","isolation","event log"]
+needs: ["P04","P05"]
+question: "A saved copy covers events 1 through 8. Events 9 and 10 committed. Event 11 was rolled back. Where do you resume?"
+hint: "Which changes have already been included?"
+answer: "Load the snapshot at 8 and apply 9 and 10 once in order. Skip 11. A rollback cancels that transaction’s writes. An unrelated remote action could still have happened."
+source: "https://www.postgresql.org/docs/current/tutorial-transactions.html"
+---
+
+Imagine a conversation open in a program. Its current messages are its **state**. Restart the program and the copy in working memory disappears. Save committed changes in a database file on persistent storage and the next process can read them.
+
+A database table has named columns and rows. A unique key prevents two rows from claiming the same identity. Here is a small local exercise using SQL, a language for working with tables. Read it in order. These statements assume fresh tables in SQLite.
+
+```sql
+CREATE TABLE chats (id INTEGER PRIMARY KEY, title TEXT);
+CREATE TABLE messages (id INTEGER PRIMARY KEY, chat INTEGER, body TEXT);
+BEGIN;
+INSERT INTO chats VALUES (1, 'Orders');
+INSERT INTO messages VALUES (9, 1, 'Where is parcel 42?');
+COMMIT;
+SELECT title, body FROM chats JOIN messages ON chats.id = messages.chat
+WHERE chats.id = 1;
+BEGIN;
+UPDATE chats SET title = 'Lost' WHERE id = 1;
+DELETE FROM messages WHERE id = 9;
+ROLLBACK;
+```
+
+The first transaction inserts two rows. Commit saves both together. This all-or-nothing property is **atomicity**. The query joins rows by matching chat numbers, then filters to chat 1. Expect “Orders” and the question.
+
+The second transaction edits the title and removes a row. Its writer can see those changes. A separate ordinary SQLite reader cannot see those uncommitted writes. This separation is part of **isolation**. Rollback discards both edits. Run the query again and the question remains.
+
+For a longer history, append changes to an ordered event log. Save an occasional copy of the resulting state with its event number, called a snapshot. On restart, read that copy and play only the later committed events.

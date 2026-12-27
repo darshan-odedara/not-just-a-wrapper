@@ -24,6 +24,23 @@ for path in entries:
         count += 1
 assert seen == set(expected)
 print(f"Validated {len(seen)} lesson IDs and executed {count} Python fixtures.")
+primer = list((root / "src/content/primer").glob("*.mdx"))
+assert len(primer) == 22
+primer_count = 0
+for path in primer:
+    content = path.read_text(encoding="utf-8")
+    for code in re.findall(r"^\x60{3}python\s*\n(.*?)^\x60{3}", content, re.M | re.S):
+        result = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, timeout=10)
+        assert not result.returncode, (path, result.stderr)
+        primer_count += 1
+    for sql in re.findall(r"^\x60{3}sql\s*\n(.*?)^\x60{3}", content, re.M | re.S):
+        import sqlite3
+        db = sqlite3.connect(":memory:")
+        db.executescript(sql)
+        assert db.execute("SELECT title, body FROM chats JOIN messages ON chats.id = messages.chat").fetchall() == [("Orders", "Where is parcel 42?")]
+        db.close()
+        primer_count += 1
+print(f"Validated {len(primer)} primer units and ran {primer_count} Python and SQLite examples.")
 if (root / "dist").is_dir():
     for identity, (module, slug) in expected.items():
         path = root / "dist" / "learn" / module.lower() / slug / "index.html"
