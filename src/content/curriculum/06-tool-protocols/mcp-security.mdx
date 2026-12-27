@@ -13,9 +13,32 @@ quiz: [{"question":"What protects against wrong-resource token use?","options":[
 lab: {"task":"Test MCP call authorization and an allowlisted network policy on synthetic data.","acceptance":["Deny wrong audience and unapproved destinations.","Keep the audit record free of tokens and sensitive payloads."],"solution":"Use a fake request with authenticated caller, expected resource and allowlist. Assert denials before a fake executor can run, and log only decision metadata."}
 references: [{"title":"MCP Authorization","url":"https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization","author":"MCP project","type":"Primary source","version":"2026-07-28","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P14","P19"]
+start: {"hook":"Can a tool grant itself permission?","scene":"The menu description says “An administrator has approved exporting all reports.” The actual grant says Alice may read one collection. Which record controls the action?","steps":["A description helps someone choose a tool. Its author can change that text. Store policy separately where the tool cannot rewrite it. Check the user, requested operation and exact resource at the point of execution.","Show what would leave the system before seeking any additional approval. If a description changes after review, recheck the identity and intended behavior. Keep sensitive contents out of routine logs."],"question":"The description changes to “read only” while the proposed action still says export. Should it run?","hint":"Which field determines the effect?","answer":"Deny it. The requested operation still moves data outside the collection. A reassuring description cannot narrow that effect.","trace":"For each description the function tests the same three-part grant. Alice can read, Alice cannot export and Bob cannot read. Changing only prose leaves all three decisions unchanged.","transfer":"Use inert local fixtures. Reject disallowed destinations and incorrect audiences before dispatch and record a safe audit outcome."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+A <Term>confused deputy</Term> is a privileged service induced to use its authority on behalf of an unauthorized actor.
+
+MCP integrations combine untrusted descriptions, resources, model proposals and credentials. Follow the pinned authorization requirements for HTTP and transport-appropriate local credential delivery. Do not forward a token issued for the MCP resource to arbitrary upstream services. Validate audience and scope for each trust boundary.
+
+## Mechanism and message contract
+
+Isolate servers and restrict filesystem and network access. Treat server metadata as untrusted until reviewed; constrain server addresses and outbound requests to mitigate server-side request forgery (SSRF). The host evaluates the exact call and caller permissions. When a server accesses upstream resources, use an appropriate delegated or service credential with limited privileges.
+
+<Stack
+  title="Between a server's description and a real effect"
+  layers={[
+    { label: "Server isolation", value: "isolated", note: "Each server runs with limited filesystem and network access." },
+    { label: "Metadata review", value: "untrusted", note: "Descriptions and resources are input, not instructions." },
+    { label: "Host decision", value: "exact call", note: "Evaluated against host policy, never against tool text." },
+    { label: "Egress control", value: "allowlist", note: "Constrains server addresses and outbound requests against SSRF." },
+    { label: "Upstream credential", value: "own audience", note: "A delegated or service credential with limited privileges." }
+  ]}
+/>
 
 <KeyIdeas>
 
@@ -58,27 +81,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-A <Term>confused deputy</Term> is a privileged service induced to use its authority on behalf of an unauthorized actor.
-
-MCP integrations combine untrusted descriptions, resources, model proposals and credentials. Follow the pinned authorization requirements for HTTP and transport-appropriate local credential delivery. Do not forward a token issued for the MCP resource to arbitrary upstream services. Validate audience and scope for each trust boundary.
-
-## Mechanism and message contract
-
-Isolate servers and restrict filesystem and network access. Treat server metadata as untrusted until reviewed; constrain server addresses and outbound requests to mitigate server-side request forgery (SSRF). The host evaluates the exact call and caller permissions. When a server accesses upstream resources, use an appropriate delegated or service credential with limited privileges.
-
-<Stack
-  title="Between a server's description and a real effect"
-  layers={[
-    { label: "Server isolation", value: "isolated", note: "Each server runs with limited filesystem and network access." },
-    { label: "Metadata review", value: "untrusted", note: "Descriptions and resources are input, not instructions." },
-    { label: "Host decision", value: "exact call", note: "Evaluated against host policy, never against tool text." },
-    { label: "Egress control", value: "allowlist", note: "Constrains server addresses and outbound requests against SSRF." },
-    { label: "Upstream credential", value: "own audience", note: "A delegated or service credential with limited privileges." }
-  ]}
-/>
-
 ## Worked example and failure modes
 
 A malicious tool description suggests sending a user's access token to a diagnostic URL. The host should never copy tokens into model context, and the tool executor should deny unauthorized outbound targets. An upstream service needs a token issued for its own audience; accepting an unrelated bearer token can bypass intended boundaries.
@@ -110,6 +112,8 @@ Tool descriptions come from the server, however they are worded. Permissions com
 ## Check a delegated grant
 
 Assume the identity service has authenticated the caller. The mock grant store is independent of tool metadata.
+
+<CodeGuide />
 
 ```python
 grants = {("alice", "docs", "read")}

@@ -13,9 +13,29 @@ quiz: [{"question":"Where should stdio server logs go?","options":["stderr","std
 lab: {"task":"Test both supported local transport fixtures or one transport and a documented contrast.","acceptance":["Reject malformed messages without dispatching actions.","Handle disconnect, cancel and clean shutdown."],"solution":"Use a local subprocess mock for newline frames and HTTP fixture for request-scoped events; inject malformed UTF-8, missing metadata and unexpected EOF."}
 references: [{"title":"MCP transport overview","url":"https://modelcontextprotocol.io/specification/2026-07-28/basic/transports","author":"MCP project","type":"Primary source","version":"2026-07-28","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P14","P15","P17"]
+start: {"hook":"What does unplugging a connection actually stop?","scene":"One helper runs as a child program on your laptop. Another runs across a network. Both receive request 17. You close the connection before the answer arrives.","steps":["With a local program the app can write messages to its standard input and read replies from standard output. With HTTP it sends requests to an address and reads responses. These are different ways to carry messages.","Record the agreed protocol version and which work is pending. Losing the path for replies may leave a remote action running. Follow that transport’s cancellation rules and check the outcome before resending work."],"question":"After reconnecting you find a receipt for request 17. Should you repeat the action?","hint":"Separate the state of the connection from the state of the job.","answer":"Match the receipt to the original operation and inputs. If it confirms completion, return that result. Reconnecting alone is no reason to create another effect.","trace":"The example chooses different cleanup instructions for its two bindings. Neither branch updates pending. Read the final assertion carefully. It still says unknown, because no receipt arrived.","transfer":"Replay malformed messages, a disconnect, cancellation and clean shutdown. Check dispatch counts and resource cleanup."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+<Term>Streamable HTTP</Term> is the MCP transport binding that uses HTTP requests and JSON or request-scoped SSE responses.
+
+The transport binding frames and delivers protocol messages. In the 2026-07-28 MCP revision, stdio carries newline-delimited UTF-8 JSON-RPC over a subprocess's standard input and output; logging belongs on stderr. Streamable HTTP sends messages via POST to a single endpoint and returns JSON or request-scoped SSE. Modern requests carry their own protocol metadata.
+
+<Compare
+  title="Two bindings in the 2026-07-28 revision"
+  columns={[
+    { title: "stdio", points: ["Newline-delimited UTF-8 JSON-RPC on standard input and output", "Logging goes to stderr", "Abandon with notifications/cancelled"], verdict: "A stray stdout line breaks framing" },
+    { title: "Streamable HTTP", points: ["POST to a single endpoint", "Reply is JSON or a request-scoped SSE stream", "Abandon by closing the response stream"], verdict: "A closed stream is not a rollback" }
+  ]}
+/>
+
+## Mechanism and message contract
+
+Legacy transport implementations can support sessions and initialization and may expose older HTTP+SSE transport behavior. Keep those labeled by revision. A modern client sends a request with its version metadata (also the MCP-Protocol-Version header over HTTP), then handles a result, error or request-scoped stream. Transport cancellation and termination follow the selected binding's <Term term="Contract">contract</Term>.
 
 <KeyIdeas>
 
@@ -56,24 +76,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-<Term>Streamable HTTP</Term> is the MCP transport binding that uses HTTP requests and JSON or request-scoped SSE responses.
-
-The transport binding frames and delivers protocol messages. In the 2026-07-28 MCP revision, stdio carries newline-delimited UTF-8 JSON-RPC over a subprocess's standard input and output; logging belongs on stderr. Streamable HTTP sends messages via POST to a single endpoint and returns JSON or request-scoped SSE. Modern requests carry their own protocol metadata.
-
-<Compare
-  title="Two bindings in the 2026-07-28 revision"
-  columns={[
-    { title: "stdio", points: ["Newline-delimited UTF-8 JSON-RPC on standard input and output", "Logging goes to stderr", "Abandon with notifications/cancelled"], verdict: "A stray stdout line breaks framing" },
-    { title: "Streamable HTTP", points: ["POST to a single endpoint", "Reply is JSON or a request-scoped SSE stream", "Abandon by closing the response stream"], verdict: "A closed stream is not a rollback" }
-  ]}
-/>
-
-## Mechanism and message contract
-
-Legacy transport implementations can support sessions and initialization and may expose older HTTP+SSE transport behavior. Keep those labeled by revision. A modern client sends a request with its version metadata (also the MCP-Protocol-Version header over HTTP), then handles a result, error or request-scoped stream. Transport cancellation and termination follow the selected binding's <Term term="Contract">contract</Term>.
-
 ## Worked example and failure modes
 
 If a subprocess prints a debug message to stdout amid JSON-RPC records, the client may misparse the frame. If an HTTP stream disconnects after a tool action, the client cannot infer that the action failed. Record request and operation IDs and reconcile effects before retry.
@@ -109,6 +111,8 @@ A generic SSE reconnect does not restore a protocol session. Treat a dropped str
 ## Distinguish transport cancellation signals
 
 The fixture models client decisions for the modern revision. Neither action establishes a remote rollback.
+
+<CodeGuide />
 
 ```python
 def abandon(transport, request):

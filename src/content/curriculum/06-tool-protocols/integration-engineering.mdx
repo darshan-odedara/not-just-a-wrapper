@@ -13,9 +13,21 @@ quiz: [{"question":"What should drive pagination?","options":["Provider continua
 lab: {"task":"Implement a read-only issue adapter over deterministic fixtures.","acceptance":["Test all pages, rate-limit retry and duplicate deliveries.","Avoid state-changing API calls in the lab."],"solution":"Represent a page with records and next cursor, loop with a maximum and deduplicate stable IDs. Simulate a transient error and honor the supplied retry delay."}
 references: [{"title":"GitHub API best practices","url":"https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api","author":"GitHub","type":"Primary source","version":"Rolling documentation","verifiedAt":"2026-12-19","status":"verified"},{"title":"Best practices for using webhooks","url":"https://docs.github.com/en/webhooks/using-webhooks/best-practices-for-using-webhooks","author":"GitHub","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P14","P17","P18","P19"]
+start: {"hook":"Which update wins when notifications arrive late?","scene":"An issue opens at revision 42, closes at 44 and then an older notification for 43 arrives. Sorting by arrival time would reopen work that was finished.","steps":["A connector translates the provider’s updates into local records. A delivery ID tells you whether you saw this message. A revision tells you which state is newer for that issue. Use both when the provider supplies them.","For a first import read each page and save where to resume after safely applying it. If the provider limits requests, respect its waiting instruction and continue from saved progress. Check for missing updates periodically."],"question":"A second delivery has a new ID but an older revision. Should its label replace the saved one?","hint":"Have you seen the message? Is the state newer? These are separate questions.","answer":"Record the new delivery without moving the issue backwards. If the service cannot guarantee ordered revisions, fetch the authoritative current state.","trace":"Revision 44 replaces 42. Message b is new but 43 is older than 44. The second c is skipped entirely. Three distinct messages leave the label closed.","transfer":"Use read-only issue fixtures. Recover from throttling without skipping a page or double-counting a repeated update."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+A <Term>webhook</Term> is an external event notification delivered to an application endpoint.
+
+Agent integrations with issue trackers, repositories and databases need more than a successful API call. Pagination, rate limits, subscription delivery, access scope and error handling determine whether an adapter is robust. The provider's <Term term="Contract">contract</Term> for cursors, retry hints and event delivery is what the adapter has to honor.
+
+## Mechanism and message contract
+
+Use provider-supplied continuation links or cursor tokens rather than inventing page URLs. Respect rate limits, use conditional requests when available and back off on transient errors. Verify webhook authentication and event identity before handling, record deduplication keys and acknowledge after durable acceptance. Scope credentials to the minimal operation set.
 
 <KeyIdeas>
 
@@ -57,16 +69,6 @@ status: "draft"
     { title: "A repeat changes nothing", text: "The second delivery of 44 is already in the inbox, so it triggers no second logical effect. The run ends with three unique deliveries and the state closed.", nodes: ["dup"], edges: ["inbox>dup"] }
   ]}
 />
-
-## Intuition and definitions
-
-A <Term>webhook</Term> is an external event notification delivered to an application endpoint.
-
-Agent integrations with issue trackers, repositories and databases need more than a successful API call. Pagination, rate limits, subscription delivery, access scope and error handling determine whether an adapter is robust. The provider's <Term term="Contract">contract</Term> for cursors, retry hints and event delivery is what the adapter has to honor.
-
-## Mechanism and message contract
-
-Use provider-supplied continuation links or cursor tokens rather than inventing page URLs. Respect rate limits, use conditional requests when available and back off on transient errors. Verify webhook authentication and event identity before handling, record deduplication keys and acknowledge after durable acceptance. Scope credentials to the minimal operation set.
 
 ## Worked example and failure modes
 
@@ -112,6 +114,8 @@ On a temporary rate-limit response, keep the cursor and wait as the provider's h
 ## Process reordered deliveries
 
 Use synthetic monotone source versions. Repeating a delivery and receiving an older revision should both preserve the current state.
+
+<CodeGuide />
 
 ```python
 seen = set()

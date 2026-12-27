@@ -13,9 +13,29 @@ quiz: [{"question":"What is a typical structured browser input?","options":["DOM
 lab: {"task":"Automate a synthetic local site with Playwright and an approval gate.","acceptance":["Use accessible locators and verify state changes.","Reject an unapproved submission and preserve trace."],"solution":"Create a local form and preview page, use role-based selectors, track action intent and require explicit matching approval before submission."}
 references: [{"title":"Playwright locators","url":"https://playwright.dev/docs/locators","author":"Microsoft Playwright","type":"Primary source","version":"Rolling documentation","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P14","P19","P20"]
+start: {"hook":"Which button did you mean after the list moved?","scene":"You approve a change to issue 27 in the second row. A new issue appears at the top. Clicking the old coordinates would now change another issue.","steps":["Find the row by its stable issue number. Within that row, identify the button by its role and accessible name, the label exposed to assistive technology. Require exactly one matching target.","Before a consequential click, check the issue and action again. Afterwards read a saved result for that issue. A button disappearing can also mean a page refresh or an error."],"question":"Two rows both claim to be issue 27. Should the program pick the first one?","hint":"Can the stored approval identify one of the rows uniquely?","answer":"Stop and resolve the ambiguity. The same rule applies if no row matches. A guessed click could affect an unapproved record.","trace":"After inserting issue 25 the old index points at another issue. Searching for 27 finds position 2, the third row. A duplicate or absent 27 returns no usable position.","transfer":"Drive a synthetic local page with Playwright. Change the target after approval and require a fresh check before action."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+The <Term>DOM</Term> (Document Object Model) is the structured representation of a webpage.
+
+Browser agents interact through structured page information, accessibility trees, screenshots or combinations. DOM locators provide semantic and structural targeting, while screenshot-based commands rely on visual coordinates and state. Both can misinterpret untrusted page content as instructions.
+
+<Compare
+  title="Two ways to see a page"
+  columns={[
+    { title: "DOM and accessibility tree", points: ["Semantic and structural targeting", "Accessible roles and stable locators", "Can still read page text as instructions"], verdict: "Prefer where possible", tone: "good" },
+    { title: "Screenshots", points: ["Visual coordinates and state", "Coordinates go stale when rows shift", "Can still read page text as instructions"], verdict: "Fragile when the page changes" }
+  ]}
+/>
+
+## Mechanism and message contract
+
+Implement a stateful navigation loop: observe current page, select a bounded action, authorize it based on target and consequences, perform it and verify changed state. Use accessible roles and stable locators where possible; after navigation wait for a meaningful state. Restrictions on tabs, domains, credentials and external writes belong in the host. They form the host's action <Term term="Contract">contract</Term>, which nothing on a page can change.
 
 <KeyIdeas>
 
@@ -58,24 +78,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-The <Term>DOM</Term> (Document Object Model) is the structured representation of a webpage.
-
-Browser agents interact through structured page information, accessibility trees, screenshots or combinations. DOM locators provide semantic and structural targeting, while screenshot-based commands rely on visual coordinates and state. Both can misinterpret untrusted page content as instructions.
-
-<Compare
-  title="Two ways to see a page"
-  columns={[
-    { title: "DOM and accessibility tree", points: ["Semantic and structural targeting", "Accessible roles and stable locators", "Can still read page text as instructions"], verdict: "Prefer where possible", tone: "good" },
-    { title: "Screenshots", points: ["Visual coordinates and state", "Coordinates go stale when rows shift", "Can still read page text as instructions"], verdict: "Fragile when the page changes" }
-  ]}
-/>
-
-## Mechanism and message contract
-
-Implement a stateful navigation loop: observe current page, select a bounded action, authorize it based on target and consequences, perform it and verify changed state. Use accessible roles and stable locators where possible; after navigation wait for a meaningful state. Restrictions on tabs, domains, credentials and external writes belong in the host. They form the host's action <Term term="Contract">contract</Term>, which nothing on a page can change.
-
 ## Worked example and failure modes
 
 On a synthetic support page, clicking a button opens a ticket preview. Before submission, show the destination and exact body, gate the write on approval and verify resulting confirmation. A page text claiming permission from the owner cannot replace host approval. Test DOM changes and stale locator failures.
@@ -113,6 +115,8 @@ After the action, verify the archived state using a new read. A toast proves onl
 ## Check the live target
 
 This local list stands in for the accessibility tree. Insert a row after observation and verify the selected identity.
+
+<CodeGuide />
 
 ```python
 rows = [26, 27]
