@@ -13,9 +13,19 @@ quiz: [{"question":"How calculate token charge?","options":["Token counts times 
 lab: {"task":"Measure workload and compare caching, batching and model routing.","acceptance":["Normalize costs and report p50/p95 latency and cost per accepted outcome."],"solution":"Use a synthetic usage ledger, rate table and task grader; calculate total spend, latency percentiles and cost per successful task."}
 references: [{"title":"Service Level Objectives","url":"https://sre.google/sre-book/service-level-objectives/","author":"Google SRE","type":"Primary source","version":"2016","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P02","P17","P22"]
+start: {"hook":"How can a reply start quickly but finish slowly?","scene":"The first word appears after half a second. Another hundred pieces arrive at ten per second. You still wait about ten more seconds for the complete answer.","steps":["Record time to first output separately from time to finish. Now read the bill. Suppose incoming text costs two units per million tokens and outgoing text costs eight. These are invented rates for arithmetic practice.","For 1,000 incoming and 400 outgoing tokens, multiply first. We get 2,000 and 3,200. Add and divide by one million to get 0.0052 per attempt. Include unsuccessful calls in the total bill."],"question":"Twenty attempts yield fifteen verified answers. Is the cost per success still 0.0052?","hint":"How much did all twenty attempts cost?","answer":"The total is 0.104. Divide by fifteen to get about 0.00693 per success. Cutting retries or failures may help as much as shortening replies.","trace":"Check the units in the function arguments. Both prices refer to one million tokens, so the code divides the combined numerator once. The assertions allow tiny differences in decimal arithmetic.","transfer":"Compare batching, caching and routing under one workload. Present distributions and handle the zero-success denominator explicitly."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+Model cost includes input and output token usage multiplied by respective rates, plus tools, infrastructure and storage fees. Normalize rates per token before multiplying. Measure cost per successful task as total workload spend divided by outcomes that meet acceptance criteria.
+
+## Mechanism and worked example
+
+If a call uses 1,000 input tokens priced USD 2 per million and 400 output tokens priced USD 8 per million, token cost is USD 0.002 + USD 0.0032 = USD 0.0052. Twenty such attempts with 15 successes cost USD 0.104, or about USD 0.00693 per success. Any tools add cost. Report p50/p95/p99 end-to-end and <Term>TTFT</Term> separately.
 
 <KeyIdeas>
 
@@ -54,14 +64,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-Model cost includes input and output token usage multiplied by respective rates, plus tools, infrastructure and storage fees. Normalize rates per token before multiplying. Measure cost per successful task as total workload spend divided by outcomes that meet acceptance criteria.
-
-## Mechanism and worked example
-
-If a call uses 1,000 input tokens priced USD 2 per million and 400 output tokens priced USD 8 per million, token cost is USD 0.002 + USD 0.0032 = USD 0.0052. Twenty such attempts with 15 successes cost USD 0.104, or about USD 0.00693 per success. Any tools add cost. Report p50/p95/p99 end-to-end and <Term>TTFT</Term> separately.
-
 ## Failure modes and production relevance
 
 Caching, batching and routing change latency profiles and sometimes quality. Measure usage and outcome under a fixed workload before optimizing. A <Term>fixture</Term> gives that workload a controlled, repeatable input and environment. Do not average per-request percentiles across groups without combining underlying distributions.
@@ -73,6 +75,8 @@ The mean of two groups' p95 values is not the p95 of the combined traffic. Combi
 ## Runnable Python fixture
 
 Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+<CodeGuide />
 
 ```python
 def token_cost(input_tokens, output_tokens, input_per_million, output_per_million):

@@ -13,9 +13,19 @@ quiz: [{"question":"What should a release pin?","options":["Code, model/config a
 lab: {"task":"Build CI pipeline that blocks failing tests and eval regressions.","acceptance":["Pin versions and simulate rollback."],"solution":"Define build/test/eval stages, immutable artifact metadata, canary gate and rollback decision with fake traffic."}
 references: [{"title":"Release Engineering","url":"https://sre.google/sre-book/release-engineering/","author":"Google SRE","type":"Primary source","version":"2016","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P19","P20","P22"]
+start: {"hook":"What would you restore if a release went wrong?","scene":"Yesterday’s assistant cited the right return policy. Today’s release changed the model instructions and the search index. Restoring the program alone could leave the faulty index in use.","steps":["A release manifest records which versions belong together. Include the model, prompt, accepted data shape, permissions, index and grading rules. Test that combination on saved examples before exposing a small fraction of requests.","Set conditions for expansion and rollback ahead of time. If a policy check fails, stop and restore a known compatible combination. Verify it with the original question and check whether any outside effects need repair."],"question":"The quality score rises but one newly unauthorized action succeeds. Should the release expand?","hint":"Which condition has veto power?","answer":"Block it under a zero-regression access rule. Investigate who could be affected and retest the repaired combination. A higher average cannot repair that action.","trace":"The example gives each component a version. With matching shapes and zero policy regressions promotion passes. One regression changes the reason to policy_regression. An incompatible shape independently blocks release.","transfer":"Block a failing test and a separate quality regression, then replay the last good release from recorded versions."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+Version model and tokenizer configuration, prompts, tool schemas, evaluation data, runtime code and infrastructure. Continuous integration runs code and contract tests plus eval gates. Deployment uses reproducible artifacts and declared rollout criteria. A <Term>canary rollout</Term> provides evidence before expansion.
+
+## Mechanism and worked example
+
+A new prompt improves task success but invalidates a tool schema used by older workers. Contract tests should catch this before deployment; a staged rollout keeps old and new execution compatible. Persist run configuration version so retries and replay select supported logic. Rollback may require data migration compatibility.
 
 <KeyIdeas>
 
@@ -58,14 +68,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-Version model and tokenizer configuration, prompts, tool schemas, evaluation data, runtime code and infrastructure. Continuous integration runs code and contract tests plus eval gates. Deployment uses reproducible artifacts and declared rollout criteria. A <Term>canary rollout</Term> provides evidence before expansion.
-
-## Mechanism and worked example
-
-A new prompt improves task success but invalidates a tool schema used by older workers. Contract tests should catch this before deployment; a staged rollout keeps old and new execution compatible. Persist run configuration version so retries and replay select supported logic. Rollback may require data migration compatibility.
-
 ## Failure modes and production relevance
 
 Record artifact digests and dependency lockfiles, maintain rollback paths, isolate tests from real effects and monitor release guardrails. Never deploy an incompatible workflow definition over active runs without version strategy.
@@ -97,6 +99,8 @@ Reverting code leaves behind the tickets and other effects the bad release alrea
 ## Gate a versioned release manifest
 
 Check artifact compatibility as a bundle and block promotion on a policy failure even when mean quality improves.
+
+<CodeGuide />
 
 ```python
 def can_promote(manifest, compatible_schema, policy_failures):

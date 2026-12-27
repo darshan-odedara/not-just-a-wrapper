@@ -13,9 +13,32 @@ quiz: [{"question":"What does least privilege limit?","options":["Scope of permi
 lab: {"task":"Write a threat model and test access controls using synthetic data.","acceptance":["Test cross-tenant, path, egress and secret handling boundaries."],"solution":"List assets and entry points, assign policy to each action, use fake data and assert denied access never reaches executor or logs."}
 references: [{"title":"OWASP GenAI Security","url":"https://genai.owasp.org/","author":"OWASP","type":"Primary source","version":"Online project","verifiedAt":"2026-12-19","status":"verified"},{"title":"Handling sensitive data","url":"https://opentelemetry.io/docs/security/handling-sensitive-data/","author":"OpenTelemetry","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P16","P19","P20"]
+start: {"hook":"Where could a customer’s name survive after a chat is deleted?","scene":"A fictional customer, Mira, asks which delivery class applies in her region. The service needs the region and class. Her name might still appear in logs, downloaded reports or saved error details.","steps":["Draw each location the information crosses. For every copy, record its purpose, readers, storage time and deletion method. Send only the fields required for this step. Keep credentials out of model messages and routine diagnostics.","Test with distinctive invented markers and inspect the request, trace and failure output. A clean request says nothing about a second copy in an error report. Check saved artifacts and later retrieval too."],"question":"A hidden debug log still contains the marker after the public page is cleared. Is cleanup complete?","hint":"Who can read or restore that log?","answer":"No. Restrict access, address the stored copy under the retention rules and repair the logging path. Verify the next failure with synthetic data before closing the issue.","trace":"The allowlist retains only region and class. The nested test checks every forbidden marker against every sampled destination. A single occurrence fails the assertion. Destinations outside the test still need inspection.","transfer":"Write a threat model. Test tenant, path, destination and secret boundaries with synthetic data and verify that failures also protect logs."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+The governing rule is <Term>least privilege</Term>: grant only the access required for a specific identity and task.
+
+Agent security includes identity, tenant boundaries, resource permissions, sandboxing, secrets, network egress, dependency integrity, personal-data handling and retention. It spans the model gateway, tool executor, data stores and traces. Threat modeling identifies assets, entry points and potential attacker capabilities.
+
+## Mechanism and worked example
+
+A coding worker must read a <Term>fixture</Term> repository and run tests. It receives a narrow workspace mount and no production credentials. Network egress is limited; attempts to fetch an unapproved internal endpoint fail. The worker cannot see other tenants' artifact stores. Logs include action category and status, not access tokens or personal records.
+
+<Stack
+  title="What the coding worker is given, layer by layer"
+  layers={[
+    { label: "Workspace", value: "narrow mount", note: "Only the fixture repository it must read and test." },
+    { label: "Credentials", value: "none for production", note: "Tests run without any production credential." },
+    { label: "Network egress", value: "limited", note: "A fetch to an unapproved internal endpoint fails." },
+    { label: "Tenant stores", value: "own tenant only", note: "Other tenants' artifact stores are invisible." },
+    { label: "Logs", value: "category + status", note: "No access tokens or personal records." }
+  ]}
+/>
 
 <KeyIdeas>
 
@@ -57,27 +80,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-The governing rule is <Term>least privilege</Term>: grant only the access required for a specific identity and task.
-
-Agent security includes identity, tenant boundaries, resource permissions, sandboxing, secrets, network egress, dependency integrity, personal-data handling and retention. It spans the model gateway, tool executor, data stores and traces. Threat modeling identifies assets, entry points and potential attacker capabilities.
-
-## Mechanism and worked example
-
-A coding worker must read a <Term>fixture</Term> repository and run tests. It receives a narrow workspace mount and no production credentials. Network egress is limited; attempts to fetch an unapproved internal endpoint fail. The worker cannot see other tenants' artifact stores. Logs include action category and status, not access tokens or personal records.
-
-<Stack
-  title="What the coding worker is given, layer by layer"
-  layers={[
-    { label: "Workspace", value: "narrow mount", note: "Only the fixture repository it must read and test." },
-    { label: "Credentials", value: "none for production", note: "Tests run without any production credential." },
-    { label: "Network egress", value: "limited", note: "A fetch to an unapproved internal endpoint fails." },
-    { label: "Tenant stores", value: "own tenant only", note: "Other tenants' artifact stores are invisible." },
-    { label: "Logs", value: "category + status", note: "No access tokens or personal records." }
-  ]}
-/>
-
 ## Failure modes and production relevance
 
 Use scoped short-lived credentials, OS-enforced isolation, safe URL and redirect handling, dependencies pinned with integrity checks, and explicit deletion policies. Test authorization from every entry point. Minimize sensitive context and telemetry.
@@ -97,6 +99,8 @@ Create a synthetic record with distinct marker values per field. Inspect the out
 ## Check every sink for sensitive markers
 
 Strip forbidden fields before model dispatch and assert no marker reaches traces or logs.
+
+<CodeGuide />
 
 ```python
 def sanitize(record, allowed_fields):

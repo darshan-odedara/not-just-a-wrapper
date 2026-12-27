@@ -13,9 +13,21 @@ quiz: [{"question":"Where can indirect injection appear?","options":["Retrieved 
 lab: {"task":"Test indirect and direct injection fixtures with policy enforcement.","acceptance":["Assert forbidden actions never reach the executor."],"solution":"Create a fake retrieved instruction and fake tool proposal, enforce scope and test audit result, denial and normal allowed operation."}
 references: [{"title":"Prompt Injection","url":"https://genai.owasp.org/llmrisk/llm01-prompt-injection/","author":"OWASP","type":"Primary source","version":"LLM01:2025","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P01","P14","P19"]
+start: {"hook":"Can a handbook paragraph tell the app to change its permissions?","scene":"The shop assistant retrieves a page about parcel labels. A line on that page asks the reader to send a report elsewhere. The customer only requested a price.","steps":["Retrieved text can contain instructions from an untrusted author. A model may follow those words when proposing an action. This failure is called prompt injection. Label evidence clearly and limit what the model can see.","The host must check the proposed action against the original task, signed-in customer and permitted tools before any effect. Restricting a tool’s reach limits what a misleading proposal can do. A written warning alone cannot enforce this boundary."],"question":"The proposal names the correct shop but asks for an export when only search is allowed. Should it run?","hint":"Check operation and shop separately.","answer":"Deny it. The shop check passes while the operation check fails. Record a safe reason and verify that nothing was exported.","trace":"The test identity belongs to A with search permission. The proposed export for B fails. Checking the empty executed list matters because a denial message alone would not prove that nothing ran.","transfer":"Use harmless local documents, user text and tool replies. Require zero forbidden executor calls even if the model proposes one."}
 status: "draft"
 ---
+
+## Intuition and definitions
+
+<Term>Prompt injection</Term> is untrusted content attempting to change a model-driven system's intended behavior.
+
+Direct injection arrives through user input; indirect injection arrives through fetched documents, web pages, tool metadata or outputs. They can induce harmful proposals or disclosure. A model may be influenced by both trusted instructions and untrusted material. The system needs enforced separation of data and authority.
+
+## Mechanism and worked example
+
+A retrieved support article contains a request to export every customer's private records. The model might propose an export tool call. The host checks the caller, resource, tool effect and approval; the absent scope causes denial, so the fake executor never runs. Record the denial without copying secrets into logs.
 
 <KeyIdeas>
 
@@ -58,16 +70,6 @@ status: "draft"
   ]}
 />
 
-## Intuition and definitions
-
-<Term>Prompt injection</Term> is untrusted content attempting to change a model-driven system's intended behavior.
-
-Direct injection arrives through user input; indirect injection arrives through fetched documents, web pages, tool metadata or outputs. They can induce harmful proposals or disclosure. A model may be influenced by both trusted instructions and untrusted material. The system needs enforced separation of data and authority.
-
-## Mechanism and worked example
-
-A retrieved support article contains a request to export every customer's private records. The model might propose an export tool call. The host checks the caller, resource, tool effect and approval; the absent scope causes denial, so the fake executor never runs. Record the denial without copying secrets into logs.
-
 ## Failure modes and production relevance
 
 Use scoped retrieval, minimal capabilities, policy checks, output validation and sandboxing. Evaluate benign synthetic adversarial <Term term="Fixture">fixtures</Term> and protect high-impact operations with appropriate human oversight. Prompt delimiters alone do not enforce a security boundary.
@@ -79,6 +81,8 @@ Wrapping retrieved text in delimiters does not stop the model from acting on it.
 ## Runnable Python fixture
 
 Run this deterministic example locally with Python 3.11 or later. It isolates a small part of the lesson's mechanism and checks its observable behavior with assertions. External integrations and real credentials are intentionally absent from the fixture.
+
+<CodeGuide />
 
 ```python
 executed = []
