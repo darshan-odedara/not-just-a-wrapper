@@ -20,7 +20,7 @@ The [concept index](concepts.csv) locates the first literal mention of the 184 g
 
 ## Local results on 2026-12-27
 
-Lint, type checks and the production asset and Worker build passed. Fourteen unit tests and 25 browser tests passed, including all core pages at phone width, primer layouts at 320, 360 and 390 pixels, enlarged text, both themes, prior completions, backup handling and two-device sync. The Python verifier executed 91 core snippets, nine primer examples, 88 lesson downloads, all six project downloads and the separate runtime. It checked 13,329 generated links. The baseline audit matched 176 objectives, 264 quiz items, 136 acceptance statements, 184 terms, 98 control placements and 151 source entries.
+Lint, type checks and the production asset and Worker build passed. Fifteen unit tests and 27 browser tests passed, including all core pages at phone width, primer layouts at 320, 360 and 390 pixels, enlarged text, both themes, prior completions, backup handling and two-device sync. The Python verifier executed 91 core snippets, nine primer examples, 88 lesson downloads, all six project downloads and the separate runtime. It checked 13,376 generated links. Chrome exercised all 45 replacement labs in their lessons, checked the reset values, and loaded all 89 playground pages at 320 pixels. The baseline audit matched 176 objectives, 264 quiz items, 136 acceptance statements, 184 terms, 98 control placements and 151 source entries.
 
 No reader sessions, deployments or production account changes were performed during the overhaul.
 

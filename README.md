@@ -54,6 +54,8 @@ Browser tests use an installed Chrome and a static preview server. The fixture v
 
 The content collection in 'src/content/curriculum' owns lesson text, prerequisite IDs, quizzes, labs and bibliographic records. The manifest in 'src/data/curriculum.json' preserves the master lesson seed requirements and the authored status. After adding or revising a lesson, run 'python scripts/extract-curriculum.py' and check the build.
 
+The [playground](src/pages/playground/index.astro) lists 89 visual labs. To follow one of the 45 lesson-specific examples from its permanent lesson ID to its component, look up the ID in [lesson-labs.json](src/data/lesson-labs.json), then open the matching file under [labs](src/components/labs). The runnable models and teaching prompts live together in [lab-info](src/lib/lab-info). Titles determine playground URLs, so keep existing titles stable when editing the instructions.
+
 The [primer](src/content/primer) contains 22 optional, searchable guides. Every lesson includes a worked introduction, a self-check, code guidance and a separate challenge. The [review record](docs/curriculum-overhaul/reviews/README.md) explains how to compare the current lessons with the original material and rerun the optional library checks.
 
 All 88 lessons have authored study drafts. Editorial depth, individual visualization fidelity and source/version-specific integration labs still need review before calling this an expert-level complete textbook. The implementation ledger in 'docs/implementation-plan.md' records verified milestones and remaining work.

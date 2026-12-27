@@ -68,7 +68,7 @@ Correctness of all lesson-specific production integrations, pinned third-party S
 
 The build varies quiz options deterministically while retaining the authored answer key. Immediate successful retries leave the current review date unchanged. The capstone resumes a saved intent without requesting another proposal. D6.01 and D6.07 now have separate JSON-RPC and A2A 1.0 exercises. Both lessons are at content version 2. Existing progress is preserved.
 
-All 88 lessons now include a runnable, downloadable Python fixture, 45 lessons include dedicated interactive `CaseLab` scenarios (`experiments.ts` / `traces.ts`), and 2 lessons (`D4.09`, `D5.10`) include the pinned snapshot `SourceLab` comparison view. Header search and theme controls now wait for React hydration before accepting clicks.
+All 88 lessons include a runnable, downloadable Python fixture. The 45 former `CaseLab` scenarios now have individual visual labs and stable playground URLs. Two lessons (`D4.09`, `D5.10`) include the pinned snapshot `SourceLab` comparison view. Header search and theme controls now wait for React hydration before accepting clicks.
 
 All 88 lessons remain drafts until a full content-level acceptance review, production SDK integration check, and accessibility audit are completed. Automated checks validate structure, links, executable fixtures, and selected runtime behaviors. They do not establish the correctness of every prose explanation or external integration.
 
