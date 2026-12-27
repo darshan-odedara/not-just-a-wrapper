@@ -1,0 +1,3900 @@
+{
+  "baselineCommit": "147d81695f847bfa4f45a4d657e21beffedbd941",
+  "master": "not-just-a-wrapper-v2.md",
+  "manifest": "src/data/curriculum.json",
+  "modules": {
+    "M01": "Foundation Models & LLM Internals",
+    "M02": "Model APIs & Inference Engineering",
+    "M03": "Prompt & Context Engineering",
+    "M04": "Embeddings, Search & Retrieval",
+    "M05": "RAG & Knowledge Engineering",
+    "M06": "Tool Calling & AI Protocols",
+    "M07": "Agent Fundamentals & Design Patterns",
+    "M08": "Workflow & Multi-Agent Orchestration",
+    "M09": "Agent Memory & State Management",
+    "M10": "Harness & Runtime Engineering",
+    "M11": "AI Infrastructure & Distributed Systems",
+    "M12": "AI Evaluation & Benchmarking",
+    "M13": "Observability, Reliability & Optimization",
+    "M14": "AI Security, Safety & Governance",
+    "M15": "Production AI Architecture & Capstone"
+  },
+  "lessons": {
+    "D1.01": {
+      "displayId": "M01.01",
+      "title": "Model landscape and lifecycle",
+      "source": "src/content/curriculum/01-foundation-models/model-landscape-and-lifecycle.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [],
+      "masterStudy": "Distinguish base, instruction-tuned, reasoning, embedding and multimodal models; pretraining predicts tokens, post-training shapes behavior, inference uses learned weights. Compare hosted versus open-weight models and licenses.",
+      "masterVisual": "Interactive lifecycle pipeline with selectable model types.",
+      "masterLab": "Choose models for extraction, coding and retrieval; justify using a small evaluation set.",
+      "objectives": [
+        "Distinguish weights, training, inference and application state.",
+        "Select model families and deployment modes using measurable requirements."
+      ],
+      "glossaryTerms": [
+        "Parameters",
+        "Inference",
+        "Post-training"
+      ],
+      "visualizationIds": [
+        "lifecycle"
+      ],
+      "currentTask": "Compare candidate models for invoice extraction, repository coding and document retrieval on a small labeled dataset.",
+      "acceptance": [
+        "Choose an appropriate model family for each task.",
+        "Record candidate versions, latency, output quality and deployment constraints.",
+        "Use at least five representative fixtures per task and justify your choice."
+      ],
+      "questions": [
+        "What changes during ordinary inference?",
+        "Which model is suited to candidate retrieval?",
+        "What proves a model fits an extraction task?"
+      ],
+      "referenceCount": 2,
+      "headings": [
+        "From a program to a learned function",
+        "How a model acquires capabilities",
+        "Which model family?",
+        "Worked engineering decision",
+        "Production relevance",
+        "What a model learns from one training row",
+        "Measure next-token loss",
+        "Summary"
+      ]
+    },
+    "D1.02": {
+      "displayId": "M01.02",
+      "title": "Tokenization",
+      "source": "src/content/curriculum/01-foundation-models/tokenization.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D1.01"
+      ],
+      "masterStudy": "Subword tokenizers map text to IDs; BPE merges frequent pairs; Unicode, code and multilingual text tokenize differently. Context and billing count tokens, not words.",
+      "masterVisual": "Step through BPE merges and compare token counts.",
+      "masterLab": "Compare actual tokenizer outputs for English, Gujarati and code; record tokenizer version.",
+      "objectives": [
+        "Explain byte-pair encoding training and application.",
+        "Measure text budgets using the tokenizer belonging to a model."
+      ],
+      "glossaryTerms": [
+        "Vocabulary",
+        "BPE",
+        "Special token"
+      ],
+      "visualizationIds": [
+        "tokenizer"
+      ],
+      "currentTask": "Compare actual tokenizer outputs for English, Gujarati and code using a public pretrained tokenizer pinned to a revision.",
+      "acceptance": [
+        "Record tokenizer name and immutable revision.",
+        "List IDs, token pieces, input byte counts and round-trip decoding.",
+        "Explain differences from character or word counts."
+      ],
+      "questions": [
+        "Why can two equal-length strings consume different context?",
+        "What determines merge order during BPE inference?",
+        "Can token IDs from one model be used freely with another?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Why tokens exist",
+        "Training BPE step by step",
+        "Worked example and implementation",
+        "Unicode, code and message boundaries",
+        "Production relevance",
+        "Where a token boundary changes an application",
+        "Summary"
+      ]
+    },
+    "D1.04": {
+      "displayId": "M01.03",
+      "title": "Transformer and attention",
+      "source": "src/content/curriculum/01-foundation-models/transformer-and-attention.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D1.02"
+      ],
+      "masterStudy": "Q=XWq, K=XWk, V=XWv; attention=softmax(QK^T/sqrt(dk))V. Causal mask blocks future positions; residuals, normalization, MLP and positional encoding support stacked layers.",
+      "masterVisual": "Token attention heatmap, step matrix multiplication, toggle mask.",
+      "masterLab": "Compute attention for three tokens with NumPy and verify row sums.",
+      "objectives": [
+        "Calculate scaled dot-product attention and apply a causal mask.",
+        "Trace token embeddings through attention, residuals, MLPs and normalization."
+      ],
+      "glossaryTerms": [
+        "Query",
+        "Key",
+        "Value",
+        "Residual connection"
+      ],
+      "visualizationIds": [
+        "attention"
+      ],
+      "currentTask": "Compute a three-token attention matrix with NumPy from explicit Q, K and V arrays.",
+      "acceptance": [
+        "Each row sums to one within 1e-6.",
+        "Masked future weights are zero.",
+        "Change a value without changing Q or K and explain the difference in output."
+      ],
+      "questions": [
+        "What shape is the attention score matrix for n tokens?",
+        "Why scale dot products by sqrt(dk)?",
+        "What does a causal mask do?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "The problem of context",
+        "Mathematical prerequisites",
+        "Numerical example",
+        "Inside the block",
+        "Costs and limitations",
+        "Production relevance",
+        "From a heatmap to a new representation",
+        "Summary"
+      ]
+    },
+    "D1.05": {
+      "displayId": "M01.04",
+      "title": "Autoregressive inference",
+      "source": "src/content/curriculum/01-foundation-models/autoregressive-inference.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D1.04"
+      ],
+      "masterStudy": "Prefill processes prompt; decode predicts one token at a time; logits become probabilities; EOS stops generation. Sampling temperature scales logits; top-p truncates cumulative mass; greedy is not guaranteed deterministic across infrastructure.",
+      "masterVisual": "Probability histogram with temperature/top-p controls and seeded sampling.",
+      "masterLab": "Compare output distributions and structured extraction success over repeated trials.",
+      "objectives": [
+        "Distinguish prompt prefill and incremental decoding.",
+        "Calculate temperature-adjusted and top-p token probabilities."
+      ],
+      "glossaryTerms": [
+        "Logit",
+        "Temperature",
+        "EOS"
+      ],
+      "visualizationIds": [
+        "sampling"
+      ],
+      "currentTask": "Compare sampling settings on structured extraction fixtures with repeated trials.",
+      "acceptance": [
+        "Use a fixed fixture set and multiple seeds.",
+        "Report validity rate and exact extraction accuracy separately.",
+        "Compare at least two settings and record model/configuration."
+      ],
+      "questions": [
+        "What occurs during prefill?",
+        "What does a lower positive temperature do?",
+        "How does top-p select candidates?"
+      ],
+      "referenceCount": 2,
+      "headings": [
+        "Generating a sequence",
+        "Prefill and decode",
+        "Probability and sampling",
+        "Why repeated calls vary",
+        "Production relevance",
+        "Reconstruct a sampled continuation",
+        "Summary"
+      ]
+    },
+    "D1.09": {
+      "displayId": "M01.05",
+      "title": "Reasoning and multimodality",
+      "source": "src/content/curriculum/01-foundation-models/reasoning-and-multimodality.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D1.05"
+      ],
+      "masterStudy": "Reasoning budgets trade latency/cost for task performance; private reasoning is not an API contract. Image/audio/document inputs have distinct tokenization and quality constraints.",
+      "masterVisual": "Compare observable traces and budgets; image patch toy view.",
+      "masterLab": "Evaluate two model configurations on ten tasks, report cost and accuracy.",
+      "objectives": [
+        "Describe test-time compute and observable reasoning-model contracts.",
+        "Evaluate media input quality and reasoning budgets using task fixtures."
+      ],
+      "glossaryTerms": [
+        "Test-time compute",
+        "Modality",
+        "Patch"
+      ],
+      "visualizationIds": [
+        "reasoning"
+      ],
+      "currentTask": "Compare two reasoning-effort configurations on ten text or multimodal tasks.",
+      "acceptance": [
+        "Use observable answers, outcomes, latency and usage.",
+        "Include ambiguous or low-quality input fixtures.",
+        "Report task-specific success and cost tradeoffs."
+      ],
+      "questions": [
+        "What should an application use as evidence of model behavior?",
+        "How many 16×16 patches fit a 224×224 image without overlap?",
+        "What can a bigger reasoning budget change?"
+      ],
+      "referenceCount": 2,
+      "headings": [
+        "Inference as a computational budget",
+        "Comparing budgets",
+        "How images and other modalities enter the model",
+        "Quality and preprocessing",
+        "Production relevance",
+        "Separate reading errors from reasoning errors",
+        "Summary"
+      ]
+    },
+    "D1.10": {
+      "displayId": "M01.06",
+      "title": "Model adaptation and selection",
+      "source": "src/content/curriculum/01-foundation-models/model-adaptation-and-selection.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D1.01",
+        "D1.05"
+      ],
+      "masterStudy": "Explain SFT, LoRA, distillation, quantization and RL conceptually; use retrieval for changing facts, fine-tuning for learned behavior when evidence supports it. Model cards and licenses matter.",
+      "masterVisual": "Decision tree and quality/latency/cost Pareto plot.",
+      "masterLab": "Create model-selection scorecard; justify not fine-tuning a simple RAG app.",
+      "objectives": [
+        "Compare SFT, LoRA, distillation, quantization and reward-based adaptation.",
+        "Choose retrieval or model adaptation based on evidence and measure the Pareto tradeoff."
+      ],
+      "glossaryTerms": [
+        "SFT",
+        "LoRA",
+        "Quantization",
+        "Pareto frontier"
+      ],
+      "visualizationIds": [
+        "selection"
+      ],
+      "currentTask": "Create a model-selection scorecard for an internal documentation assistant and justify whether fine-tuning is appropriate.",
+      "acceptance": [
+        "Compare a prompt/retrieval baseline and at least one candidate adaptation.",
+        "Measure answer correctness, citation support, latency and cost.",
+        "Record licenses and data access constraints."
+      ],
+      "questions": [
+        "What changes in LoRA training?",
+        "What best handles frequently updated policies?",
+        "What can quantization trade away?"
+      ],
+      "referenceCount": 3,
+      "headings": [
+        "Adapt behavior or supply information?",
+        "Supervised fine-tuning",
+        "LoRA and parameter efficiency",
+        "Distillation, quantization and reward-based methods",
+        "Production selection",
+        "Estimate the size of a low-rank update",
+        "Summary"
+      ]
+    },
+    "D1.06": {
+      "displayId": "M02.01",
+      "title": "Context windows and inference efficiency",
+      "source": "src/content/curriculum/02-inference/context-windows-and-inference-efficiency.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D1.04",
+        "D1.05"
+      ],
+      "masterStudy": "Input, output and provider-specific reasoning tokens compete for budget. KV cache stores past keys/values; approximate cache bytes=2*layers*sequence*KV_heads*head_dim*bytes_per_element per sequence. Prompt caching differs from semantic caching.",
+      "masterVisual": "Animate prefill/decode and memory growth; change sequence length and batch.",
+      "masterLab": "Calculate cache footprint and measure time to first token versus generation rate.",
+      "objectives": [
+        "Calculate a key/value cache footprint.",
+        "Allocate an input and generation budget under a context limit."
+      ],
+      "glossaryTerms": [
+        "KV cache",
+        "TTFT"
+      ],
+      "visualizationIds": [
+        "kv"
+      ],
+      "currentTask": "Calculate and record cache footprint across context sizes and batches.",
+      "acceptance": [
+        "Correctly compare estimates and actual memory usage if available.",
+        "Measure TTFT separately from decode rate."
+      ],
+      "questions": [
+        "What scales cache memory linearly in the simplified formula?",
+        "What occurs when a context budget is exceeded?",
+        "What differs between a prefix cache and a response cache?"
+      ],
+      "referenceCount": 2,
+      "headings": [
+        "A finite working set",
+        "Why a cache is necessary",
+        "Caching at different layers",
+        "Production implications",
+        "Budget the next decode step",
+        "Summary"
+      ]
+    },
+    "D1.07": {
+      "displayId": "M02.02",
+      "title": "Model APIs and streaming",
+      "source": "src/content/curriculum/02-inference/model-apis-and-streaming.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D1.05"
+      ],
+      "masterStudy": "Message roles, model selection, stop reasons, errors, cancellation, SSE and streaming deltas. Do not treat partial JSON as validated output.",
+      "masterVisual": "Live mock event timeline with disconnect and reconnect.",
+      "masterLab": "Implement provider adapter and incremental stream parser with cancellation tests.",
+      "objectives": [
+        "Trace typed message and response events.",
+        "Handle incremental UTF-8, terminal events, errors and aborts."
+      ],
+      "glossaryTerms": [
+        "SSE",
+        "Delta"
+      ],
+      "visualizationIds": [
+        "stream"
+      ],
+      "currentTask": "Implement an adapter consuming mock SSE events with fragmented JSON.",
+      "acceptance": [
+        "Test split boundaries, incomplete streams, error events and cancellation.",
+        "Validate final output before use."
+      ],
+      "questions": [
+        "Is a streamed text fragment valid JSON automatically?",
+        "What indicates a reliable final response?",
+        "What should a client do on cancellation?"
+      ],
+      "referenceCount": 2,
+      "headings": [
+        "Model request boundaries",
+        "Streaming transport",
+        "Worked example",
+        "Recovery and cancellation",
+        "Parse a stream without confusing boundaries",
+        "Summary"
+      ]
+    },
+    "D1.08": {
+      "displayId": "M02.03",
+      "title": "Structured output and tools",
+      "source": "src/content/curriculum/02-inference/structured-output-and-tools.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D1.07"
+      ],
+      "masterStudy": "JSON Schema constrains shape, not truth; tool calls are proposals, host validates and executes. Distinguish tool result from assistant output; reject unknown tools and invalid arguments.",
+      "masterVisual": "Interactive request/response sequence and editable schema validator.",
+      "masterLab": "Build typed calculator and read-only lookup tools with Pydantic validation.",
+      "objectives": [
+        "Distinguish syntactic schema validity from semantic correctness.",
+        "Implement an allowlisted and validated tool dispatch boundary."
+      ],
+      "glossaryTerms": [
+        "JSON Schema",
+        "Tool call"
+      ],
+      "visualizationIds": [
+        "schema"
+      ],
+      "currentTask": "Build typed calculator and read-only lookup tools.",
+      "acceptance": [
+        "Reject unknown tools, invalid types and unauthorized resource access.",
+        "Test results and error contracts."
+      ],
+      "questions": [
+        "Does schema-valid output prove a price is accurate?",
+        "Who authorizes a tool call?",
+        "How should an unknown tool name be handled?"
+      ],
+      "referenceCount": 3,
+      "headings": [
+        "Two kinds of output",
+        "The tool invocation lifecycle",
+        "Executable example",
+        "Failure modes",
+        "A valid object can still be a bad action",
+        "Summary"
+      ]
+    },
+    "D5.02": {
+      "displayId": "M02.04",
+      "title": "Provider abstraction",
+      "source": "src/content/curriculum/02-inference/provider-abstraction.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D1.07",
+        "D1.08"
+      ],
+      "masterStudy": "Normalize messages, tool calls, usage and errors without hiding provider-specific capabilities; feature negotiation and fallback policies.",
+      "masterVisual": "Provider adapter sequence with capability mismatches.",
+      "masterLab": "Implement two adapters plus deterministic fake provider.",
+      "objectives": [
+        "Define normalized model request and event types.",
+        "Use capability negotiation and explicit fallback rules."
+      ],
+      "glossaryTerms": [
+        "Adapter",
+        "Capability"
+      ],
+      "visualizationIds": [
+        "case"
+      ],
+      "currentTask": "Implement fake and two provider adapters over one contract.",
+      "acceptance": [
+        "Test unsupported features, usage and terminal states.",
+        "Add a fallback policy with explicit reasons."
+      ],
+      "questions": [
+        "What should an adapter do with unsupported features?",
+        "What belongs in normalized usage data?",
+        "Is fallback necessarily equivalent?"
+      ],
+      "referenceCount": 2,
+      "headings": [
+        "Why isolate the provider",
+        "Negotiating capability",
+        "Worked example",
+        "Contract tests",
+        "Design the smallest honest adapter",
+        "Summary"
+      ]
+    },
+    "D7.05": {
+      "displayId": "M02.05",
+      "title": "Inference serving",
+      "source": "src/content/curriculum/02-inference/inference-serving.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D1.06"
+      ],
+      "masterStudy": "Hosted versus self-hosted; batching, continuous batching, KV cache, quantization, vLLM, GPU memory and throughput tradeoffs.",
+      "masterVisual": "Batch scheduler and GPU memory toy simulator.",
+      "masterLab": "Benchmark local small model or documented mock workload; label results.",
+      "objectives": [
+        "Explain batching and KV cache allocation in a serving system.",
+        "Measure throughput and latency with controlled workloads."
+      ],
+      "glossaryTerms": [
+        "Throughput",
+        "Continuous batching"
+      ],
+      "visualizationIds": [
+        "batch"
+      ],
+      "currentTask": "Benchmark local small model or documented mock workload.",
+      "acceptance": [
+        "Report workload, input/output lengths, concurrency and p50/p95 latency.",
+        "Label synthetic and measured values clearly."
+      ],
+      "questions": [
+        "Why is continuous batching beneficial?",
+        "What else consumes GPU memory besides weights?",
+        "Which measurement detects queueing delays?"
+      ],
+      "referenceCount": 2,
+      "headings": [
+        "From a model to a serving system",
+        "Scheduling requests",
+        "Worked workload",
+        "Operational constraints",
+        "Compare batches with unequal lengths",
+        "Summary"
+      ]
+    },
+    "M02.X01": {
+      "displayId": "M02.06",
+      "title": "Provider contracts and cancellation",
+      "source": "src/content/curriculum/02-inference/provider-contracts-and-cancellation.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D5.02"
+      ],
+      "masterStudy": "Distinguish request IDs, conversation IDs and idempotency keys; handle partial streams, timeouts, cancellation and provider-specific capabilities.",
+      "masterVisual": "Replay interrupted streams and compare retry policies.",
+      "masterLab": "Implement a provider adapter with contract tests and cancellation.",
+      "objectives": [
+        "Distinguish stable request, conversation and idempotency identifiers.",
+        "Design explicit cancellation, retry and timeout policies."
+      ],
+      "glossaryTerms": [
+        "Idempotency key",
+        "Cancellation"
+      ],
+      "visualizationIds": [
+        "case",
+        "stream"
+      ],
+      "currentTask": "Build a provider adapter with fixture contract tests.",
+      "acceptance": [
+        "Exercise timeout before first token, midstream interruption and cancellation.",
+        "Keep partial output separate from terminal outcomes."
+      ],
+      "questions": [
+        "What does a request ID usually identify?",
+        "Can closing a transport guarantee cancellation everywhere?",
+        "What should happen after an ambiguous external side effect?"
+      ],
+      "referenceCount": 3,
+      "headings": [
+        "Identity and lifetime",
+        "State machine",
+        "Retry decisions",
+        "Testing the contract",
+        "Resolve an ambiguous timeout",
+        "Summary"
+      ]
+    },
+    "D2.01": {
+      "displayId": "M03.01",
+      "title": "Context versus prompt engineering",
+      "source": "src/content/curriculum/03-context-engineering/context-versus-prompt-engineering.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D1.06",
+        "D1.08"
+      ],
+      "masterStudy": "Context is all information supplied at inference: instructions, user input, tools, retrieved evidence, history and state. Separate trusted instructions from untrusted data.",
+      "masterVisual": "Layered context inspector with token counts.",
+      "masterLab": "Build a context assembly function with typed provenance.",
+      "objectives": [
+        "Identify context components and their provenance.",
+        "Assemble typed inputs from trusted instructions and untrusted evidence."
+      ],
+      "glossaryTerms": [
+        "Context engineering",
+        "Provenance"
+      ],
+      "visualizationIds": [
+        "context"
+      ],
+      "currentTask": "Build a context assembly function with typed provenance.",
+      "acceptance": [
+        "Record source IDs and trust classes for policy, question, tools and evidence.",
+        "Reject evidence without authorization; preserve required policy."
+      ],
+      "questions": [
+        "What belongs to model context?",
+        "Does retrieved evidence confer permission to perform a write?",
+        "Which attribute supports reproducibility?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism",
+        "Worked engineering example",
+        "Failure modes and production relevance",
+        "Runnable Python fixture",
+        "Trace a single answer back to its inputs",
+        "Summary"
+      ]
+    },
+    "D2.02": {
+      "displayId": "M03.02",
+      "title": "Instruction design",
+      "source": "src/content/curriculum/03-context-engineering/instruction-design.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D2.01"
+      ],
+      "masterStudy": "Specify objective, constraints, examples, output contract and failure behavior; precedence varies by provider. Delimiters aid parsing but are not security boundaries.",
+      "masterVisual": "Edit prompt and compare deterministic fixture outputs.",
+      "masterLab": "Write extraction prompt and test ambiguous and adversarial inputs.",
+      "objectives": [
+        "Write clear task and failure contracts.",
+        "Evaluate instruction changes against ambiguous and adversarial fixtures."
+      ],
+      "glossaryTerms": [
+        "Output contract",
+        "Provenance"
+      ],
+      "visualizationIds": [
+        "case"
+      ],
+      "currentTask": "Design a structured extraction prompt and test ten ambiguous/adversarial fixtures.",
+      "acceptance": [
+        "Report schema and semantic accuracy separately.",
+        "Include missing fields and injection-like text as input data."
+      ],
+      "questions": [
+        "What is the purpose of an example?",
+        "How should missing evidence be handled?",
+        "Are delimiters a security boundary?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism",
+        "Worked engineering example",
+        "Failure modes and production relevance",
+        "Turn a vague instruction into testable behavior",
+        "Turn examples into a regression suite",
+        "Summary"
+      ]
+    },
+    "D2.03": {
+      "displayId": "M03.03",
+      "title": "Dynamic context and budgeting",
+      "source": "src/content/curriculum/03-context-engineering/dynamic-context-and-budgeting.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D2.01",
+        "D1.06"
+      ],
+      "masterStudy": "Reserve output budget, allocate evidence by relevance and recency; account for tool schemas and message overhead. Avoid blindly truncating critical constraints.",
+      "masterVisual": "Drag context blocks into a finite token window.",
+      "masterLab": "Implement budget allocator preserving required instructions and citations.",
+      "objectives": [
+        "Calculate a hard input budget and reserve output tokens.",
+        "Implement deterministic inclusion rules with provenance."
+      ],
+      "glossaryTerms": [
+        "Budget allocator",
+        "Provenance"
+      ],
+      "visualizationIds": [
+        "context"
+      ],
+      "currentTask": "Implement a budget allocator preserving required instructions and citations.",
+      "acceptance": [
+        "Reject impossible required budgets.",
+        "Assert every selected block retains provenance and total tokens stay under the limit."
+      ],
+      "questions": [
+        "What must be allocated first?",
+        "Why reserve output space?",
+        "What should happen if required blocks alone exceed budget?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism",
+        "Worked engineering example",
+        "Failure modes and production relevance",
+        "Runnable Python fixture",
+        "Pack evidence when several passages overlap",
+        "Summary"
+      ]
+    },
+    "D2.05": {
+      "displayId": "M03.04",
+      "title": "Compaction and summarization",
+      "source": "src/content/curriculum/03-context-engineering/compaction-and-summarization.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D2.03"
+      ],
+      "masterStudy": "Summaries are lossy; retain decisions, unresolved tasks, references and exact identifiers; use structured summaries and verify critical facts.",
+      "masterVisual": "Before/after context compression with information-loss markers.",
+      "masterLab": "Compact a long trace and test preservation of ten required facts.",
+      "objectives": [
+        "Distinguish lossy summaries from authoritative state.",
+        "Preserve critical facts and exact identifiers across compaction."
+      ],
+      "glossaryTerms": [
+        "Compaction",
+        "Provenance"
+      ],
+      "visualizationIds": [
+        "compact"
+      ],
+      "currentTask": "Compact a long synthetic trace and verify ten critical facts remain unchanged.",
+      "acceptance": [
+        "Retain identifiers and pending tasks precisely.",
+        "Measure compression ratio and mark unresolved facts."
+      ],
+      "questions": [
+        "Is summarization lossless by default?",
+        "Where should authoritative run state live?",
+        "Which detail is most important to preserve verbatim?"
+      ],
+      "referenceCount": 2,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism",
+        "Worked engineering example",
+        "Failure modes and production relevance",
+        "Runnable Python fixture",
+        "Check a handoff against a ledger",
+        "Summary"
+      ]
+    },
+    "D2.07": {
+      "displayId": "M03.05",
+      "title": "Progressive disclosure and skills",
+      "source": "src/content/curriculum/03-context-engineering/progressive-disclosure-and-skills.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D2.03",
+        "D1.08"
+      ],
+      "masterStudy": "Expose concise tool metadata first; load detailed instructions and resources only when needed. Skill packages are versioned capabilities, not magical model abilities.",
+      "masterVisual": "Expandable tool catalog and context cost comparison.",
+      "masterLab": "Build skill registry with lazy loading and version pinning.",
+      "objectives": [
+        "Explain lazy disclosure of tools and procedures.",
+        "Build a versioned metadata registry with bounded loading."
+      ],
+      "glossaryTerms": [
+        "Skill",
+        "Provenance"
+      ],
+      "visualizationIds": [
+        "skills"
+      ],
+      "currentTask": "Build a versioned skill registry supporting lazy resource loading.",
+      "acceptance": [
+        "Show catalog and activated token costs.",
+        "Reject unsupported version and unauthorized resource."
+      ],
+      "questions": [
+        "Why expose concise metadata first?",
+        "Does installing a skill grant authority?",
+        "What supports reproducibility?"
+      ],
+      "referenceCount": 2,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism",
+        "Worked engineering example",
+        "Failure modes and production relevance",
+        "Runnable Python fixture",
+        "Find the break-even point for discovery",
+        "Summary"
+      ]
+    },
+    "D2.08": {
+      "displayId": "M03.06",
+      "title": "Context isolation and delegation",
+      "source": "src/content/curriculum/03-context-engineering/context-isolation-and-delegation.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D2.01",
+        "D2.07"
+      ],
+      "masterStudy": "Subagents receive minimal task-specific context and return typed results; isolate sensitive data and avoid unbounded transcript sharing.",
+      "masterVisual": "Parent/child context graph with visibility toggles.",
+      "masterLab": "Implement two isolated workers and test cross-scope leakage.",
+      "objectives": [
+        "Design a task-specific worker context and result contract.",
+        "Prevent cross-scope leakage and unbounded transcript sharing."
+      ],
+      "glossaryTerms": [
+        "Delegation",
+        "Provenance"
+      ],
+      "visualizationIds": [
+        "isolation"
+      ],
+      "currentTask": "Implement two isolated workers with separate synthetic tenant contexts.",
+      "acceptance": [
+        "Test cross-tenant retrieval denial.",
+        "Validate worker output types and handle cancellation."
+      ],
+      "questions": [
+        "Why limit worker context?",
+        "Who validates worker results?",
+        "How should parallel writes be handled?"
+      ],
+      "referenceCount": 2,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism",
+        "Worked engineering example",
+        "Failure modes and production relevance",
+        "Define the handoff as a narrow interface",
+        "Validate the worker handoff",
+        "Summary"
+      ]
+    },
+    "D2.09": {
+      "displayId": "M03.07",
+      "title": "Caching and context performance",
+      "source": "src/content/curriculum/03-context-engineering/caching-and-context-performance.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D1.06",
+        "D2.03"
+      ],
+      "masterStudy": "Exact-prefix caching, response caching and semantic caching have different correctness risks; key by tenant, model, policy and relevant state; invalidate on change.",
+      "masterVisual": "Cache hit/miss timeline with TTL and cost.",
+      "masterLab": "Benchmark repeated prompts and test tenant-safe cache keys.",
+      "objectives": [
+        "Compare exact-prefix, response and semantic caching.",
+        "Design versioned cache keys with scope and freshness."
+      ],
+      "glossaryTerms": [
+        "Cache key",
+        "Provenance"
+      ],
+      "visualizationIds": [
+        "case",
+        "cache"
+      ],
+      "currentTask": "Benchmark repeated prompts and implement versioned tenant-safe response keys.",
+      "acceptance": [
+        "Prove same-scope requests hit and cross-tenant requests miss.",
+        "Test policy-version change and expired entries."
+      ],
+      "questions": [
+        "What can a prefix cache reuse?",
+        "How should a cache handle changed policy?",
+        "What is the risk of semantic caching?"
+      ],
+      "referenceCount": 2,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism",
+        "Worked engineering example",
+        "Failure modes and production relevance",
+        "Runnable Python fixture",
+        "Calculate the value of a prefix hit",
+        "Summary"
+      ]
+    },
+    "D2.10": {
+      "displayId": "M03.08",
+      "title": "Context evaluation",
+      "source": "src/content/curriculum/03-context-engineering/context-evaluation.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D2.03",
+        "D2.05",
+        "D2.09"
+      ],
+      "masterStudy": "Measure task success, evidence recall, token efficiency, stale memory and instruction adherence; run ablations on context components.",
+      "masterVisual": "Compare experiment runs and token/quality curves.",
+      "masterLab": "Evaluate full context versus selective retrieval and compaction on fixed tasks.",
+      "objectives": [
+        "Create controlled context ablations and evaluation metrics.",
+        "Separate retrieval, instruction and generation failures."
+      ],
+      "glossaryTerms": [
+        "Ablation",
+        "Provenance"
+      ],
+      "visualizationIds": [
+        "case",
+        "eval"
+      ],
+      "currentTask": "Evaluate full context, selective retrieval and compaction on fixed tasks.",
+      "acceptance": [
+        "Hold model and task fixture versions constant.",
+        "Report token usage, task success, evidence recall and failure categories."
+      ],
+      "questions": [
+        "What does an ablation change?",
+        "Why measure evidence recall separately?",
+        "What should a regression report include?"
+      ],
+      "referenceCount": 2,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism",
+        "Worked engineering example",
+        "Failure modes and production relevance",
+        "Locate the stage that lost the answer",
+        "Find the first broken stage",
+        "Summary"
+      ]
+    },
+    "D1.03": {
+      "displayId": "M04.01",
+      "title": "Embeddings and similarity",
+      "source": "src/content/curriculum/04-embeddings-retrieval/embeddings-and-similarity.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D1.01"
+      ],
+      "masterStudy": "Vectors represent learned features; cosine = dot(a,b)/(norm(a)*norm(b)); dot product and Euclidean distance differ with normalization. Embedding models are not interchangeable.",
+      "masterVisual": "Rotatable 3D toy vectors with cosine slider and 2D projection.",
+      "masterLab": "Implement cosine, handle zero vectors, rank five documents.",
+      "objectives": [
+        "Calculate cosine similarity and Euclidean distance.",
+        "Explain how embedding model versions affect retrieval."
+      ],
+      "glossaryTerms": [
+        "Embedding",
+        "Provenance"
+      ],
+      "visualizationIds": [
+        "vector"
+      ],
+      "currentTask": "Implement cosine similarity, handle zero vectors and rank five documents.",
+      "acceptance": [
+        "Reject or explicitly handle zero vectors and mismatched dimensions.",
+        "Confirm normalized cosine and Euclidean rankings agree."
+      ],
+      "questions": [
+        "What does cosine compare?",
+        "What when a vector is zero?",
+        "Can vectors from different models be mixed because dimensions match?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism",
+        "Worked engineering example",
+        "Failure modes and production relevance",
+        "Runnable Python fixture",
+        "Show when normalization changes the winner",
+        "Summary"
+      ]
+    },
+    "D3.02": {
+      "displayId": "M04.02",
+      "title": "Parsing and ingestion",
+      "source": "src/content/curriculum/04-embeddings-retrieval/parsing-and-ingestion.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D1.03",
+        "D2.01"
+      ],
+      "masterStudy": "Extract text, tables, headings, code and OCR only when needed; track document IDs, versions, permissions and offsets; incremental indexing and deletion.",
+      "masterVisual": "Document-to-record animation with provenance.",
+      "masterLab": "Parse Markdown and PDF fixtures; test updates and deletion.",
+      "objectives": [
+        "Represent document identity, versions, source spans and permissions.",
+        "Design incremental indexing and deletion semantics."
+      ],
+      "glossaryTerms": [
+        "Ingestion",
+        "Provenance"
+      ],
+      "visualizationIds": [
+        "ingest"
+      ],
+      "currentTask": "Parse a Markdown and PDF fixture and test update and delete.",
+      "acceptance": [
+        "Preserve headings, pages and stable IDs.",
+        "Prove old or unauthorized records cannot be returned."
+      ],
+      "questions": [
+        "Where should source identity be retained?",
+        "Why keep versions?",
+        "When should OCR be used?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism",
+        "Worked engineering example",
+        "Failure modes and production relevance",
+        "Preserve a table through ingestion",
+        "Preserve units and offsets",
+        "Summary"
+      ]
+    },
+    "D3.03": {
+      "displayId": "M04.03",
+      "title": "Chunking",
+      "source": "src/content/curriculum/04-embeddings-retrieval/chunking.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D3.02"
+      ],
+      "masterStudy": "Fixed, recursive, semantic, parent-child and code-aware chunks trade recall against context precision; overlap duplicates tokens.",
+      "masterVisual": "Adjust chunk size/overlap and inspect boundaries.",
+      "masterLab": "Compare retrieval recall for three chunk strategies.",
+      "objectives": [
+        "Compare fixed, semantic and structural chunking.",
+        "Calculate duplicate token costs and evaluate retrieval recall."
+      ],
+      "glossaryTerms": [
+        "Chunk",
+        "Provenance"
+      ],
+      "visualizationIds": [
+        "chunk"
+      ],
+      "currentTask": "Compare three chunking strategies on a fixed corpus.",
+      "acceptance": [
+        "Hold model and retrieval budget constant.",
+        "Record recall and total stored tokens, including overlap."
+      ],
+      "questions": [
+        "What does overlap increase?",
+        "Why choose parent-child chunking?",
+        "What should determine chunking configuration?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism",
+        "Worked engineering example",
+        "Failure modes and production relevance",
+        "Runnable Python fixture",
+        "Measure boundary loss directly",
+        "Summary"
+      ]
+    },
+    "D3.04": {
+      "displayId": "M04.04",
+      "title": "Sparse retrieval",
+      "source": "src/content/curriculum/04-embeddings-retrieval/sparse-retrieval.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D3.03"
+      ],
+      "masterStudy": "Inverted indexes, TF-IDF and BM25; BM25 balances term frequency saturation, inverse document frequency and length normalization.",
+      "masterVisual": "Interactive posting lists and term score breakdown.",
+      "masterLab": "Implement or use BM25 and test exact identifiers.",
+      "objectives": [
+        "Explain inverted indexes, TF-IDF and BM25.",
+        "Calculate ranking using term frequency, rarity and length."
+      ],
+      "glossaryTerms": [
+        "Inverted index",
+        "Provenance"
+      ],
+      "visualizationIds": [
+        "rank"
+      ],
+      "currentTask": "Implement or use BM25 and test exact identifiers.",
+      "acceptance": [
+        "Show postings and score decomposition.",
+        "Test rare terms, repeated terms and long documents."
+      ],
+      "questions": [
+        "What does an inverted index map?",
+        "What does saturation prevent?",
+        "Why tune analyzers for identifiers?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism",
+        "Worked engineering example",
+        "Failure modes and production relevance",
+        "Runnable Python fixture",
+        "Inspect postings before tuning weights",
+        "Summary"
+      ]
+    },
+    "D3.05": {
+      "displayId": "M04.05",
+      "title": "Dense retrieval and ANN",
+      "source": "src/content/curriculum/04-embeddings-retrieval/dense-retrieval-and-ann.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D1.03",
+        "D3.03"
+      ],
+      "masterStudy": "Exact nearest neighbors versus approximate HNSW; graph navigation trades recall for latency; embeddings need consistent model/version.",
+      "masterVisual": "3D toy HNSW layers and search path; compare exact neighbors.",
+      "masterLab": "Index vectors with pgvector or Qdrant; measure recall and latency.",
+      "objectives": [
+        "Compare exact vector search with approximate nearest neighbor indexes.",
+        "Explain HNSW traversal and quantify recall/latency tradeoffs."
+      ],
+      "glossaryTerms": [
+        "ANN",
+        "Provenance"
+      ],
+      "visualizationIds": [
+        "ann"
+      ],
+      "currentTask": "Index vectors with pgvector or Qdrant, measure recall and latency.",
+      "acceptance": [
+        "Use an exact baseline over the same vector set.",
+        "Compare at least two search breadth settings."
+      ],
+      "questions": [
+        "What is the ANN recall baseline?",
+        "How does HNSW use upper layers?",
+        "What generally trades off against search breadth?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism",
+        "Worked engineering example",
+        "Failure modes and production relevance",
+        "Distinguish approximation error from relevance error",
+        "Compute two kinds of recall",
+        "Summary"
+      ]
+    },
+    "D3.06": {
+      "displayId": "M04.06",
+      "title": "Hybrid retrieval and reranking",
+      "source": "src/content/curriculum/04-embeddings-retrieval/hybrid-retrieval-and-reranking.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D3.04",
+        "D3.05"
+      ],
+      "masterStudy": "Combine lexical and semantic results; RRF score=sum(1/(k+rank)); cross-encoder reranking scores query-document pairs.",
+      "masterVisual": "Rank fusion animation and adjustable weights.",
+      "masterLab": "Compare sparse, dense and hybrid retrieval on labeled queries.",
+      "objectives": [
+        "Combine heterogeneous ranking lists using RRF.",
+        "Explain candidate retrieval and cross-encoder reranking."
+      ],
+      "glossaryTerms": [
+        "RRF",
+        "Provenance"
+      ],
+      "visualizationIds": [
+        "fusion"
+      ],
+      "currentTask": "Compare sparse, dense and hybrid ranks on labeled queries.",
+      "acceptance": [
+        "Calculate RRF with one-based ranks.",
+        "Measure candidate recall and final rank quality."
+      ],
+      "questions": [
+        "What does RRF combine?",
+        "Can reranking recover an absent candidate?",
+        "What distinguishes a cross-encoder?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism",
+        "Worked engineering example",
+        "Failure modes and production relevance",
+        "Runnable Python fixture",
+        "Fuse partial rankings without inventing ranks",
+        "Summary"
+      ]
+    },
+    "D3.01": {
+      "displayId": "M05.01",
+      "title": "Retrieval architecture",
+      "source": "src/content/curriculum/05-rag/retrieval-architecture.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D3.06",
+        "D2.03"
+      ],
+      "masterStudy": "Ingestion, indexing, query, retrieval, reranking, generation and citation verification; distinguish source truth from generated claims.",
+      "masterVisual": "End-to-end pipeline with inspectable intermediate records.",
+      "masterLab": "Build a small citation-grounded FAQ over public docs.",
+      "objectives": [
+        "Trace ingestion to evidence-grounded generation.",
+        "Design retrieval and generation contracts preserving provenance."
+      ],
+      "glossaryTerms": [
+        "RAG",
+        "Provenance"
+      ],
+      "visualizationIds": [
+        "rag"
+      ],
+      "currentTask": "Build a small citation-grounded FAQ over public documents.",
+      "acceptance": [
+        "Return only authorized source references.",
+        "Abstain when required evidence is absent."
+      ],
+      "questions": [
+        "What does RAG provide?",
+        "When must access control happen?",
+        "How should unsupported claims be handled?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism",
+        "Worked engineering example",
+        "Failure modes and production relevance",
+        "Follow one exception through a RAG pipeline",
+        "Require the right evidence set",
+        "Summary"
+      ]
+    },
+    "D3.07": {
+      "displayId": "M05.02",
+      "title": "Query transformation",
+      "source": "src/content/curriculum/05-rag/query-transformation.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D3.01"
+      ],
+      "masterStudy": "Rewrite, decompose, expand and route queries; HyDE uses hypothetical text for retrieval, not evidence; avoid changing intent.",
+      "masterVisual": "Query branching and evidence merge graph.",
+      "masterLab": "Implement multi-query retrieval and evaluate against baseline.",
+      "objectives": [
+        "Distinguish query rewriting, expansion, decomposition and HyDE.",
+        "Evaluate transformation against a fixed intent and baseline."
+      ],
+      "glossaryTerms": [
+        "HyDE",
+        "Provenance"
+      ],
+      "visualizationIds": [
+        "query"
+      ],
+      "currentTask": "Implement multi-query retrieval and compare with a baseline.",
+      "acceptance": [
+        "Keep original query and generated subqueries in traces.",
+        "Evaluate recall and irrelevant results on fixed labels."
+      ],
+      "questions": [
+        "What is HyDE's generated document used for?",
+        "What can decomposition improve?",
+        "What must rewriting preserve?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism",
+        "Worked engineering example",
+        "Failure modes and production relevance",
+        "Keep a rewrite accountable to the question",
+        "Apply exact constraints after expansion",
+        "Summary"
+      ]
+    },
+    "D3.08": {
+      "displayId": "M05.03",
+      "title": "Grounded generation",
+      "source": "src/content/curriculum/05-rag/grounded-generation.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D3.01",
+        "D1.08"
+      ],
+      "masterStudy": "Citations map claims to source spans; abstain when evidence insufficient; retrieved content can contain injection; enforce ACL before retrieval.",
+      "masterVisual": "Evidence-to-claim linking and unsupported claim highlights.",
+      "masterLab": "Build cited answer generator with abstention and ACL tests.",
+      "objectives": [
+        "Map claims to source spans and verify support.",
+        "Design abstention and authorization checks."
+      ],
+      "glossaryTerms": [
+        "Groundedness",
+        "Provenance"
+      ],
+      "visualizationIds": [
+        "ground"
+      ],
+      "currentTask": "Build cited answer generation with abstention and ACL tests.",
+      "acceptance": [
+        "Reject invented or unauthorized citation IDs.",
+        "Measure support for each factual claim on labeled cases."
+      ],
+      "questions": [
+        "Does a valid citation ID prove support?",
+        "What should unseen evidence cause?",
+        "Can retrieved content authorize actions?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism",
+        "Worked engineering example",
+        "Failure modes and production relevance",
+        "Runnable Python fixture",
+        "Audit a citation one proposition at a time",
+        "Summary"
+      ]
+    },
+    "D3.09": {
+      "displayId": "M05.04",
+      "title": "Advanced retrieval",
+      "source": "src/content/curriculum/05-rag/advanced-retrieval.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D3.07",
+        "D3.08"
+      ],
+      "masterStudy": "GraphRAG, entity graphs, SQL retrieval, multimodal retrieval, agentic and corrective RAG; choose based on query needs rather than novelty.",
+      "masterVisual": "Interactive entity graph and SQL/vector routing simulator.",
+      "masterLab": "Compare graph traversal versus vector search for relationship questions.",
+      "objectives": [
+        "Choose retrieval structures appropriate to question shape.",
+        "Compare graph, relational and vector approaches."
+      ],
+      "glossaryTerms": [
+        "GraphRAG",
+        "Provenance"
+      ],
+      "visualizationIds": [
+        "graph"
+      ],
+      "currentTask": "Compare graph traversal versus vector search for relationship questions.",
+      "acceptance": [
+        "Provide source IDs for every traversed edge.",
+        "Report retrieval success and latency for both approaches."
+      ],
+      "questions": [
+        "Which task benefits from graph traversal?",
+        "What should accompany each edge?",
+        "For exact aggregates over structured rows, which is appropriate?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism",
+        "Worked engineering example",
+        "Failure modes and production relevance",
+        "Runnable Python fixture",
+        "Route a question across representations",
+        "Summary"
+      ]
+    },
+    "D3.10": {
+      "displayId": "M05.05",
+      "title": "RAG evaluation and operations",
+      "source": "src/content/curriculum/05-rag/rag-evaluation-and-operations.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D3.08",
+        "D2.10"
+      ],
+      "masterStudy": "Recall@k, precision@k, MRR, nDCG, groundedness, freshness and latency; separate retrieval failures from generation failures.",
+      "masterVisual": "Ranking metrics calculator and failure dashboard.",
+      "masterLab": "Build golden dataset and regression suite; report confidence limitations.",
+      "objectives": [
+        "Calculate precision, recall, MRR and nDCG.",
+        "Diagnose retrieval, freshness and generation regressions separately."
+      ],
+      "glossaryTerms": [
+        "MRR",
+        "Provenance"
+      ],
+      "visualizationIds": [
+        "metrics"
+      ],
+      "currentTask": "Build a labeled golden dataset and regression suite.",
+      "acceptance": [
+        "Report retrieval metrics, claim support and latency.",
+        "Include missing evidence, stale documents and query variants."
+      ],
+      "questions": [
+        "What denominator is used for recall@k?",
+        "If first relevant result is rank four, reciprocal rank is?",
+        "What distinguishes retrieval failures from generation failures?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism",
+        "Worked engineering example",
+        "Failure modes and production relevance",
+        "Runnable Python fixture",
+        "Normalize a ranking and inspect its failure",
+        "Summary"
+      ]
+    },
+    "D5.03": {
+      "displayId": "M06.01",
+      "title": "Tool registry and execution",
+      "source": "src/content/curriculum/06-tool-protocols/tool-registry-and-execution.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D1.08",
+        "D5.02"
+      ],
+      "masterStudy": "Typed schemas, discovery, dispatch, timeouts, cancellation, concurrency, output size limits and error normalization.",
+      "masterVisual": "Tool call lifecycle with invalid argument and timeout controls.",
+      "masterLab": "Build registry and test unknown tool, invalid schema and timeout.",
+      "objectives": [
+        "Explain tool registry and the associated protocol boundary.",
+        "Implement and verify tool registry and execution with deterministic fixtures."
+      ],
+      "glossaryTerms": [
+        "Tool registry",
+        "Contract"
+      ],
+      "visualizationIds": [
+        "case",
+        "schema"
+      ],
+      "currentTask": "Build a registry and test unknown tool, invalid schema, authorization denial and timeout.",
+      "acceptance": [
+        "Typed dispatch, bounded concurrency and output size.",
+        "Errors distinguish invalid input, policy denial and transient failure."
+      ],
+      "questions": [
+        "What resolves a proposed name?",
+        "What enforces permissions?",
+        "Why bound concurrent calls?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and message contract",
+        "Worked example and failure modes",
+        "Production practice",
+        "Decide what crosses the tool boundary",
+        "Compute an admission decision",
+        "Summary"
+      ]
+    },
+    "D6.01": {
+      "displayId": "M06.02",
+      "title": "Protocol foundations",
+      "source": "src/content/curriculum/06-tool-protocols/protocol-foundations.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D1.07"
+      ],
+      "masterStudy": "HTTP, JSON-RPC, REST, OpenAPI, JSON Schema, SSE, WebSocket and gRPC solve different transport and contract problems.",
+      "masterVisual": "Request/response versus stream sequence animation.",
+      "masterLab": "Implement typed HTTP API and SSE client.",
+      "objectives": [
+        "Explain protocol and the associated protocol boundary.",
+        "Implement and verify protocol foundations with deterministic fixtures."
+      ],
+      "glossaryTerms": [
+        "Protocol",
+        "Contract"
+      ],
+      "visualizationIds": [
+        "rpc"
+      ],
+      "currentTask": "Implement a typed HTTP endpoint and an SSE client.",
+      "acceptance": [
+        "Validate request and response contracts.",
+        "Test fragmented event frames and error responses."
+      ],
+      "questions": [
+        "What does JSON-RPC identify with an id?",
+        "What describes HTTP API operations?",
+        "What distinguishes SSE from WebSocket?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and message contract",
+        "Worked example and failure modes",
+        "Production practice",
+        "Correlation under concurrency",
+        "Correlate response IDs",
+        "Summary"
+      ]
+    },
+    "D6.02": {
+      "displayId": "M06.03",
+      "title": "MCP architecture",
+      "source": "src/content/curriculum/06-tool-protocols/mcp-architecture.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D6.01",
+        "D5.03"
+      ],
+      "masterStudy": "Host manages clients; servers expose capabilities such as tools, resources and prompts; initialization and capability negotiation are versioned.",
+      "masterVisual": "Host/client/server graph with handshake inspector.",
+      "masterLab": "Build local read-only MCP server and client.",
+      "objectives": [
+        "Explain mcp and the associated protocol boundary.",
+        "Implement and verify mcp architecture with deterministic fixtures."
+      ],
+      "glossaryTerms": [
+        "MCP",
+        "Contract"
+      ],
+      "visualizationIds": [
+        "protocol"
+      ],
+      "currentTask": "Build a local read-only MCP server and client using a pinned revision or clearly labeled mock protocol fixture.",
+      "acceptance": [
+        "Discover and invoke a single read-only tool.",
+        "Record exact protocol and SDK version and reject incompatible requests."
+      ],
+      "questions": [
+        "What does an MCP server expose?",
+        "How is version declared in the 2026-07-28 revision?",
+        "Who retains authorization responsibility?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and message contract",
+        "Worked example and failure modes",
+        "Production practice",
+        "Draw the ownership boundary",
+        "Resolve duplicate tool names",
+        "Summary"
+      ]
+    },
+    "D6.03": {
+      "displayId": "M06.04",
+      "title": "MCP transports and lifecycle",
+      "source": "src/content/curriculum/06-tool-protocols/mcp-transports-and-lifecycle.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D6.02"
+      ],
+      "masterStudy": "Study stdio and Streamable HTTP, sessions, notifications, cancellation and errors against current spec; legacy transports clearly labeled.",
+      "masterVisual": "Transport switch and message timeline.",
+      "masterLab": "Test reconnect, malformed requests and shutdown.",
+      "objectives": [
+        "Explain streamable http and the associated protocol boundary.",
+        "Implement and verify mcp transports and lifecycle with deterministic fixtures."
+      ],
+      "glossaryTerms": [
+        "Streamable HTTP",
+        "Contract"
+      ],
+      "visualizationIds": [
+        "protocol"
+      ],
+      "currentTask": "Test both supported local transport fixtures or one transport and a documented contrast.",
+      "acceptance": [
+        "Reject malformed messages without dispatching actions.",
+        "Handle disconnect, cancel and clean shutdown."
+      ],
+      "questions": [
+        "Where should stdio server logs go?",
+        "What can Streamable HTTP replies contain?",
+        "What should a disconnected side-effecting call require?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and message contract",
+        "Worked example and failure modes",
+        "Production practice",
+        "Follow a canceled request across transports",
+        "Distinguish transport cancellation signals",
+        "Summary"
+      ]
+    },
+    "D6.04": {
+      "displayId": "M06.05",
+      "title": "MCP capabilities and discovery",
+      "source": "src/content/curriculum/06-tool-protocols/mcp-capabilities-and-discovery.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D6.02"
+      ],
+      "masterStudy": "List and call tools, read resources, get prompts; study optional sampling, elicitation, roots and task-related capabilities only if supported by pinned spec.",
+      "masterVisual": "Capability negotiation playground.",
+      "masterLab": "Implement discovery and typed invocation with unsupported-feature handling.",
+      "objectives": [
+        "Explain capability declaration and the associated protocol boundary.",
+        "Implement and verify mcp capabilities and discovery with deterministic fixtures."
+      ],
+      "glossaryTerms": [
+        "Capability declaration",
+        "Contract"
+      ],
+      "visualizationIds": [
+        "case"
+      ],
+      "currentTask": "Implement discovery and typed invocation with unsupported-feature tests.",
+      "acceptance": [
+        "Validate tool schemas and capability metadata.",
+        "Verify unavailable or forbidden features are denied."
+      ],
+      "questions": [
+        "What distinguishes tools from resources?",
+        "Does discovery grant access?",
+        "What should unsupported extensions cause?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and message contract",
+        "Worked example and failure modes",
+        "Production practice",
+        "Handle discovery as a changing inventory",
+        "Traverse a paginated inventory",
+        "Summary"
+      ]
+    },
+    "D6.05": {
+      "displayId": "M06.06",
+      "title": "Authentication and authorization",
+      "source": "src/content/curriculum/06-tool-protocols/authentication-and-authorization.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D6.01"
+      ],
+      "masterStudy": "OAuth authorization code with PKCE, OIDC identity, access versus ID tokens, scopes, audience, expiry, delegated consent; Entra integration example.",
+      "masterVisual": "OAuth sequence diagram with token inspector using synthetic tokens.",
+      "masterLab": "Validate issuer/audience/expiry and reject wrong audience.",
+      "objectives": [
+        "Explain oauth and the associated protocol boundary.",
+        "Implement and verify authentication and authorization with deterministic fixtures."
+      ],
+      "glossaryTerms": [
+        "OAuth",
+        "Contract"
+      ],
+      "visualizationIds": [
+        "auth"
+      ],
+      "currentTask": "Validate issuer, audience, expiry and required resource scope with synthetic fixtures.",
+      "acceptance": [
+        "Reject wrong audience and expired claims.",
+        "Document that claim checks complement signature/introspection validation."
+      ],
+      "questions": [
+        "What does PKCE bind?",
+        "Can an ID token automatically authorize resource API access?",
+        "Why validate audience?"
+      ],
+      "referenceCount": 2,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and message contract",
+        "Worked example and failure modes",
+        "Production practice",
+        "Runnable Python fixture",
+        "Walk through a delegated document read",
+        "Summary"
+      ]
+    },
+    "D6.06": {
+      "displayId": "M06.07",
+      "title": "MCP security",
+      "source": "src/content/curriculum/06-tool-protocols/mcp-security.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D6.05",
+        "D6.04"
+      ],
+      "masterStudy": "Follow current authorization spec; avoid token passthrough, confused deputy, SSRF and malicious tool descriptions; isolate servers and consent.",
+      "masterVisual": "Trust-boundary diagram with simulated malicious metadata.",
+      "masterLab": "Test allowlists and token audience enforcement.",
+      "objectives": [
+        "Explain confused deputy and the associated protocol boundary.",
+        "Implement and verify mcp security with deterministic fixtures."
+      ],
+      "glossaryTerms": [
+        "Confused deputy",
+        "Contract"
+      ],
+      "visualizationIds": [
+        "case"
+      ],
+      "currentTask": "Test MCP call authorization and an allowlisted network policy on synthetic data.",
+      "acceptance": [
+        "Deny wrong audience and unapproved destinations.",
+        "Keep the audit record free of tokens and sensitive payloads."
+      ],
+      "questions": [
+        "What protects against wrong-resource token use?",
+        "What is malicious metadata?",
+        "What limits SSRF?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and message contract",
+        "Worked example and failure modes",
+        "Production practice",
+        "Separate server identity from tool descriptions",
+        "Check a delegated grant",
+        "Summary"
+      ]
+    },
+    "D6.07": {
+      "displayId": "M06.08",
+      "title": "A2A and agent interoperability",
+      "source": "src/content/curriculum/06-tool-protocols/a2a-and-agent-interoperability.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D6.01",
+        "D6.05"
+      ],
+      "masterStudy": "Agent discovery, task lifecycle, messages and artifacts; A2A complements tool protocols; verify version and supported transports.",
+      "masterVisual": "Two-agent task exchange with status transitions.",
+      "masterLab": "Build mock interoperable task service using pinned spec.",
+      "objectives": [
+        "Explain a2a and the associated protocol boundary.",
+        "Implement and verify a2a and agent interoperability with deterministic fixtures."
+      ],
+      "glossaryTerms": [
+        "A2A",
+        "Contract"
+      ],
+      "visualizationIds": [
+        "a2a"
+      ],
+      "currentTask": "Build a mock interoperable task service on a pinned A2A fixture.",
+      "acceptance": [
+        "Represent task state, messages and artifacts separately.",
+        "Test unsupported capability, cancellation and duplicate messages."
+      ],
+      "questions": [
+        "What advertises an agent's capabilities?",
+        "What is an A2A artifact?",
+        "How should unsupported versions be handled?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and message contract",
+        "Worked example and failure modes",
+        "Following a task across calls",
+        "Production practice",
+        "Reduce task updates",
+        "Summary"
+      ]
+    },
+    "D6.08": {
+      "displayId": "M06.09",
+      "title": "Integration engineering",
+      "source": "src/content/curriculum/06-tool-protocols/integration-engineering.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D6.05",
+        "D5.03"
+      ],
+      "masterStudy": "Adapters for GitHub, issue trackers, databases and enterprise APIs; pagination, rate limits, webhooks, retries and least privilege.",
+      "masterVisual": "Webhook delivery and retry simulator.",
+      "masterLab": "Implement read-only public issue integration with fixtures.",
+      "objectives": [
+        "Explain webhook and the associated protocol boundary.",
+        "Implement and verify integration engineering with deterministic fixtures."
+      ],
+      "glossaryTerms": [
+        "Webhook",
+        "Contract"
+      ],
+      "visualizationIds": [
+        "webhook"
+      ],
+      "currentTask": "Implement a read-only issue adapter over deterministic fixtures.",
+      "acceptance": [
+        "Test all pages, rate-limit retry and duplicate deliveries.",
+        "Avoid state-changing API calls in the lab."
+      ],
+      "questions": [
+        "What should drive pagination?",
+        "How should rate limits be handled?",
+        "What protects repeated webhook processing?"
+      ],
+      "referenceCount": 2,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and message contract",
+        "Worked example and failure modes",
+        "Production practice",
+        "Combine event delivery with reconciliation",
+        "Process reordered deliveries",
+        "Summary"
+      ]
+    },
+    "D6.09": {
+      "displayId": "M06.10",
+      "title": "Computer use and browser agents",
+      "source": "src/content/curriculum/06-tool-protocols/computer-use-and-browser-agents.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D5.03"
+      ],
+      "masterStudy": "DOM/accessibility trees versus screenshot actions; navigation state, permissions, confirmation and untrusted page content.",
+      "masterVisual": "Mock browser with inspectable DOM and action trace.",
+      "masterLab": "Automate a synthetic local site with Playwright and approval gate.",
+      "objectives": [
+        "Explain dom and the associated protocol boundary.",
+        "Implement and verify computer use and browser agents with deterministic fixtures."
+      ],
+      "glossaryTerms": [
+        "DOM",
+        "Contract"
+      ],
+      "visualizationIds": [
+        "case"
+      ],
+      "currentTask": "Automate a synthetic local site with Playwright and an approval gate.",
+      "acceptance": [
+        "Use accessible locators and verify state changes.",
+        "Reject an unapproved submission and preserve trace."
+      ],
+      "questions": [
+        "What is a typical structured browser input?",
+        "When is a visual click sufficient evidence?",
+        "Can page text grant write permission?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and message contract",
+        "Worked example and failure modes",
+        "Production practice",
+        "Verify a browser action against live state",
+        "Check the live target",
+        "Summary"
+      ]
+    },
+    "D6.10": {
+      "displayId": "M06.11",
+      "title": "Protocol compatibility and contracts",
+      "source": "src/content/curriculum/06-tool-protocols/protocol-compatibility-and-contracts.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D6.02",
+        "D6.07"
+      ],
+      "masterStudy": "Version negotiation, schema evolution, backward compatibility, contract tests and capability discovery; track emerging standards separately.",
+      "masterVisual": "Compatibility matrix and schema diff visualizer.",
+      "masterLab": "Build integration contract suite with old/new fixtures.",
+      "objectives": [
+        "Explain contract test and the associated protocol boundary.",
+        "Implement and verify protocol compatibility and contracts with deterministic fixtures."
+      ],
+      "glossaryTerms": [
+        "Contract test",
+        "Contract"
+      ],
+      "visualizationIds": [
+        "case"
+      ],
+      "currentTask": "Build integration contract tests with old and new fixtures.",
+      "acceptance": [
+        "Check required metadata and unknown optional fields.",
+        "Reject incompatible changes explicitly and document supported versions."
+      ],
+      "questions": [
+        "What makes a change potentially breaking?",
+        "What should version mismatch do?",
+        "Why keep old fixtures?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and message contract",
+        "Worked example and failure modes",
+        "Production practice",
+        "Check compatibility in both directions",
+        "Build a compatibility matrix",
+        "Summary"
+      ]
+    },
+    "D4.01": {
+      "displayId": "M07.01",
+      "title": "Agent versus workflow",
+      "source": "src/content/curriculum/07-agent-fundamentals/agent-versus-workflow.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D5.03",
+        "D2.03"
+      ],
+      "masterStudy": "Workflow follows explicit control flow; agent chooses actions dynamically within constraints. Autonomy is a spectrum; prefer simplest adequate design.",
+      "masterVisual": "Switch between fixed DAG and dynamic loop.",
+      "masterLab": "Implement both for a support task and compare failure cases.",
+      "objectives": [
+        "Explain agent and its architectural purpose.",
+        "Implement agent versus workflow with typed state, validation and failure tests."
+      ],
+      "glossaryTerms": [
+        "Agent",
+        "Invariant"
+      ],
+      "visualizationIds": [
+        "case"
+      ],
+      "currentTask": "Implement both designs for synthetic support tickets and compare outcome, tool count and latency.",
+      "acceptance": [
+        "Record fixed graph and bounded agent trace; test tool failure and unreachable goal."
+      ],
+      "questions": [
+        "Which design has explicit application-defined transitions?",
+        "What justifies more autonomy?",
+        "Who enforces execution boundaries?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Estimate the value of one autonomous decision",
+        "Compare hybrid routing cost",
+        "Summary"
+      ]
+    },
+    "D4.02": {
+      "displayId": "M07.02",
+      "title": "Agent loop and ReAct",
+      "source": "src/content/curriculum/07-agent-fundamentals/agent-loop-and-react.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D4.01",
+        "D1.08"
+      ],
+      "masterStudy": "Observe, choose action, validate, execute, append result, repeat; termination, max steps, time and token budgets. Show action traces, not hidden reasoning.",
+      "masterVisual": "Step-through agent loop with tool failure and stop conditions.",
+      "masterLab": "Build framework-free loop with fake model and tests.",
+      "objectives": [
+        "Explain agent loop and its architectural purpose.",
+        "Implement agent loop and react with typed state, validation and failure tests."
+      ],
+      "glossaryTerms": [
+        "Agent loop",
+        "Invariant"
+      ],
+      "visualizationIds": [
+        "workflow"
+      ],
+      "currentTask": "Build a framework-free loop with fake provider and calculator.",
+      "acceptance": [
+        "Test success, invalid arguments, tool failure and max-step termination."
+      ],
+      "questions": [
+        "When should a tool proposal run?",
+        "What stops a nonterminating model?",
+        "What should a trace capture?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Runnable Python fixture",
+        "Trace the last legal action",
+        "Summary"
+      ]
+    },
+    "D4.03": {
+      "displayId": "M07.03",
+      "title": "Workflow patterns",
+      "source": "src/content/curriculum/07-agent-fundamentals/workflow-patterns.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D4.01"
+      ],
+      "masterStudy": "Prompt chaining, routing, parallelization, orchestrator-worker and evaluator-optimizer; branching and join semantics matter.",
+      "masterVisual": "Editable workflow graph with concurrent event timeline.",
+      "masterLab": "Implement sequential, conditional and parallel nodes.",
+      "objectives": [
+        "Explain join and its architectural purpose.",
+        "Implement workflow patterns with typed state, validation and failure tests."
+      ],
+      "glossaryTerms": [
+        "Join",
+        "Invariant"
+      ],
+      "visualizationIds": [
+        "case",
+        "workflow"
+      ],
+      "currentTask": "Implement sequential, conditional and parallel nodes with fake asynchronous functions.",
+      "acceptance": [
+        "Verify join semantics, cancellation and exception propagation."
+      ],
+      "questions": [
+        "What defines a join?",
+        "What is a risk of evaluator loops?",
+        "When can parallel execution help?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Calculate the critical path of a join",
+        "Compute the join critical path",
+        "Summary"
+      ]
+    },
+    "D4.04": {
+      "displayId": "M07.04",
+      "title": "Planning and search",
+      "source": "src/content/curriculum/07-agent-fundamentals/planning-and-search.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D4.02"
+      ],
+      "masterStudy": "Plan-execute, replanning, task decomposition, tree search and reflection; more steps may compound errors; plans are hypotheses.",
+      "masterVisual": "Expandable search tree with budget and pruning.",
+      "masterLab": "Compare direct execution and plan-execute on fixed tasks.",
+      "objectives": [
+        "Explain plan and its architectural purpose.",
+        "Implement planning and search with typed state, validation and failure tests."
+      ],
+      "glossaryTerms": [
+        "Plan",
+        "Invariant"
+      ],
+      "visualizationIds": [
+        "case"
+      ],
+      "currentTask": "Compare direct execution and plan-execute on fixed tasks.",
+      "acceptance": [
+        "Report success, number of model calls and total cost."
+      ],
+      "questions": [
+        "What is a plan?",
+        "What limits exponential search growth?",
+        "What should drive replanning?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Spend a finite search budget",
+        "Prune plans within an expansion budget",
+        "Summary"
+      ]
+    },
+    "D4.05": {
+      "displayId": "M08.01",
+      "title": "State machines and graphs",
+      "source": "src/content/curriculum/08-orchestration/state-machines-and-graphs.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D4.03"
+      ],
+      "masterStudy": "Typed state, reducers, transitions, checkpoints, cycles and termination; concurrent writes need merge semantics.",
+      "masterVisual": "Graph editor with state snapshots and conflict injection.",
+      "masterLab": "Implement a typed graph and then reproduce with LangGraph.",
+      "objectives": [
+        "Explain state machine and its architectural purpose.",
+        "Implement state machines and graphs with typed state, validation and failure tests."
+      ],
+      "glossaryTerms": [
+        "State machine",
+        "Invariant"
+      ],
+      "visualizationIds": [
+        "case"
+      ],
+      "currentTask": "Implement a typed graph and reproduce a small version with LangGraph.",
+      "acceptance": [
+        "Test illegal transitions and concurrent update conflicts."
+      ],
+      "questions": [
+        "What defines allowed evolution?",
+        "What prevents stale concurrent overwrites?",
+        "Can a terminal cancelled state resume from a late approval automatically?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Runnable Python fixture",
+        "Write a reducer that survives redelivery",
+        "Summary"
+      ]
+    },
+    "D4.06": {
+      "displayId": "M08.02",
+      "title": "Multi-agent coordination",
+      "source": "src/content/curriculum/08-orchestration/multi-agent-coordination.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D4.05",
+        "D2.08"
+      ],
+      "masterStudy": "Supervisor, handoff, peer collaboration, specialist workers; communication overhead and correlated failures; explicit ownership.",
+      "masterVisual": "Swimlane animation showing messages and shared artifacts.",
+      "masterLab": "Build reviewer/implementer pair and compare single-agent baseline.",
+      "objectives": [
+        "Explain supervisor and its architectural purpose.",
+        "Implement multi-agent coordination with typed state, validation and failure tests."
+      ],
+      "glossaryTerms": [
+        "Supervisor",
+        "Invariant"
+      ],
+      "visualizationIds": [
+        "case"
+      ],
+      "currentTask": "Build a reviewer/implementer pair and compare a single-agent baseline.",
+      "acceptance": [
+        "Use objective tests, scoped inputs and bounded revision."
+      ],
+      "questions": [
+        "What is a supervisor's role?",
+        "Why might multiple agents fail similarly?",
+        "How to judge the final outcome?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Assign ownership before parallel work",
+        "Merge disjoint section edits safely",
+        "Summary"
+      ]
+    },
+    "D4.07": {
+      "displayId": "M08.03",
+      "title": "Human-in-the-loop",
+      "source": "src/content/curriculum/08-orchestration/human-in-the-loop.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D4.05",
+        "D6.05"
+      ],
+      "masterStudy": "Interrupt before risky actions; approvals bind to exact action and version; reject, edit, timeout, resume and audit.",
+      "masterVisual": "Approval inbox with pause/resume and stale approval scenario.",
+      "masterLab": "Implement durable approval gate and reject changed payloads.",
+      "objectives": [
+        "Explain approval and its architectural purpose.",
+        "Implement human-in-the-loop with typed state, validation and failure tests."
+      ],
+      "glossaryTerms": [
+        "Approval",
+        "Invariant"
+      ],
+      "visualizationIds": [
+        "approval"
+      ],
+      "currentTask": "Build a durable approval gate and reject changed payloads.",
+      "acceptance": [
+        "Test approve, reject, expiry and stale action hash."
+      ],
+      "questions": [
+        "What must approval bind to?",
+        "What happens after editing an approved payload?",
+        "Where is approval enforced?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Runnable Python fixture",
+        "Handle edits during an approval pause",
+        "Summary"
+      ]
+    },
+    "D4.08": {
+      "displayId": "M08.04",
+      "title": "Durable orchestration",
+      "source": "src/content/curriculum/08-orchestration/durable-orchestration.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D4.05",
+        "D6.08"
+      ],
+      "masterStudy": "Persist workflow state, retry transient failures, idempotency, compensation, cancellation; distinguish replay from re-executing side effects.",
+      "masterVisual": "Crash and restart timeline with duplicate delivery.",
+      "masterLab": "Recover a workflow after injected crash without duplicate writes.",
+      "objectives": [
+        "Explain idempotency and its architectural purpose.",
+        "Implement durable orchestration with typed state, validation and failure tests."
+      ],
+      "glossaryTerms": [
+        "Idempotency",
+        "Invariant"
+      ],
+      "visualizationIds": [
+        "durable"
+      ],
+      "currentTask": "Recover a workflow after injected crashes at every boundary.",
+      "acceptance": [
+        "Finish with one ticket or explicit unresolved status; no silent duplication."
+      ],
+      "questions": [
+        "Why is a local DB transaction insufficient for a remote ticket API?",
+        "What does a new worker do after ambiguous remote success?",
+        "What should replay avoid?"
+      ],
+      "referenceCount": 3,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Runnable Python fixture",
+        "Recover a two-service operation",
+        "Summary"
+      ]
+    },
+    "D4.09": {
+      "displayId": "M08.05",
+      "title": "Framework comparison",
+      "source": "src/content/curriculum/08-orchestration/framework-comparison.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D4.02",
+        "D4.05"
+      ],
+      "masterStudy": "Compare LangGraph, OpenAI Agents SDK, Claude Agent SDK, PydanticAI, Google ADK and smolagents by state, tools, durability and deployment; verify current APIs.",
+      "masterVisual": "Capability matrix with trace comparison.",
+      "masterLab": "Implement same task in two frameworks and raw Python.",
+      "objectives": [
+        "Explain execution framework and its architectural purpose.",
+        "Implement framework comparison with typed state, validation and failure tests."
+      ],
+      "glossaryTerms": [
+        "Execution framework",
+        "Invariant"
+      ],
+      "visualizationIds": [
+        "source"
+      ],
+      "currentTask": "Implement the same task in two frameworks and raw Python.",
+      "acceptance": [
+        "Pin dependency versions and compare state, tools, durability and deployment."
+      ],
+      "questions": [
+        "What is a good comparison fixture?",
+        "Why pin framework versions?",
+        "What proves durability?"
+      ],
+      "referenceCount": 6,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Read six execution interfaces against one contract",
+        "Test a framework recovery contract",
+        "Summary"
+      ]
+    },
+    "D2.04": {
+      "displayId": "M09.01",
+      "title": "Conversation state",
+      "source": "src/content/curriculum/09-memory-state/conversation-state.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D2.01",
+        "D4.05"
+      ],
+      "masterStudy": "Separate UI transcript, provider messages, durable state and tool artifacts. Branches and edits need explicit lineage; store IDs and provenance.",
+      "masterVisual": "Branching conversation tree with replay.",
+      "masterLab": "Persist messages in SQL and reconstruct a selected branch.",
+      "objectives": [
+        "Explain conversation lineage and its architectural purpose.",
+        "Implement conversation state with typed state, validation and failure tests."
+      ],
+      "glossaryTerms": [
+        "Conversation lineage",
+        "Invariant"
+      ],
+      "visualizationIds": [
+        "case"
+      ],
+      "currentTask": "Persist messages in SQL and reconstruct a selected branch.",
+      "acceptance": [
+        "Test branch edits and result lineage."
+      ],
+      "questions": [
+        "What distinguishes provider input from UI history?",
+        "How can an edit preserve old branch history?",
+        "What identifies a branch?"
+      ],
+      "referenceCount": 2,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Runnable Python fixture",
+        "Rebuild a branch without leaking its sibling",
+        "Summary"
+      ]
+    },
+    "D2.06": {
+      "displayId": "M09.02",
+      "title": "Memory architecture",
+      "source": "src/content/curriculum/09-memory-state/memory-architecture.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D2.04",
+        "D2.05"
+      ],
+      "masterStudy": "Working, episodic, semantic and procedural memory are useful design categories, not literal human cognition. Memory needs consent, scope, TTL, deletion and retrieval policies.",
+      "masterVisual": "Memory lifecycle graph with expiration and conflict resolution.",
+      "masterLab": "Implement scoped memory CRUD with expiry and deletion tests.",
+      "objectives": [
+        "Explain agent memory and its architectural purpose.",
+        "Implement memory architecture with typed state, validation and failure tests."
+      ],
+      "glossaryTerms": [
+        "Agent memory",
+        "Invariant"
+      ],
+      "visualizationIds": [
+        "case"
+      ],
+      "currentTask": "Implement scoped memory CRUD with expiry and deletion tests.",
+      "acceptance": [
+        "Filter by tenant and purpose; exclude expired and deleted rows."
+      ],
+      "questions": [
+        "What is working memory in this design?",
+        "What belongs with a memory fact?",
+        "What should happen after deletion?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Choose which memories deserve a write",
+        "Scope and expire memory writes",
+        "Summary"
+      ]
+    },
+    "D7.03": {
+      "displayId": "M09.03",
+      "title": "Durable workflows and storage",
+      "source": "src/content/curriculum/09-memory-state/durable-workflows-and-storage.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D4.08"
+      ],
+      "masterStudy": "Temporal concepts, event history, deterministic replay, activities, retries, PostgreSQL transactions and outbox pattern.",
+      "masterVisual": "Replay timeline and transaction boundary diagram.",
+      "masterLab": "Implement durable workflow with idempotent activity.",
+      "objectives": [
+        "Explain activity and its architectural purpose.",
+        "Implement durable workflows and storage with typed state, validation and failure tests."
+      ],
+      "glossaryTerms": [
+        "Activity",
+        "Invariant"
+      ],
+      "visualizationIds": [
+        "case"
+      ],
+      "currentTask": "Implement durable workflow with an idempotent activity.",
+      "acceptance": [
+        "Replay preserved history without duplicating effects."
+      ],
+      "questions": [
+        "What should be deterministic in replay?",
+        "What does an outbox transaction combine?",
+        "Why make activities idempotent?"
+      ],
+      "referenceCount": 5,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Close the gap between committing and publishing",
+        "Commit state and outbox atomically",
+        "Summary"
+      ]
+    },
+    "M09.X01": {
+      "displayId": "M09.04",
+      "title": "Memory consolidation and deletion",
+      "source": "src/content/curriculum/09-memory-state/memory-consolidation-and-deletion.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D2.06"
+      ],
+      "masterStudy": "Distinguish episodic, semantic and procedural memory; track provenance, freshness, consent and deletion; treat retrieved memory as untrusted data.",
+      "masterVisual": "Inspect a memory timeline with conflicting facts and expiry.",
+      "masterLab": "Implement versioned memory with deletion and retrieval tests.",
+      "objectives": [
+        "Explain consolidation and its architectural purpose.",
+        "Implement memory consolidation and deletion with typed state, validation and failure tests."
+      ],
+      "glossaryTerms": [
+        "Consolidation",
+        "Invariant"
+      ],
+      "visualizationIds": [
+        "case"
+      ],
+      "currentTask": "Implement versioned memory and deletion.",
+      "acceptance": [
+        "Test conflicts, expiry and removal of derived records."
+      ],
+      "questions": [
+        "What should happen to conflicting facts?",
+        "What is a derived memory record?",
+        "How is deletion verified?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Runnable Python fixture",
+        "Propagate deletion through derived memory",
+        "Summary"
+      ]
+    },
+    "M09.X02": {
+      "displayId": "M09.05",
+      "title": "State consistency and replay",
+      "source": "src/content/curriculum/09-memory-state/state-consistency-and-replay.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D7.03",
+        "D4.05"
+      ],
+      "masterStudy": "Separate workflow state, model context and external side effects; use optimistic concurrency, event logs, snapshots and deduplication.",
+      "masterVisual": "Replay events with duplicate delivery and competing writers.",
+      "masterLab": "Recover state after a crash without repeating a committed side effect.",
+      "objectives": [
+        "Explain optimistic concurrency and its architectural purpose.",
+        "Implement state consistency and replay with typed state, validation and failure tests."
+      ],
+      "glossaryTerms": [
+        "Optimistic concurrency",
+        "Invariant"
+      ],
+      "visualizationIds": [
+        "replay"
+      ],
+      "currentTask": "Recover state after a crash without repeating a committed effect.",
+      "acceptance": [
+        "Test competing writer and duplicate event delivery."
+      ],
+      "questions": [
+        "What happens when expected version differs?",
+        "What does a snapshot contain?",
+        "What must replay avoid?"
+      ],
+      "referenceCount": 3,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Runnable Python fixture",
+        "Recover from a missing sequence number",
+        "Summary"
+      ]
+    },
+    "D5.01": {
+      "displayId": "M10.01",
+      "title": "Harness anatomy",
+      "source": "src/content/curriculum/10-harness-runtime/harness-anatomy.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D4.02",
+        "D5.03",
+        "D2.04"
+      ],
+      "masterStudy": "Model adapter, loop, context, tools, permissions, execution environment, state, events, artifacts and evaluation form a runtime; harness differs from model and workflow definition.",
+      "masterVisual": "Exploded 2D architecture with optional 3D layer view.",
+      "masterLab": "Define interfaces and build a minimal runtime skeleton.",
+      "objectives": [
+        "Explain agent harness and its architectural purpose.",
+        "Implement harness anatomy with typed state, validation and failure tests."
+      ],
+      "glossaryTerms": [
+        "Agent harness",
+        "Invariant"
+      ],
+      "visualizationIds": [
+        "case"
+      ],
+      "currentTask": "Define interfaces and build a minimal runtime skeleton.",
+      "acceptance": [
+        "Wire fake model, registry, permission policy, event log and terminal checks."
+      ],
+      "questions": [
+        "What does a harness provide?",
+        "What should validate final coding outcomes?",
+        "Where should permission enforcement live?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Establish the runtime contracts",
+        "Bound the failure domains",
+        "Specify the boundary between loop and executor",
+        "Verify policy and effects independently",
+        "Summary"
+      ]
+    },
+    "D5.04": {
+      "displayId": "M10.02",
+      "title": "Sandbox and workspace",
+      "source": "src/content/curriculum/10-harness-runtime/sandbox-and-workspace.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D5.01",
+        "D6.06"
+      ],
+      "masterStudy": "Containers, microVMs and process isolation differ; enforce filesystem/network/resource limits, ephemeral credentials and cleanup. Containers alone are not a complete security boundary.",
+      "masterVisual": "Workspace isolation diagram and simulated denied access.",
+      "masterLab": "Run benign commands in isolated local lab; test resource and path restrictions.",
+      "objectives": [
+        "Explain sandbox and its architectural purpose.",
+        "Implement sandbox and workspace with typed state, validation and failure tests."
+      ],
+      "glossaryTerms": [
+        "Sandbox",
+        "Invariant"
+      ],
+      "visualizationIds": [
+        "case"
+      ],
+      "currentTask": "Run benign commands in an isolated local fixture and test restrictions.",
+      "acceptance": [
+        "Deny outside paths, network targets and resource limit violations."
+      ],
+      "questions": [
+        "What do containers typically share?",
+        "How to validate a requested file path?",
+        "Why set resource limits?"
+      ],
+      "referenceCount": 2,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Isolation model and controls",
+        "Verification and cleanup",
+        "Separate build outputs from publication authority",
+        "Enforce resource limits and output allowlists",
+        "Summary"
+      ]
+    },
+    "D5.05": {
+      "displayId": "M10.03",
+      "title": "Coding agent interfaces",
+      "source": "src/content/curriculum/10-harness-runtime/coding-agent-interfaces.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D5.04",
+        "D6.09"
+      ],
+      "masterStudy": "Repository maps, symbol search, file reads, patch application, terminal, test runners and git diffs; prefer bounded tools and verify changes.",
+      "masterVisual": "Repository tree and patch/test loop animation.",
+      "masterLab": "Build read/search/patch tools for a synthetic repository.",
+      "objectives": [
+        "Explain repository map and its architectural purpose.",
+        "Implement coding agent interfaces with typed state, validation and failure tests."
+      ],
+      "glossaryTerms": [
+        "Repository map",
+        "Invariant"
+      ],
+      "visualizationIds": [
+        "case"
+      ],
+      "currentTask": "Build read/search/patch tools for a synthetic repo.",
+      "acceptance": [
+        "Reject path escapes and stale patch context."
+      ],
+      "questions": [
+        "What reduces repository context load?",
+        "Why inspect git diff?",
+        "What makes a patch safer?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Make a repository edit falsifiable",
+        "Preserve trailing and blank lines",
+        "Summary"
+      ]
+    },
+    "D5.06": {
+      "displayId": "M10.04",
+      "title": "Long-running agents",
+      "source": "src/content/curriculum/10-harness-runtime/long-running-agents.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D5.01",
+        "D2.05"
+      ],
+      "masterStudy": "Checkpoint progress, structured handoff notes, task ledger, artifact references and fresh context sessions; verify actual environment state.",
+      "masterVisual": "Timeline across context resets and worker restarts.",
+      "masterLab": "Resume a multi-stage coding task from persisted artifacts.",
+      "objectives": [
+        "Explain checkpoint and its architectural purpose.",
+        "Implement long-running agents with typed state, validation and failure tests."
+      ],
+      "glossaryTerms": [
+        "Checkpoint",
+        "Invariant"
+      ],
+      "visualizationIds": [
+        "case"
+      ],
+      "currentTask": "Resume a multi-stage coding task from persisted artifacts.",
+      "acceptance": [
+        "Recover current state from a structured ledger and environment verification."
+      ],
+      "questions": [
+        "What persists across context windows?",
+        "What should a resuming worker check?",
+        "Why use small verified slices?"
+      ],
+      "referenceCount": 2,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Designing a durable handoff",
+        "Context refresh versus checkpoint recovery",
+        "Design a restart drill",
+        "Reconcile a migration checkpoint",
+        "Summary"
+      ]
+    },
+    "D5.07": {
+      "displayId": "M10.05",
+      "title": "Permissions and policy engine",
+      "source": "src/content/curriculum/10-harness-runtime/permissions-and-policy-engine.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D5.01",
+        "D6.05"
+      ],
+      "masterStudy": "Deny by default; scope tools and resources to identity, tenant and task; approvals and policy checks happen outside model.",
+      "masterVisual": "Policy decision tree and capability inspector.",
+      "masterLab": "Implement policy checks for read/write/network actions.",
+      "objectives": [
+        "Explain policy decision and its architectural purpose.",
+        "Implement permissions and policy engine with typed state, validation and failure tests."
+      ],
+      "glossaryTerms": [
+        "Policy decision",
+        "Invariant"
+      ],
+      "visualizationIds": [
+        "policy"
+      ],
+      "currentTask": "Implement a policy engine for read/write/network actions.",
+      "acceptance": [
+        "Deny absent scopes, cross-tenant resources and unapproved effects."
+      ],
+      "questions": [
+        "What is a safe default when required authorization is missing?",
+        "Does an allowed tool name imply allowed access to every resource?",
+        "When should policy be checked?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Runnable Python fixture",
+        "Policy inputs and decision structure",
+        "Dynamic policy and approval",
+        "Evaluate a request against intersecting permissions",
+        "Summary"
+      ]
+    },
+    "D5.08": {
+      "displayId": "M10.06",
+      "title": "Artifacts and event streaming",
+      "source": "src/content/curriculum/10-harness-runtime/artifacts-and-event-streaming.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D5.01",
+        "D1.07"
+      ],
+      "masterStudy": "Immutable artifact IDs, checksums, metadata, retention, event sequence numbers and resumable streams; avoid logging secrets.",
+      "masterVisual": "Event replay and artifact lineage graph.",
+      "masterLab": "Implement artifact store and reconnectable SSE stream.",
+      "objectives": [
+        "Explain artifact and its architectural purpose.",
+        "Implement artifacts and event streaming with typed state, validation and failure tests."
+      ],
+      "glossaryTerms": [
+        "Artifact",
+        "Invariant"
+      ],
+      "visualizationIds": [
+        "case"
+      ],
+      "currentTask": "Implement artifact storage and reconnectable SSE fixture.",
+      "acceptance": [
+        "Verify checksum, authorization, ordered replay and duplicate event handling."
+      ],
+      "questions": [
+        "What does a checksum help establish?",
+        "What should SSE replay do?",
+        "What protects artifact access?"
+      ],
+      "referenceCount": 3,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Runnable Python fixture",
+        "Event and artifact contracts",
+        "Reconnect and live stream",
+        "Recover a viewer without rerunning work",
+        "Summary"
+      ]
+    },
+    "D5.09": {
+      "displayId": "M10.07",
+      "title": "Scheduling and lifecycle",
+      "source": "src/content/curriculum/10-harness-runtime/scheduling-and-lifecycle.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D5.01",
+        "D4.08"
+      ],
+      "masterStudy": "Queued/running/waiting/succeeded/failed/cancelled states; leases, heartbeats, fencing and cleanup; budget enforcement.",
+      "masterVisual": "Worker scheduler simulator with crash and lease expiry.",
+      "masterLab": "Implement worker lease and cancellation with fault injection.",
+      "objectives": [
+        "Explain lease and its architectural purpose.",
+        "Implement scheduling and lifecycle with typed state, validation and failure tests."
+      ],
+      "glossaryTerms": [
+        "Lease",
+        "Invariant"
+      ],
+      "visualizationIds": [
+        "case",
+        "lease"
+      ],
+      "currentTask": "Implement a worker lease and cancellation with fault injection.",
+      "acceptance": [
+        "Reject stale commits and prevent duplicate logical effects."
+      ],
+      "questions": [
+        "What does lease expiry permit?",
+        "What does a fencing token identify?",
+        "How should cancellation propagate?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Runnable Python fixture",
+        "Queue selection and resource budgets",
+        "Failure injection and fairness",
+        "Calculate a lease failure window",
+        "Summary"
+      ]
+    },
+    "D5.10": {
+      "displayId": "M10.08",
+      "title": "Harness source-code study",
+      "source": "src/content/curriculum/10-harness-runtime/harness-source-code-study.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D5.01",
+        "D5.05"
+      ],
+      "masterStudy": "Trace Codex, OpenHands, OpenCode, Cline and Aider from entry to model, tool and state; compare actual pinned commits, not assumptions.",
+      "masterVisual": "Annotated source navigation and sequence diagrams.",
+      "masterLab": "Write comparative architecture report and improve own harness.",
+      "objectives": [
+        "Explain source trace and its architectural purpose.",
+        "Implement harness source-code study with typed state, validation and failure tests."
+      ],
+      "glossaryTerms": [
+        "Source trace",
+        "Invariant"
+      ],
+      "visualizationIds": [
+        "source"
+      ],
+      "currentTask": "Write a comparative source report for all five repositories.",
+      "acceptance": [
+        "Include immutable commit IDs and file/function links for each path."
+      ],
+      "questions": [
+        "What makes source study reproducible?",
+        "What should a source trace follow?",
+        "What proves a recovery claim?"
+      ],
+      "referenceCount": 5,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Read implementation evidence at five pinned revisions",
+        "Separate code facts from runtime claims",
+        "Summary"
+      ]
+    },
+    "M10.X01": {
+      "displayId": "M10.09",
+      "title": "Agent-computer interface design",
+      "source": "src/content/curriculum/10-harness-runtime/agent-computer-interface-design.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D5.05",
+        "D5.07"
+      ],
+      "masterStudy": "Design tools with clear schemas, bounded outputs, actionable errors and stable file references; compare shell, patch and structured interfaces.",
+      "masterVisual": "Compare tool traces for different interface designs.",
+      "masterLab": "Benchmark two editing interfaces on identical tasks.",
+      "objectives": [
+        "Explain agent-computer interface and its architectural purpose.",
+        "Implement agent-computer interface design with typed state, validation and failure tests."
+      ],
+      "glossaryTerms": [
+        "Agent-computer interface",
+        "Invariant"
+      ],
+      "visualizationIds": [
+        "case"
+      ],
+      "currentTask": "Benchmark two editing interfaces on identical synthetic tasks.",
+      "acceptance": [
+        "Report success, invalid proposals, tool calls and total tokens."
+      ],
+      "questions": [
+        "What characterizes a useful tool contract?",
+        "What should comparison hold constant?",
+        "Who checks permission for interface actions?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Compare interface designs on a failed patch",
+        "Reject ambiguous patches explicitly",
+        "Summary"
+      ]
+    },
+    "D7.01": {
+      "displayId": "M11.01",
+      "title": "Async backend",
+      "source": "src/content/curriculum/11-infrastructure/async-backend.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D1.07"
+      ],
+      "masterStudy": "Event loop, coroutines, bounded concurrency, backpressure, cancellation and blocking I/O; Python asyncio and FastAPI.",
+      "masterVisual": "Event loop timeline with blocking versus async tasks.",
+      "masterLab": "Implement bounded concurrent requests and cancellation tests.",
+      "objectives": [
+        "Explain backpressure in the production AI system.",
+        "Implement and measure async backend against a controlled fixture."
+      ],
+      "glossaryTerms": [
+        "Backpressure",
+        "Fixture"
+      ],
+      "visualizationIds": [
+        "case"
+      ],
+      "currentTask": "Implement bounded concurrent requests and cancellation tests.",
+      "acceptance": [
+        "Assert active work never exceeds the configured limit and cleanup happens on cancellation."
+      ],
+      "questions": [
+        "What does await permit?",
+        "What bounds active I/O tasks?",
+        "How should blocking CPU work be handled?"
+      ],
+      "referenceCount": 2,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Runnable Python fixture",
+        "Trace waiting time on the event loop",
+        "Summary"
+      ]
+    },
+    "D7.02": {
+      "displayId": "M11.02",
+      "title": "Distributed execution",
+      "source": "src/content/curriculum/11-infrastructure/distributed-execution.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D5.09",
+        "D7.01"
+      ],
+      "masterStudy": "Control plane versus data plane, queues, workers, leases, heartbeats and at-least-once delivery; use idempotency keys.",
+      "masterVisual": "Worker/queue simulator with duplicate delivery.",
+      "masterLab": "Build queue-backed worker and crash recovery test.",
+      "objectives": [
+        "Explain control plane in the production AI system.",
+        "Implement and measure distributed execution against a controlled fixture."
+      ],
+      "glossaryTerms": [
+        "Control plane",
+        "Fixture"
+      ],
+      "visualizationIds": [
+        "case",
+        "infra"
+      ],
+      "currentTask": "Build a queue-backed worker with fake at-least-once delivery and a crash test.",
+      "acceptance": [
+        "Detect duplicate work and recover durable terminal state."
+      ],
+      "questions": [
+        "What does at-least-once delivery allow?",
+        "When acknowledge a durable job?",
+        "What protects stale worker writes?"
+      ],
+      "referenceCount": 3,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Recover an unacknowledged job",
+        "Recover an unacknowledged job",
+        "Summary"
+      ]
+    },
+    "D7.04": {
+      "displayId": "M11.03",
+      "title": "Model gateways",
+      "source": "src/content/curriculum/11-infrastructure/model-gateways.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D5.02",
+        "D7.02"
+      ],
+      "masterStudy": "Routing, provider capabilities, rate limits, circuit breakers, fallbacks and tenant quotas; fallback may change behavior.",
+      "masterVisual": "Traffic routing simulator with provider outage.",
+      "masterLab": "Build gateway with fake providers and policy-aware fallback.",
+      "objectives": [
+        "Explain model gateway in the production AI system.",
+        "Implement and measure model gateways against a controlled fixture."
+      ],
+      "glossaryTerms": [
+        "Model gateway",
+        "Fixture"
+      ],
+      "visualizationIds": [
+        "case"
+      ],
+      "currentTask": "Build a gateway with fake providers and policy-aware fallback.",
+      "acceptance": [
+        "Test rate limit, incompatible route, breaker opening and quota exhaustion."
+      ],
+      "questions": [
+        "What must fallback preserve?",
+        "What does a circuit breaker do?",
+        "Where keep API credentials?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Route against two independent limits",
+        "Apply both request and token quotas",
+        "Summary"
+      ]
+    },
+    "D7.06": {
+      "displayId": "M11.04",
+      "title": "Deployment and isolation",
+      "source": "src/content/curriculum/11-infrastructure/deployment-and-isolation.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D5.04",
+        "D7.02"
+      ],
+      "masterStudy": "Docker, Kubernetes jobs/deployments, autoscaling, resource requests, network policy and secrets; start local before cloud.",
+      "masterVisual": "Cluster topology and autoscaling animation.",
+      "masterLab": "Deploy mock runtime locally with health checks and limits.",
+      "objectives": [
+        "Explain deployment in the production AI system.",
+        "Implement and measure deployment and isolation against a controlled fixture."
+      ],
+      "glossaryTerms": [
+        "Deployment",
+        "Fixture"
+      ],
+      "visualizationIds": [
+        "case"
+      ],
+      "currentTask": "Deploy a mock runtime locally with limits, health checks and a controlled rollout.",
+      "acceptance": [
+        "Verify readiness, termination and denied network or filesystem access."
+      ],
+      "questions": [
+        "What manages long-lived replicated Pods?",
+        "Why use readiness probes?",
+        "What determines network policy enforcement?"
+      ],
+      "referenceCount": 4,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Size a worker pool for startup delay",
+        "Size a worker pool for recovery",
+        "Summary"
+      ]
+    },
+    "D7.07": {
+      "displayId": "M11.05",
+      "title": "Multi-tenancy and data architecture",
+      "source": "src/content/curriculum/11-infrastructure/multi-tenancy-and-data-architecture.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D7.02",
+        "D5.07"
+      ],
+      "masterStudy": "Tenant-scoped state, ACLs, row-level security, encryption, object storage, retention and deletion; control noisy neighbors.",
+      "masterVisual": "Tenant isolation graph and quota simulator.",
+      "masterLab": "Test cross-tenant access denial and deletion cascade.",
+      "objectives": [
+        "Explain tenant isolation in the production AI system.",
+        "Implement and measure multi-tenancy and data architecture against a controlled fixture."
+      ],
+      "glossaryTerms": [
+        "Tenant isolation",
+        "Fixture"
+      ],
+      "visualizationIds": [
+        "case"
+      ],
+      "currentTask": "Test cross-tenant access denial and deletion cascade in a synthetic database.",
+      "acceptance": [
+        "Prove unauthorized rows, artifact URLs and retrieval records are unavailable."
+      ],
+      "questions": [
+        "Where must tenant scope apply?",
+        "What is RLS?",
+        "What can deletion need to cover?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Trace one tenant through all stores",
+        "Prevent colliding IDs across tenants",
+        "Summary"
+      ]
+    },
+    "D8.01": {
+      "displayId": "M12.01",
+      "title": "Evaluation foundations",
+      "source": "src/content/curriculum/12-evaluation/evaluation-foundations.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D4.02",
+        "D3.10"
+      ],
+      "masterStudy": "Task, trial, trace, outcome, grader and dataset; evaluate model plus harness; use deterministic checks before subjective judges.",
+      "masterVisual": "Evaluation pipeline with multiple trials.",
+      "masterLab": "Create ten tasks and deterministic graders.",
+      "objectives": [
+        "Explain grader in the production AI system.",
+        "Implement and measure evaluation foundations against a controlled fixture."
+      ],
+      "glossaryTerms": [
+        "Grader",
+        "Fixture"
+      ],
+      "visualizationIds": [
+        "case"
+      ],
+      "currentTask": "Create ten tasks and deterministic graders with synthetic state.",
+      "acceptance": [
+        "Grade actual effects and terminal states; reproduce runs from fixture IDs."
+      ],
+      "questions": [
+        "What should an agent grader inspect?",
+        "What is a trial?",
+        "Which graders are a good starting point?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Runnable Python fixture",
+        "Build a grader before collecting traces",
+        "Summary"
+      ]
+    },
+    "D8.02": {
+      "displayId": "M12.02",
+      "title": "Metrics and statistics",
+      "source": "src/content/curriculum/12-evaluation/metrics-and-statistics.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D8.01"
+      ],
+      "masterStudy": "Success rate, precision/recall, confidence intervals, variance, pass@k versus pass^k; independent trials assumption matters. pass@k estimates at least one success; pass^k all k successes.",
+      "masterVisual": "Monte Carlo trial simulator and confidence interval plot.",
+      "masterLab": "Compare two configs on paired tasks and report uncertainty.",
+      "objectives": [
+        "Explain confidence interval in the production AI system.",
+        "Implement and measure metrics and statistics against a controlled fixture."
+      ],
+      "glossaryTerms": [
+        "Confidence interval",
+        "Fixture"
+      ],
+      "visualizationIds": [
+        "stats"
+      ],
+      "currentTask": "Compare two configs on paired tasks and report uncertainty.",
+      "acceptance": [
+        "Distinguish pass@k from pass^k; include per-task results."
+      ],
+      "questions": [
+        "What is pass@k?",
+        "What is pass^k?",
+        "What assumption matters for multiplying probabilities?"
+      ],
+      "referenceCount": 3,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Runnable Python fixture",
+        "Read a confusion matrix before quoting accuracy",
+        "Summary"
+      ]
+    },
+    "D8.03": {
+      "displayId": "M12.03",
+      "title": "LLM-as-judge",
+      "source": "src/content/curriculum/12-evaluation/llm-as-judge.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D8.01",
+        "D8.02"
+      ],
+      "masterStudy": "Rubrics, pairwise grading, position/verbosity bias, calibration against humans and judge leakage; judges are not ground truth.",
+      "masterVisual": "Blind pairwise comparison with swapped order.",
+      "masterLab": "Calibrate judge against human-labeled fixtures.",
+      "objectives": [
+        "Explain rubric in the production AI system.",
+        "Implement and measure llm-as-judge against a controlled fixture."
+      ],
+      "glossaryTerms": [
+        "Rubric",
+        "Fixture"
+      ],
+      "visualizationIds": [
+        "judge"
+      ],
+      "currentTask": "Calibrate a judge against labeled human fixtures.",
+      "acceptance": [
+        "Test position swapping and report agreement."
+      ],
+      "questions": [
+        "What can position swapping reveal?",
+        "What calibrates a judge?",
+        "What belongs in a rubric?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Measure position bias independently of preference",
+        "Measure judge order consistency",
+        "Summary"
+      ]
+    },
+    "D8.04": {
+      "displayId": "M12.04",
+      "title": "Agent trajectory and outcome evaluation",
+      "source": "src/content/curriculum/12-evaluation/agent-trajectory-and-outcome-evaluation.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D8.01",
+        "D5.08"
+      ],
+      "masterStudy": "Tool correctness, side effects, final environment state, task success, intervention and recovery; multiple valid paths possible.",
+      "masterVisual": "Trace explorer and outcome checker.",
+      "masterLab": "Grade a coding agent using tests and final diff rather than claims.",
+      "objectives": [
+        "Explain trajectory in the production AI system.",
+        "Implement and measure agent trajectory and outcome evaluation against a controlled fixture."
+      ],
+      "glossaryTerms": [
+        "Trajectory",
+        "Fixture"
+      ],
+      "visualizationIds": [
+        "case"
+      ],
+      "currentTask": "Grade a coding agent using tests and final diff.",
+      "acceptance": [
+        "Detect unauthorized edits, failure recovery and final outcome."
+      ],
+      "questions": [
+        "What is outcome grading based on?",
+        "Why avoid one exact trajectory as sole success criterion?",
+        "What must be checked separately?"
+      ],
+      "referenceCount": 2,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Grade the path and the final state separately",
+        "Grade outcome and trajectory separately",
+        "Summary"
+      ]
+    },
+    "D8.05": {
+      "displayId": "M12.05",
+      "title": "Benchmarks and regression",
+      "source": "src/content/curriculum/12-evaluation/benchmarks-and-regression.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D8.04",
+        "D8.02"
+      ],
+      "masterStudy": "SWE-bench, GAIA and task-specific suites; contamination, environment reproducibility and cost; holdout sets and versioned fixtures.",
+      "masterVisual": "Benchmark comparison dashboard with sample size.",
+      "masterLab": "Build small public-repo benchmark and regression gate.",
+      "objectives": [
+        "Explain benchmark in the production AI system.",
+        "Implement and measure benchmarks and regression against a controlled fixture."
+      ],
+      "glossaryTerms": [
+        "Benchmark",
+        "Fixture"
+      ],
+      "visualizationIds": [
+        "case"
+      ],
+      "currentTask": "Build a small public-repo benchmark and release gate.",
+      "acceptance": [
+        "Pin source commits, dependencies and grader versions."
+      ],
+      "questions": [
+        "What makes benchmark results comparable?",
+        "What is contamination?",
+        "Why use a task-specific suite?"
+      ],
+      "referenceCount": 2,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Compare the same tasks under the same environment",
+        "Report both attempted and end-to-end rates",
+        "Summary"
+      ]
+    },
+    "D8.10": {
+      "displayId": "M12.06",
+      "title": "Production evaluation loop",
+      "source": "src/content/curriculum/12-evaluation/production-evaluation-loop.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D8.05"
+      ],
+      "masterStudy": "Offline evals, online feedback, shadow/canary, drift, rollback and continuous improvement; monitor cost and latency alongside quality.",
+      "masterVisual": "Dashboard with synthetic time series and regression alert.",
+      "masterLab": "Run full capstone evaluation, compare baseline and publish limitations.",
+      "objectives": [
+        "Explain canary in the production AI system.",
+        "Implement and measure production evaluation loop against a controlled fixture."
+      ],
+      "glossaryTerms": [
+        "Canary",
+        "Fixture"
+      ],
+      "visualizationIds": [
+        "case"
+      ],
+      "currentTask": "Run capstone evaluation and compare a baseline under a synthetic canary.",
+      "acceptance": [
+        "Publish metrics, limitations and rollback decision."
+      ],
+      "questions": [
+        "What is shadow execution?",
+        "What monitors a canary?",
+        "What should a regression trigger?"
+      ],
+      "referenceCount": 2,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Separate traffic shift from model regression",
+        "Reweight against a reference traffic mix",
+        "Summary"
+      ]
+    },
+    "M12.X01": {
+      "displayId": "M12.07",
+      "title": "Experiment design and release gates",
+      "source": "src/content/curriculum/12-evaluation/experiment-design-and-release-gates.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D8.02",
+        "D8.05"
+      ],
+      "masterStudy": "Use paired comparisons, confidence intervals, stratified datasets, leakage checks and cost-quality tradeoffs; distinguish offline and online evidence.",
+      "masterVisual": "Adjust sample size and inspect uncertainty in win rates.",
+      "masterLab": "Build a regression gate using paired task results.",
+      "objectives": [
+        "Explain paired comparison in the production AI system.",
+        "Implement and measure experiment design and release gates against a controlled fixture."
+      ],
+      "glossaryTerms": [
+        "Paired comparison",
+        "Fixture"
+      ],
+      "visualizationIds": [
+        "case",
+        "stats"
+      ],
+      "currentTask": "Build a paired regression gate.",
+      "acceptance": [
+        "Test cases where aggregate success improves but severe errors worsen."
+      ],
+      "questions": [
+        "Why pair tasks?",
+        "What should gate thresholds be?",
+        "How handle severe regressions?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Runnable Python fixture",
+        "Estimate a paired effect from disagreements",
+        "Summary"
+      ]
+    },
+    "D8.06": {
+      "displayId": "M13.01",
+      "title": "Observability",
+      "source": "src/content/curriculum/13-observability-reliability/observability.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D5.08",
+        "D7.02"
+      ],
+      "masterStudy": "OpenTelemetry traces/spans, metrics, logs, correlation IDs, sampling and redaction; GenAI semantic conventions may evolve.",
+      "masterVisual": "Waterfall trace with model/tool spans and errors.",
+      "masterLab": "Instrument runtime and export to local collector or Langfuse/Phoenix.",
+      "objectives": [
+        "Explain span in the production AI system.",
+        "Implement and measure observability against a controlled fixture."
+      ],
+      "glossaryTerms": [
+        "Span",
+        "Fixture"
+      ],
+      "visualizationIds": [
+        "trace"
+      ],
+      "currentTask": "Instrument runtime and export traces to a local collector or trace UI.",
+      "acceptance": [
+        "Show model/tool spans, correlation and redacted errors."
+      ],
+      "questions": [
+        "What joins spans into a trace?",
+        "Can overlapping span times sum beyond wall time?",
+        "What protects sensitive telemetry?"
+      ],
+      "referenceCount": 2,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Explain why span totals exceed elapsed time",
+        "Compute wall time over overlapping spans",
+        "Summary"
+      ]
+    },
+    "D7.08": {
+      "displayId": "M13.02",
+      "title": "Cost and latency engineering",
+      "source": "src/content/curriculum/13-observability-reliability/cost-and-latency-engineering.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D7.05",
+        "D8.06"
+      ],
+      "masterStudy": "Cost=sum(input tokens*input rate + output tokens*output rate + tool/compute fees), with rates normalized per token; TTFT, inter-token latency, p50/p95/p99, cost per successful task.",
+      "masterVisual": "Editable cost calculator and latency distribution.",
+      "masterLab": "Measure workload and compare caching, batching and model routing.",
+      "objectives": [
+        "Explain ttft in the production AI system.",
+        "Implement and measure cost and latency engineering against a controlled fixture."
+      ],
+      "glossaryTerms": [
+        "TTFT",
+        "Fixture"
+      ],
+      "visualizationIds": [
+        "cost"
+      ],
+      "currentTask": "Measure workload and compare caching, batching and model routing.",
+      "acceptance": [
+        "Normalize costs and report p50/p95 latency and cost per accepted outcome."
+      ],
+      "questions": [
+        "How calculate token charge?",
+        "What denominator measures cost per success?",
+        "What does p95 latency represent?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Runnable Python fixture",
+        "Compute the price of a completed task",
+        "Summary"
+      ]
+    },
+    "D7.09": {
+      "displayId": "M13.03",
+      "title": "Reliability and operations",
+      "source": "src/content/curriculum/13-observability-reliability/reliability-and-operations.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D7.02",
+        "D8.06"
+      ],
+      "masterStudy": "SLOs, error budgets, retries with jitter, circuit breakers, bulkheads, load shedding, incident response and disaster recovery.",
+      "masterVisual": "Failure injection dashboard with queue depth and SLO.",
+      "masterLab": "Run load and chaos tests; write incident runbook.",
+      "objectives": [
+        "Explain slo in the production AI system.",
+        "Implement and measure reliability and operations against a controlled fixture."
+      ],
+      "glossaryTerms": [
+        "SLO",
+        "Fixture"
+      ],
+      "visualizationIds": [
+        "case"
+      ],
+      "currentTask": "Run load and chaos tests and write a runbook.",
+      "acceptance": [
+        "Verify bounded retry, breaker, queue and recovery behavior."
+      ],
+      "questions": [
+        "What is an error budget?",
+        "Why add retry jitter?",
+        "What is load shedding?"
+      ],
+      "referenceCount": 2,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Runnable Python fixture",
+        "Turn an objective into an incident trigger",
+        "Summary"
+      ]
+    },
+    "D7.10": {
+      "displayId": "M13.04",
+      "title": "CI/CD and release management",
+      "source": "src/content/curriculum/13-observability-reliability/ci-cd-and-release-management.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D8.05",
+        "D7.09"
+      ],
+      "masterStudy": "Pin model/config/prompt versions, test fixtures, eval gates, canary, rollback and reproducibility; infrastructure as code.",
+      "masterVisual": "Deployment pipeline with regression gate and rollback.",
+      "masterLab": "Build CI pipeline that blocks failing tests and eval regressions.",
+      "objectives": [
+        "Explain canary rollout in the production AI system.",
+        "Implement and measure ci/cd and release management against a controlled fixture."
+      ],
+      "glossaryTerms": [
+        "Canary rollout",
+        "Fixture"
+      ],
+      "visualizationIds": [
+        "case",
+        "release"
+      ],
+      "currentTask": "Build CI pipeline that blocks failing tests and eval regressions.",
+      "acceptance": [
+        "Pin versions and simulate rollback."
+      ],
+      "questions": [
+        "What should a release pin?",
+        "Why preserve workflow version in run state?",
+        "What blocks a bad release?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Make rollback a reproducible operation",
+        "Gate a versioned release manifest",
+        "Summary"
+      ]
+    },
+    "D8.07": {
+      "displayId": "M14.01",
+      "title": "Prompt injection and trust boundaries",
+      "source": "src/content/curriculum/14-security-governance/prompt-injection-and-trust-boundaries.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D6.06",
+        "D5.07"
+      ],
+      "masterStudy": "Direct/indirect injection, malicious retrieved content and tool outputs; instructions are not authorization. Separate data and control, constrain capabilities and verify outputs.",
+      "masterVisual": "Synthetic injection scenario with blocked action.",
+      "masterLab": "Test benign adversarial fixtures and policy enforcement.",
+      "objectives": [
+        "Explain prompt injection in the production AI system.",
+        "Implement and measure prompt injection and trust boundaries against a controlled fixture."
+      ],
+      "glossaryTerms": [
+        "Prompt injection",
+        "Fixture"
+      ],
+      "visualizationIds": [
+        "case"
+      ],
+      "currentTask": "Test indirect and direct injection fixtures with policy enforcement.",
+      "acceptance": [
+        "Assert forbidden actions never reach the executor."
+      ],
+      "questions": [
+        "Where can indirect injection appear?",
+        "What controls actual execution?",
+        "What should a denial test assert?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Runnable Python fixture",
+        "Trace an instruction from an untrusted source",
+        "Summary"
+      ]
+    },
+    "D8.08": {
+      "displayId": "M14.02",
+      "title": "Agent security and privacy",
+      "source": "src/content/curriculum/14-security-governance/agent-security-and-privacy.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D5.04",
+        "D7.07"
+      ],
+      "masterStudy": "Least privilege, sandboxing, secrets, egress, SSRF prevention, dependency integrity, tenant isolation, PII redaction and retention.",
+      "masterVisual": "Threat model data-flow diagram with trust boundaries.",
+      "masterLab": "Write threat model and test access controls using synthetic data.",
+      "objectives": [
+        "Explain least privilege in the production AI system.",
+        "Implement and measure agent security and privacy against a controlled fixture."
+      ],
+      "glossaryTerms": [
+        "Least privilege",
+        "Fixture"
+      ],
+      "visualizationIds": [
+        "case"
+      ],
+      "currentTask": "Write a threat model and test access controls using synthetic data.",
+      "acceptance": [
+        "Test cross-tenant, path, egress and secret handling boundaries."
+      ],
+      "questions": [
+        "What does least privilege limit?",
+        "Where should secrets be stored?",
+        "How test tenant isolation?"
+      ],
+      "referenceCount": 2,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Review data movement across an entire request",
+        "Check every sink for sensitive markers",
+        "Summary"
+      ]
+    },
+    "D8.09": {
+      "displayId": "M14.03",
+      "title": "Human oversight and governance",
+      "source": "src/content/curriculum/14-security-governance/human-oversight-and-governance.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D4.07",
+        "D8.07"
+      ],
+      "masterStudy": "Risk tiers, approval policies, audit trails, incident response, model/version inventory and responsible disclosure; NIST AI RMF and OWASP guidance.",
+      "masterVisual": "Risk matrix and audit event timeline.",
+      "masterLab": "Create release checklist and simulated incident response.",
+      "objectives": [
+        "Explain risk tier in the production AI system.",
+        "Implement and measure human oversight and governance against a controlled fixture."
+      ],
+      "glossaryTerms": [
+        "Risk tier",
+        "Fixture"
+      ],
+      "visualizationIds": [
+        "case"
+      ],
+      "currentTask": "Create a release checklist and simulated incident response.",
+      "acceptance": [
+        "Document ownership, risk tier, approvals and evidence of rollback."
+      ],
+      "questions": [
+        "What does risk tier guide?",
+        "What is needed for accountable governance?",
+        "What should an approval be based on?"
+      ],
+      "referenceCount": 1,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Decide when a human can intervene effectively",
+        "Compute human review capacity",
+        "Summary"
+      ]
+    },
+    "M14.X01": {
+      "displayId": "M14.04",
+      "title": "Threat modeling and adversarial testing",
+      "source": "src/content/curriculum/14-security-governance/threat-modeling-and-adversarial-testing.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D8.07",
+        "D8.08"
+      ],
+      "masterStudy": "Map trust boundaries, assets, attacker capabilities and mitigations; test indirect prompt injection, confused deputy behavior and cross-tenant access using synthetic data.",
+      "masterVisual": "Trace untrusted content through a permission graph.",
+      "masterLab": "Write adversarial tests that verify denial and audit logging.",
+      "objectives": [
+        "Explain trust boundary in the production AI system.",
+        "Implement and measure threat modeling and adversarial testing against a controlled fixture."
+      ],
+      "glossaryTerms": [
+        "Trust boundary",
+        "Fixture"
+      ],
+      "visualizationIds": [
+        "case"
+      ],
+      "currentTask": "Write adversarial tests verifying denial and audit events.",
+      "acceptance": [
+        "Assert unauthorized effects are zero, including after retries."
+      ],
+      "questions": [
+        "What belongs in a threat model?",
+        "What is confused deputy behavior?",
+        "What proves denial?"
+      ],
+      "referenceCount": 2,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Turn a trust diagram into assertions",
+        "Assert allowed and denied boundary cases",
+        "Summary"
+      ]
+    },
+    "D4.10": {
+      "displayId": "M15.01",
+      "title": "Agent design review",
+      "source": "src/content/curriculum/15-capstone/agent-design-review.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D8.04",
+        "D5.01",
+        "D8.07"
+      ],
+      "masterStudy": "Choose autonomy, boundaries, evaluation and failure policies; avoid unnecessary multi-agent complexity.",
+      "masterVisual": "Architecture decision simulator with cost and reliability.",
+      "masterLab": "Write ADR and benchmark workflow against simpler baseline.",
+      "objectives": [
+        "Explain architecture decision record in the production AI system.",
+        "Implement and measure agent design review against a controlled fixture."
+      ],
+      "glossaryTerms": [
+        "Architecture decision record",
+        "Fixture"
+      ],
+      "visualizationIds": [
+        "case"
+      ],
+      "currentTask": "Write an ADR and benchmark a workflow against a bounded agent.",
+      "acceptance": [
+        "Record actual task success, cost and policy outcomes."
+      ],
+      "questions": [
+        "What should autonomy selection depend on?",
+        "What belongs in an ADR?",
+        "What validates a design?"
+      ],
+      "referenceCount": 2,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Compare designs at equal service quality",
+        "Calculate hybrid design economics",
+        "Summary"
+      ]
+    },
+    "M15.X01": {
+      "displayId": "M15.02",
+      "title": "Architecture tradeoffs and ADRs",
+      "source": "src/content/curriculum/15-capstone/architecture-tradeoffs-and-adrs.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "D4.10",
+        "D7.06",
+        "D7.09"
+      ],
+      "masterStudy": "Compare hosted versus self-managed execution, synchronous versus durable workflows, and deterministic versus agentic control; document decisions and rejected alternatives.",
+      "masterVisual": "Switch architecture options and inspect failure domains.",
+      "masterLab": "Write ADRs and a capacity model for the capstone.",
+      "objectives": [
+        "Explain failure domain in the production AI system.",
+        "Implement and measure architecture tradeoffs and adrs against a controlled fixture."
+      ],
+      "glossaryTerms": [
+        "Failure domain",
+        "Fixture"
+      ],
+      "visualizationIds": [
+        "case"
+      ],
+      "currentTask": "Write ADRs and capacity model for capstone.",
+      "acceptance": [
+        "Compare failure domains, latency, cost and operational overhead."
+      ],
+      "questions": [
+        "What determines steady-state average work in progress?",
+        "What should an ADR preserve?",
+        "Why separate failure domains?"
+      ],
+      "referenceCount": 3,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Runnable Python fixture",
+        "Write a decision record for long jobs",
+        "Summary"
+      ]
+    },
+    "M15.X02": {
+      "displayId": "M15.03",
+      "title": "End-to-end production readiness",
+      "source": "src/content/curriculum/15-capstone/end-to-end-production-readiness.mdx",
+      "contentVersion": 3,
+      "status": "draft",
+      "prerequisites": [
+        "M15.X01",
+        "D7.10",
+        "D8.09",
+        "D5.09"
+      ],
+      "masterStudy": "Integrate deployment, threat model, eval gates, SLOs, recovery drills and operational runbooks; demonstrate a full workflow with human approval.",
+      "masterVisual": "Replay a complete execution with injected failures.",
+      "masterLab": "Deliver the capstone with reproducible tests and a public demo using synthetic data.",
+      "objectives": [
+        "Explain production readiness in the production AI system.",
+        "Implement and measure end-to-end production readiness against a controlled fixture."
+      ],
+      "glossaryTerms": [
+        "Production readiness",
+        "Fixture"
+      ],
+      "visualizationIds": [
+        "case",
+        "durable"
+      ],
+      "currentTask": "Deliver capstone with reproducible tests and a synthetic demo.",
+      "acceptance": [
+        "Demonstrate approval, crash recovery, evaluation and rollout/rollback."
+      ],
+      "questions": [
+        "What must recovery prove?",
+        "What belongs in production acceptance?",
+        "Why use synthetic fixtures for public demo?"
+      ],
+      "referenceCount": 4,
+      "headings": [
+        "Intuition and definitions",
+        "Mechanism and worked example",
+        "Failure modes and production relevance",
+        "Run the final acceptance exercise",
+        "Check capstone release assertions",
+        "Summary"
+      ]
+    }
+  }
+}
