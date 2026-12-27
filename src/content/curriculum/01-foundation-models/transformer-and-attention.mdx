@@ -13,9 +13,35 @@ quiz: [{"question":"What shape is the attention score matrix for n tokens?","opt
 lab: {"task":"Compute a three-token attention matrix with NumPy from explicit Q, K and V arrays.","acceptance":["Each row sums to one within 1e-6.","Masked future weights are zero.","Change a value without changing Q or K and explain the difference in output."],"solution":"Use Q @ K.T / np.sqrt(Q.shape[-1]); set scores above the main diagonal to -np.inf. Subtract each row maximum, exponentiate and divide by row sum. Multiply the resulting matrix by V. Test row sums, upper-triangular entries and output dimensions."}
 references: [{"title":"Attention Is All You Need","url":"https://arxiv.org/abs/1706.03762v7","author":"Vaswani et al.","type":"Paper","version":"v7","verifiedAt":"2026-12-19","status":"verified","publishedAt":"12 Jun 2017"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P08","P09","P10","P11"]
+start: {"hook":"When you read “it”, which earlier words matter?","scene":"“Mira picked up the parcel because it was heavy.” You probably connected “it” to the parcel. A model needs a way to bring information from earlier positions into the position it is reading.","steps":["Try mixing three numbers first. Imagine three positions offering values 10, 20 and 40. Give them shares of one half, one quarter and one quarter. These are practice shares, chosen for us. We get 5 from the first, 5 from the second and 10 from the third. Together they make 20.","Attention is a way to calculate those shares. Each position produces a question about what it needs, a description others can match and information to pass along. Engineers call these the query, key and value. Better matches get a larger share. The numbers are learned representations, so a large share alone cannot tell us how a person would interpret “it”.","During next-piece prediction we hide positions that come later. Otherwise the model could read the answer. Before turning match scores into shares, mark forbidden scores so they get zero influence. This rule is called a causal mask."],"question":"Keep the shares fixed and change only the last value from 40 to 44. What changes? What if that position were forbidden?","hint":"Follow the extra four units through its share.","answer":"A quarter of four adds one, so 20 becomes 21. The matching inputs stayed fixed. With zero share the same edit would have no effect. Removing a position in the first place would require recalculating the permitted shares.","trace":"The program uses a second example with values 2, 4 and 8. Divide scores by √2, subtract the largest and exponentiate. The two smaller weights match. After division by the total the shares are about 0.248, 0.248 and 0.503. The weighted result is about 5.52. A wrong divisor can break the sum check.","transfer":"Reproduce three rows in NumPy. Require row sums within 1e-6, zero future weight and a value-only change that leaves weights unchanged."}
 status: "draft"
 ---
+
+## The problem of context
+
+The meaning of “it” in a sentence depends on nearby words. A transformer learns to combine representations across positions. Attention is the operation that decides how much information from each permitted position contributes to another position. The weights in an attention row are input-dependent, computed at inference from learned projection matrices.
+
+## Mathematical prerequisites
+
+Each row in X describes one piece of text. Each W is a table of learned numbers. The small letter under W tells you which role it builds. Multiply a row by each column in turn to form its new description. The superscript T turns the key rows into columns so one query row can be compared with all of them. [Try a two-shop multiplication](/primer/matrices/?from=D1.04).
+
+Read the second equation from the inside out. Make a table of matches, divide each by the square root of the number of entries per key, then add the table M of restrictions. [Turn each row into shares](/primer/scores/?from=D1.04). Finally multiply by the value table, exactly like our first weighted average. Every row needs at least one permitted position. With none, the total to divide by would be zero.
+
+A vector is an ordered list of numbers. The dot product between vectors of equal length is the sum of their componentwise products. For a matrix X with one row per token, the number of columns is the hidden width. Multiplication by learned matrices changes the representation into a <Term>query</Term>, <Term>key</Term> or <Term>value</Term> space.
+
+$$
+Q=XW_Q,\qquad K=XW_K,\qquad V=XW_V
+$$
+
+If there are n tokens and key width d, Q and K have shape n × d. Their product QKᵀ contains n × n scores. Scaling by the square root of d limits the variance of otherwise large dot products.
+
+$$
+A=\operatorname{softmax}\left(\frac{QK^T}{\sqrt{d_k}}+M\right),\qquad Y=AV
+$$
+
+M contains zero for allowed pairs and negative infinity for forbidden pairs. Softmax operates independently over each row. It exponentiates scores then divides by the row total, yielding nonnegative weights that sum to one. Multiplying A by V creates weighted combinations of value vectors.
 
 <KeyIdeas>
 
@@ -59,29 +85,11 @@ status: "draft"
   ]}
 />
 
-## The problem of context
-
-The meaning of “it” in a sentence depends on nearby words. A transformer learns to combine representations across positions. Attention is the operation that decides how much information from each permitted position contributes to another position. The weights in an attention row are input-dependent, computed at inference from learned projection matrices.
-
-## Mathematical prerequisites
-
-A vector is an ordered list of numbers. The dot product between vectors of equal length is the sum of their componentwise products. For a matrix X with one row per token, the number of columns is the hidden width. Multiplication by learned matrices changes the representation into a <Term>query</Term>, <Term>key</Term> or <Term>value</Term> space.
-
-$$
-Q=XW_Q,\qquad K=XW_K,\qquad V=XW_V
-$$
-
-If there are n tokens and key width d, Q and K have shape n × d. Their product QKᵀ contains n × n scores. Scaling by the square root of d limits the variance of otherwise large dot products.
-
-$$
-A=\operatorname{softmax}\left(\frac{QK^T}{\sqrt{d_k}}+M\right),\qquad Y=AV
-$$
-
-M contains zero for allowed pairs and negative infinity for forbidden pairs. Softmax operates independently over each row. It exponentiates scores then divides by the row total, yielding nonnegative weights that sum to one. Multiplying A by V creates weighted combinations of value vectors.
-
 ## Numerical example
 
 Take three two-dimensional query/key vectors (1,0), (0,1), (1,1). For the third query, raw dot products are [1,1,2]. After division by sqrt(2), softmax gives approximately [0.248, 0.248, 0.503]. If values are [2,4,8], their weighted sum is approximately 5.52. For the first query, a causal mask leaves only its own key, so it has attention weights [1,0,0].
+
+<CodeGuide />
 
 ```python
 import math

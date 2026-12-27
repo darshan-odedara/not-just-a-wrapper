@@ -23,6 +23,7 @@ const files = readdirSync(root, { recursive: true, encoding: 'utf8' })
 
 const known = new Set([
   'Lab',
+  'CodeGuide',
   'KeyIdeas',
   'Walkthrough',
   'Flow',

@@ -13,9 +13,48 @@ quiz: [{"question":"What changes during ordinary inference?","options":["Model w
 lab: {"task":"Compare candidate models for invoice extraction, repository coding and document retrieval on a small labeled dataset.","acceptance":["Choose an appropriate model family for each task.","Record candidate versions, latency, output quality and deployment constraints.","Use at least five representative fixtures per task and justify your choice."],"solution":"Use a structured generator for invoices, a coding-capable generator with a sandboxed test loop for code, and an embedding encoder plus ranking evaluation for retrieval. Measure exact field accuracy, test pass rate and recall@k, respectively. Apply latency and licensing constraints before comparing quality."}
 references: [{"title":"Transformer architectures","url":"https://huggingface.co/learn/llm-course/chapter1/6","author":"Hugging Face","type":"Course","version":"Online edition","verifiedAt":"2026-12-19","status":"verified"},{"title":"Model Cards","url":"https://huggingface.co/docs/hub/model-cards","author":"Hugging Face","type":"Documentation","version":"Online edition","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P01","P03","P06","P08","P12"]
+start: {"hook":"Can a chat app finish a sentence without knowing where the parcel is?","scene":"Type “Your parcel will arrive…” and guess the next word. “Tomorrow” sounds reasonable. Yet the sentence gives you no tracking number, scan or date. How could an app tell a good guess from a useful answer?","steps":["Start with a rule you could write yourself. If the carrier says “delivered”, show its recorded time. Otherwise say the delivery time is unknown. The shop stores parcel 42 and checks who may see it. That information belongs to the application.","Now give a different program ten past sentences. Suppose five end in “tomorrow”. A simple learner can count and set its adjustable estimate for that ending to five out of ten. Learning a number from examples is training. Using that number on a new sentence is inference.","A language model works with small pieces of text called tokens. Imagine splitting “Your parcel arrived” into “Your”, “ parcel” and “ arrived”. Hide the last piece. The model lists chances for possible endings. Getting better at this task can help it write a reply, but the latest scan must still come from the shop."],"question":"The customer changes the delivery address. Which part of the system needs to change before the next reply?","hint":"Where would you look if two customers asked at the same moment?","answer":"Update the authorized order record and fetch it again. The model can use a new address in its input while its learned numbers stay fixed. An old conversation could still contain the previous address.","trace":"Start with chances ¼ and ½ for two known answers. The imported log function turns them into negative numbers. Flip the signs and average 1.3863 and 0.6931 to get 1.0397. isclose checks rounded arithmetic. An empty list would give no average, so the guard stops first.","transfer":"Choose model families for extraction, coding and retrieval on five or more fixtures each. Change a licensing or latency constraint and defend a revised choice."}
 status: "draft"
 ---
+
+## From a program to a learned function
+
+A shop can send the same starting words to a model again tomorrow. It may get a different reply even though no training happened overnight. That is because the app can draw from several possible next pieces. A **foundation model** learns patterns useful across many tasks. A **server** is a program that makes this capability available to other programs. [See a request cross that boundary](/primer/requests/?from=D1.01).
+
+To see how learning works, give the missing piece a chance of ¼. On a probability bar that fills one of four spaces. Fill two spaces instead and the chance becomes ½.
+
+```text
+¼  ■□□□   one chance in four
+½  ■■□□   one chance in two
+```
+
+A penalty called loss measures how surprised the model was by the answer. Use [negative logarithms](/primer/scores/?from=D1.01) here. One halving costs ln 2, about 0.693. Two halvings cost 2 × 0.693 = 1.386. Going from ¼ to ½ saves one halving. To improve many predictions together, [adjust the learned numbers](/primer/learning/?from=D1.01) in a direction that reduces their average penalty. This is the idea behind gradient descent.
+
+A conventional backend function follows rules written in source code. A foundation model is a numerical function whose <Term>parameters</Term> were learned from data. For language generation, its input is a sequence of token IDs and its output is a distribution over the next token. The model never receives an HTTP request in that mathematical form. Your application and <Term>inference</Term> server serialize messages, tokenize them, run the network, sample tokens and return a response.
+
+The parameters are numbers arranged in tensors (multidimensional arrays). The architecture specifies how these arrays interact. Activations are intermediate values produced for a particular input. Application state includes messages, permissions, prior actions and artifacts stored outside the model.
+
+<Stack
+  title="What one request touches, from outside in"
+  layers={[
+    { label: "Application state", value: "messages, permissions", note: "Prior actions and artifacts too. Stored outside the model." },
+    { label: "Token IDs", value: "[ID, ID, ID, …]", note: "The serialized, tokenized input the network actually receives." },
+    { label: "Activations", value: "per input", note: "Intermediate values computed for this request only." },
+    { label: "Parameters", value: "learned tensors", note: "Fixed during ordinary inference." }
+  ]}
+/>
+
+## How a model acquires capabilities
+
+1. **Collect and prepare data.** Select, filter and tokenize large datasets. Data quality, language coverage and duplication affect capabilities.
+2. **Pretrain.** For a causal language model, predict each next token given preceding tokens. Cross-entropy penalizes low probability assigned to the actual token. Gradient descent adjusts parameters to reduce average loss.
+3. **Post-train.** In <Term>post-training</Term>, supervised instruction examples and preference or reward-based optimization can improve behavior for conversations, tools or other tasks. Training objectives vary by model.
+4. **Evaluate and package.** Measure accuracy, robustness, safety, memory requirements and latency. Publish the tokenizer, model configuration and license or deploy a managed API.
+5. **Infer.** Supply a fresh context, execute the learned function and sample or otherwise decode outputs. Ordinarily the weights stay fixed.
+
+For a toy training target with assigned probability 0.25, the negative log likelihood is approximately 1.386 nats. If training increases that probability to 0.8 for the same example, loss falls to 0.223. A lower training loss alone does not establish performance on new inputs.
 
 <KeyIdeas>
 
@@ -55,32 +94,6 @@ status: "draft"
     { title: "Keep state outside the model", text: "Messages, permissions, prior actions and artifacts live in the application, which supplies a fresh context on every call. Changing the model is a release that needs regression measurements.", nodes: ["app", "infer"], edges: ["app>infer"] }
   ]}
 />
-
-## From a program to a learned function
-
-A conventional backend function follows rules written in source code. A foundation model is a numerical function whose <Term>parameters</Term> were learned from data. For language generation, its input is a sequence of token IDs and its output is a distribution over the next token. The model never receives an HTTP request in that mathematical form. Your application and <Term>inference</Term> server serialize messages, tokenize them, run the network, sample tokens and return a response.
-
-The parameters are numbers arranged in tensors (multidimensional arrays). The architecture specifies how these arrays interact. Activations are intermediate values produced for a particular input. Application state includes messages, permissions, prior actions and artifacts stored outside the model.
-
-<Stack
-  title="What one request touches, from outside in"
-  layers={[
-    { label: "Application state", value: "messages, permissions", note: "Prior actions and artifacts too. Stored outside the model." },
-    { label: "Token IDs", value: "[ID, ID, ID, …]", note: "The serialized, tokenized input the network actually receives." },
-    { label: "Activations", value: "per input", note: "Intermediate values computed for this request only." },
-    { label: "Parameters", value: "learned tensors", note: "Fixed during ordinary inference." }
-  ]}
-/>
-
-## How a model acquires capabilities
-
-1. **Collect and prepare data.** Select, filter and tokenize large datasets. Data quality, language coverage and duplication affect capabilities.
-2. **Pretrain.** For a causal language model, predict each next token given preceding tokens. Cross-entropy penalizes low probability assigned to the actual token. Gradient descent adjusts parameters to reduce average loss.
-3. **Post-train.** In <Term>post-training</Term>, supervised instruction examples and preference or reward-based optimization can improve behavior for conversations, tools or other tasks. Training objectives vary by model.
-4. **Evaluate and package.** Measure accuracy, robustness, safety, memory requirements and latency. Publish the tokenizer, model configuration and license or deploy a managed API.
-5. **Infer.** Supply a fresh context, execute the learned function and sample or otherwise decode outputs. Ordinarily the weights stay fixed.
-
-For a toy training target with assigned probability 0.25, the negative log likelihood is approximately 1.386 nats. If training increases that probability to 0.8 for the same example, loss falls to 0.223. A lower training loss alone does not establish performance on new inputs.
 
 ## Which model family?
 
@@ -125,6 +138,8 @@ Now choose an endpoint to sort support tickets. A classifier needs a category, a
 ## Measure next-token loss
 
 Change the second target probability. A model that assigns less mass to the observed target incurs a larger average loss.
+
+<CodeGuide />
 
 ```python
 from math import log, isclose

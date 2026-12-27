@@ -14,6 +14,16 @@ const curriculum = defineCollection({
     estimatedMinutes: z.number().positive(),
     prerequisites: z.array(z.string()),
     primerRefs: z.array(z.string()).default([]),
+    start: z.object({
+      hook: z.string().min(1),
+      scene: z.string().min(1),
+      steps: z.array(z.string().min(1)).min(2),
+      question: z.string().min(1),
+      hint: z.string().min(1),
+      answer: z.string().min(1),
+      trace: z.string().min(1),
+      transfer: z.string().min(1),
+    }).optional(),
     objectives: z.array(z.string()).min(2),
     glossary: z
       .array(z.object({ term: z.string().trim().min(1), definition: z.string().trim().min(1) }))

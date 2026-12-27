@@ -30,3 +30,11 @@
 .study-opening .study-related{margin-bottom:0;}
 .study-opening .study-related summary {font-size:var(--text-sm);}
 .study-unit .article table {font-variant-numeric:tabular-nums;}
+.first-steps,.independent {font-size:var(--text-lg); line-height:1.75; overflow-wrap:anywhere;}
+.first-steps p + p {margin-top:1em;}
+.code-guide {margin-block:1.4rem; padding:1rem 1.3rem; border-left:3px solid var(--color-accent); background:var(--color-accent-tint); overflow-wrap:anywhere;}
+.article .code-guide p {margin:.5rem 0;}
+.lesson-objectives.study-related > summary {font-size:1rem;}
+.study-unit .article {overflow-wrap:anywhere;}
+.study-unit .article table {display:block;overflow-x:auto;max-width:100%;}
+.study-unit .article :where(td,th) {min-width:5rem;}

@@ -1,0 +1,8 @@
+---
+const {guide} = Astro.locals as {guide:{id:string; trace:string}};
+---
+<aside class="code-guide" id="code-guide">
+  <strong>Read the code by hand</strong>
+  <p>{guide.trace}</p>
+  <a class="text-link" href={'/primer/running-python/?from='+guide.id+'&at=code'}>How to read and run Python →</a>
+</aside>

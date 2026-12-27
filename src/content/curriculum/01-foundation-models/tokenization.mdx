@@ -13,9 +13,49 @@ quiz: [{"question":"Why can two equal-length strings consume different context?"
 lab: {"task":"Compare actual tokenizer outputs for English, Gujarati and code using a public pretrained tokenizer pinned to a revision.","acceptance":["Record tokenizer name and immutable revision.","List IDs, token pieces, input byte counts and round-trip decoding.","Explain differences from character or word counts."],"solution":"Use AutoTokenizer.from_pretrained with revision set to the selected commit. For each input call tokenizer.encode(..., add_special_tokens=False), then convert_ids_to_tokens and decode. Include a Gujarati phrase and a Python function with indentation. Keep results as a table: UTF-8 bytes, tokens, token pieces, decoded text."}
 references: [{"title":"Byte-Pair Encoding tokenization","url":"https://huggingface.co/learn/llm-course/chapter6/5","author":"Hugging Face","type":"Course","version":"Online edition","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P04","P05","P09","P13"]
+start: {"hook":"How might a computer read “the theater”?","scene":"Write the letters on separate cards, including a blank card for the space. You need eleven cards. Can you make the line shorter without changing what it says?","steps":["Replace every adjacent t and h with one card marked th. Then join th followed by e into the. You now have “the”, a space, “the”, “a”, “t”, “e”, “r”. The space matters. Lose it and you recover a different sentence.","Give these six distinct card types labels 7, 0, 9, 3, 5 and 8 in order of first appearance. The message becomes [7, 0, 7, 9, 3, 5, 8]. To decode, replace each label by its card and join the text. A tokenizer supplies rules for this conversion.","Imagine a table where row 7 holds [0.2, −0.4] and row 9 holds [0.1, 0.8]. Looking up 7 twice returns the same starting pair twice. This learned list of numbers is an embedding. Training changes entries in the table. Changing an ID without moving its row sends the wrong information into the model."],"question":"Apply the same two joins to “thethe”. How many pieces remain? Could you join those too?","hint":"The list of allowed joins is fixed for new text.","answer":"Two pieces, both numbered 7. Seeing them together does not add another rule. A new join would require changing the vocabulary and handling the new number in the model.","trace":"Run your finger across ababa. A match copies both letters as a single item and advances two places. A miss advances one. After joining a with b twice, the unmatched a remains. The next pass joins only the second ab with that final a. Check that the output still spells ababa.","transfer":"Predict counts for English, Gujarati and code. Compare with one pinned real tokenizer, record round trips and explain an unexpected count."}
 status: "draft"
 ---
+
+## Why tokens exist
+
+Neural networks operate on numbers. A tokenizer transforms text into discrete symbols, gives each symbol an integer ID, and can decode IDs back into text under the tokenizer's contract. The choice of unit is a trade-off.
+
+<Compare
+  title="Three ways to cut text into units"
+  columns={[
+    { title: "Characters", points: ["Tiny vocabulary", "Every string is covered", "Sequences get very long"], verdict: "Cheap table, expensive context" },
+    { title: "Words", points: ["Short sequences", "Unseen words, names and code break it", "Vocabulary grows without end"], verdict: "Fails on anything new" },
+    { title: "Subwords", points: ["Common patterns become one unit", "Unfamiliar words split into known pieces", "Used by modern models"], verdict: "The practical middle", tone: "good" }
+  ]}
+/>
+
+Subword <Term term="Vocabulary">vocabularies</Term> represent common patterns as single items and split unfamiliar ones. An ID of 100 does not have a semantic magnitude. It indexes a row in the embedding matrix. A token can represent a word, part of a word, whitespace, punctuation or a byte sequence.
+
+## Training BPE step by step
+
+<Term>BPE</Term> training starts from single symbols and repeatedly merges the most frequent adjacent pair. Suppose the training corpus contains three occurrences of “ab” and two of “ac”.
+
+<Flow
+  title="One round of BPE training on “ab” ×3 and “ac” ×2"
+  steps={[
+    { label: "Start with single symbols", note: "The vocabulary is a, b and c." },
+    { label: "Count adjacent pairs", note: "a+b appears 3 times, a+c appears 2 times." },
+    { label: "Merge the most frequent pair", note: "Add ab to the vocabulary and record merge 1: a+b." },
+    { label: "Recount and repeat", note: "Stop at the vocabulary size or frequency limit." }
+  ]}
+  highlight={2}
+/>
+
+The procedure produces a vocabulary and an ordered merge table. Inference applies the learned merge ranks to input text, rather than learning new merges for every request. Real tokenizers can also normalize input, split it into preliminary regions, add <Term term="Special token">reserved tokens</Term> and apply byte-level mappings. Those steps are part of their compatibility contract.
+
+The explorer below applies hand-authored merges to Unicode characters. It deliberately illustrates the merging mechanism without claiming the counts match a real provider.
+
+<Lab id="tokenizer" />
+
+The next diagram uses a **different vocabulary**. It contains the entire second word with its leading space, written ␣theater. Our paper vocabulary needed seven pieces. This one needs two. Both can restore the original eleven characters. The diagram's numbers apply only to its table.
 
 <KeyIdeas>
 
@@ -58,45 +98,11 @@ status: "draft"
   ]}
 />
 
-## Why tokens exist
-
-Neural networks operate on numbers. A tokenizer transforms text into discrete symbols, gives each symbol an integer ID, and can decode IDs back into text under the tokenizer's contract. The choice of unit is a trade-off.
-
-<Compare
-  title="Three ways to cut text into units"
-  columns={[
-    { title: "Characters", points: ["Tiny vocabulary", "Every string is covered", "Sequences get very long"], verdict: "Cheap table, expensive context" },
-    { title: "Words", points: ["Short sequences", "Unseen words, names and code break it", "Vocabulary grows without end"], verdict: "Fails on anything new" },
-    { title: "Subwords", points: ["Common patterns become one unit", "Unfamiliar words split into known pieces", "Used by modern models"], verdict: "The practical middle", tone: "good" }
-  ]}
-/>
-
-Subword <Term term="Vocabulary">vocabularies</Term> represent common patterns as single items and split unfamiliar ones. An ID of 100 does not have a semantic magnitude. It indexes a row in the embedding matrix. A token can represent a word, part of a word, whitespace, punctuation or a byte sequence.
-
-## Training BPE step by step
-
-<Term>BPE</Term> training starts from single symbols and repeatedly merges the most frequent adjacent pair. Suppose the training corpus contains three occurrences of “ab” and two of “ac”.
-
-<Flow
-  title="One round of BPE training on “ab” ×3 and “ac” ×2"
-  steps={[
-    { label: "Start with single symbols", note: "The vocabulary is a, b and c." },
-    { label: "Count adjacent pairs", note: "a+b appears 3 times, a+c appears 2 times." },
-    { label: "Merge the most frequent pair", note: "Add ab to the vocabulary and record merge 1: a+b." },
-    { label: "Recount and repeat", note: "Stop at the vocabulary size or frequency limit." }
-  ]}
-  highlight={2}
-/>
-
-The procedure produces a vocabulary and an ordered merge table. Inference applies the learned merge ranks to input text, rather than learning new merges for every request. Real tokenizers can also normalize input, split it into preliminary regions, add <Term term="Special token">reserved tokens</Term> and apply byte-level mappings. Those steps are part of their compatibility contract.
-
-The explorer below applies hand-authored merges to Unicode characters. It deliberately illustrates the merging mechanism without claiming the counts match a real provider.
-
-<Lab id="tokenizer" />
-
 ## Worked example and implementation
 
 This self-contained Python example performs a single non-overlapping merge.
+
+<CodeGuide />
 
 ```python
 def merge(parts, pair):

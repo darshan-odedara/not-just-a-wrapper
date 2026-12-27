@@ -12,7 +12,7 @@ export const GET: APIRoute = async () => {
         module: modules.find((m) => m.id === data.domainId)?.title ?? '',
         url: lessonUrl(data.domainId, data.slug),
         terms: data.glossary.map((g) => g.term).join(' '),
-        body: body + ' ' + data.glossary.map((g) => g.term + ' ' + g.definition).join(' '),
+        body: body + ' ' + Object.values(data.start ?? {}).flat().join(' ') + ' ' + data.glossary.map((g) => g.term + ' ' + g.definition).join(' '),
       })),
     ),
     { headers: { 'Content-Type': 'application/json' } },

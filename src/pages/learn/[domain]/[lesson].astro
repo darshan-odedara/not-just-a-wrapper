@@ -1,4 +1,7 @@
 ---
+import Check from '../../../components/learning/Check.astro';
+import CodeGuide from '../../../components/learning/CodeGuide.astro';
+import '../../../styles/study.css';
 import Base from '../../../layouts/Base.astro';
 import { render } from 'astro:content';
 import { curriculum, lessonUrl, modules, allSeeds } from '../../../lib/curriculum';
@@ -17,6 +20,7 @@ import Cheatsheet from '../../../components/explain/Cheatsheet.astro';
 import Term from '../../../components/explain/Term.astro';
 // Components lesson MDX may use without importing them.
 const explainers = {
+  CodeGuide,
   Lab: LabSlot,
   KeyIdeas,
   Walkthrough,
@@ -44,7 +48,9 @@ const lesson = entry.data;
 const { Content, headings } = await render(entry);
 // <Term> reads the lesson glossary from here.
 Object.assign(Astro.locals, { glossary: entry.data.glossary, termCount: 0 });
-const { byId } = await curriculum();
+const { byId, units } = await curriculum();
+const {start} = lesson;
+Object.assign(Astro.locals,{guide:{trace:start?.trace, id:lesson.lessonId}});
 const domain = modules.find((m) => m.id === lesson.domainId)!;
 const index = allSeeds.findIndex((s) => s.id === lesson.lessonId);
 const next = allSeeds.slice(index + 1).find((s) => byId.has(s.id));
@@ -130,8 +136,23 @@ const labAt =
         </div>
         <div class="art" set:html={moduleArt(lesson.domainId)} />
       </header>
-      <section class="lesson-objectives">
-        <h2>What you’ll learn</h2>
+      {start && <>
+        <section class="study-opening" id="starting-point">
+          <h2>{start.hook}</h2>
+          <p>{start.scene}</p>
+          <details class="study-related">
+            <summary>Need a quick refresher?</summary>
+            {lesson.primerRefs.map(k=>{
+              const unit=units.get(k)!;
+              return <a class="text-link" href={'/primer/'+unit.id+'/?from='+lesson.lessonId}>{unit.data.title}</a>
+            })}
+          </details>
+        </section>
+        <div class="first-steps">{start.steps.map(step=><p>{step}</p>)}</div>
+        <Check question={start.question} hint={start.hint} answer={start.answer}/>
+      </>}
+      <details class="lesson-objectives study-related">
+        <summary>Engineering goals and earlier lessons</summary>
         <ul>
           {lesson.objectives.map((objective) => (
             <li>{objective}</li>
@@ -148,9 +169,9 @@ const labAt =
                   </a>
                 );
               })
-            : 'None. General programming familiarity is helpful. Optional prerequisite primer available from the curriculum.'}
+            : 'You can start here. No programming experience required.'}
         </p>
-      </section>
+      </details>
       <div class="article">
         <Content components={explainers} />
       </div>
@@ -171,6 +192,10 @@ const labAt =
           )}
         </div>
       )}
+      {start && <section class="study-route independent">
+        <h2 class="section-title">Try a different case</h2>
+        <p>{start.transfer}</p>
+      </section>}
       <LessonTools
         client:load
         id={lesson.lessonId}
@@ -222,6 +247,7 @@ const labAt =
     </main>
     <aside class="outline" aria-label="On this page">
       <p>On this page</p>
+      {start && <a href="#starting-point">First example</a>}
       {outline.slice(0, labAt).map((h) => (
         <a href={'#' + h.slug}>{h.text}</a>
       ))}
