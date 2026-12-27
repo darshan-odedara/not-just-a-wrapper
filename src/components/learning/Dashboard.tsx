@@ -15,6 +15,24 @@ import { boxel } from '../../lib/boxel';
 import SyncPanel from './SyncPanel';
 import { syncEnabled } from '../../lib/storage/sync';
 type Item = { id: string; displayId: string; title: string; url: string; module?: string };
+function EmptyReview({ archive, item }: { archive?: boolean; item?: Item }) {
+  return (
+    <div className="flex items-center gap-4">
+      <span className="boxel shrink-0" dangerouslySetInnerHTML={{
+        __html: boxel(56, 'sleep', 'Boxel sleeping', archive ? 'archive' : 'queue'),
+      }} />
+      <div className="text-sm">
+        <p className="muted mb-1">{archive
+          ? 'Save a bookmark or write a note in a lesson to find it here.'
+          : 'No lessons due today. Complete a quiz to schedule a review.'}</p>
+        <a className="underline" href={item ? item.url + (archive ? '' : '#practice') : '/roadmap/'}>
+          {item ? (archive ? 'Open ' : 'Practice ') + item.title : 'Choose a lesson'}
+        </a>
+      </div>
+    </div>
+  );
+}
+
 export default function LearningDashboard({
   items,
   mode = 'overview',
@@ -235,9 +253,7 @@ export default function LearningDashboard({
               );
             })
           ) : (
-            <p className="muted text-sm">
-              No lessons due today. Complete a quiz to schedule a review.
-            </p>
+            <EmptyReview item={next ?? items[lastIndex]} />
           )}
         </section>
         <section className="card">
@@ -262,9 +278,7 @@ export default function LearningDashboard({
                 );
               })
           ) : (
-            <p className="muted text-sm">
-              Bookmarks and personal notes from lessons will appear here.
-            </p>
+            <EmptyReview archive item={items[lastIndex] ?? next} />
           )}
         </section>
       </div>

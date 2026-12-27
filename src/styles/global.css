@@ -1579,6 +1579,7 @@ textarea.field {
   margin: var(--space-2xs) 0 0;
 }
 .wt-stage {
+  overflow-x: auto;
   padding: var(--space-md) var(--space-lg);
 }
 .wt-diagram {
@@ -1603,6 +1604,7 @@ textarea.field {
   }
   .wt-tall {
     display: block;
+    min-width: var(--diagram-width);
   }
 }
 .wt-node rect {
@@ -2065,8 +2067,9 @@ textarea.field {
 }
 .term-tip {
   position: absolute;
-  left: 0;
-  bottom: calc(100% + 8px);
+  left: var(--tip-left, 0);
+  bottom: var(--tip-bottom, calc(100% + 8px));
+  top: var(--tip-top, auto);
   z-index: var(--z-raised);
   width: max-content;
   max-width: min(18rem, 80vw);

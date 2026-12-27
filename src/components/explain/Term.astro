@@ -26,3 +26,28 @@ if (!definition) throw new Error('No glossary definition for term: ' + wanted);
     id={id}><strong>{entry?.term ?? text}</strong> {definition}</span
   ></span
 >
+
+<script>
+  // Measure the inline anchor too. A term can wrap across two lines.
+  for (const term of document.querySelectorAll<HTMLElement>('.term')) {
+    const word = term.querySelector('button')!;
+    const tip = term.querySelector<HTMLElement>('.term-tip')!;
+    function position() {
+      const rect = word.getBoundingClientRect();
+      const width = document.documentElement.clientWidth;
+      const alignRight = rect.left + rect.width / 2 > width / 2;
+      tip.style.setProperty('--tip-left', '0px');
+      const left = alignRight ? rect.right - tip.offsetWidth : rect.left;
+      const bounded = Math.max(8, Math.min(left, width - tip.offsetWidth - 8));
+      tip.style.setProperty('--tip-left', bounded - tip.getBoundingClientRect().left + 'px');
+      const below = rect.top < tip.offsetHeight + 12;
+      tip.style.setProperty('--tip-top', below ? 'calc(100% + 8px)' : 'auto');
+      tip.style.setProperty('--tip-bottom', below ? 'auto' : 'calc(100% + 8px)');
+    }
+    word.addEventListener('focus', position);
+    term.addEventListener('pointerenter', position);
+    window.addEventListener('resize', () => {
+      if (term.matches(':hover, :focus-within')) position();
+    });
+  }
+</script>

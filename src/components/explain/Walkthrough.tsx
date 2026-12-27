@@ -81,6 +81,7 @@ function Diagram({
   });  return (
     <svg
       className={'wt-diagram wt-' + layout}
+      style={{ '--diagram-width': `${Math.ceil(cols * g.cell * 13 / 11.5)}px` } as React.CSSProperties}
       viewBox={`0 0 ${cols * g.cell} ${rows * CELL_H}`}
       role="img"
       aria-label={step.title}
@@ -183,7 +184,7 @@ export default function Walkthrough({
       className="walkthrough explain"
       aria-label={title}
       onKeyDown={(e) => {
-        if (e.target instanceof HTMLInputElement) return;
+        if (e.target instanceof HTMLInputElement || (e.target as HTMLElement).closest('.wt-stage')) return;
         if (e.key === 'ArrowRight') go(index + 1);
         if (e.key === 'ArrowLeft') go(index - 1);
       }}
@@ -192,7 +193,7 @@ export default function Walkthrough({
         <p className="eyebrow">Walkthrough</p>
         <h3 className="wt-title">{title}</h3>
       </header>
-      <div className="wt-stage">
+      <div className="wt-stage" tabIndex={0} role="region" aria-label="Step diagram, scroll horizontally if needed">
         <Diagram layout="wide" nodes={nodes} edges={edges} step={step} seen={seen} uid={uid} />
         <Diagram layout="tall" nodes={nodes} edges={edges} step={step} seen={seen} uid={uid} />
       </div>
