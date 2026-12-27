@@ -13,9 +13,52 @@ quiz: [{"question":"What scales cache memory linearly in the simplified formula?
 lab: {"task":"Calculate and record cache footprint across context sizes and batches.","acceptance":["Correctly compare estimates and actual memory usage if available.","Measure TTFT separately from decode rate."],"solution":"Calculate 2 × layers × length × KV heads × head size × bytes, then multiply by active sequences. Benchmark short and long prompts at a fixed output length and compare queue, prefill and per-token times."}
 references: [{"title":"Cache strategies","url":"https://huggingface.co/docs/transformers/main/en/kv_cache","author":"Hugging Face","type":"Primary source","version":"main (rolling)","verifiedAt":"2026-12-19","status":"verified"},{"title":"PagedAttention","url":"https://arxiv.org/abs/2309.06180v1","author":"Kwon et al.","type":"Primary source","version":"v1","verifiedAt":"2026-12-19","status":"verified","publishedAt":"12 Sep 2023"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P02","P11","P20"]
+start: {"hook":"If a request fits, why can a second one exhaust memory?","scene":"Imagine 100 spaces for text pieces. Instructions take 20, previous messages take 50 and you reserve 25 for a reply. Five spaces remain. That limit is the context window.","steps":["While writing the reply, each model layer can keep two lists of numbers for every earlier position. A key helps decide what to attend to and a value supplies information. Saving these lists avoids recomputing them. This saved working memory is the key and value cache.","With one layer, one pair of lists per position, four numbers per list and two bytes per number, each position uses 2 × 4 × 2 = 16 bytes. Ten positions cost 160 bytes. A second independent request can need another 160 even though both fit their own windows."],"question":"If both sequences grow from ten positions to twenty, how much memory do their saved lists need?","hint":"Count positions across both requests.","answer":"Forty positions times 16 bytes gives 640 bytes. This estimate leaves out the model itself, temporary calculations and unused allocated space.","trace":"Follow the multiplication from one key and one value through 32 layers, 4,096 positions, eight saved head pairs, 128 entries and two bytes each. The result is 536,870,912 bytes. Dividing by 1,024 twice gives 512 MiB. The default batch counts one sequence.","transfer":"Double sequence length, then double concurrent sequences. Predict memory, compare first-token delay with generation rate and identify excluded overhead."}
 status: "draft"
 ---
+
+## A finite working set
+
+The context window limits the tokens that a model can accept or process together. It includes instruction serialization, user messages, tool schemas, retrieved data and prior results. Providers can count generated and internal reasoning tokens differently. Check the provider's contract for input and output limits before constructing a request.
+
+Suppose a model has a 32,768-token context and needs a generation reserve of 4,096 tokens. If instructions and tools use 3,000 and the user message uses 500, the remaining capacity is 25,172 tokens before additional serialization overhead. Allocate it to relevant evidence and recent history.
+
+<Stack
+  title="Splitting a 32,768-token context"
+  layers={[
+    { label: "Instructions and tools", value: "3,000", note: "Fixed cost of every request." },
+    { label: "User message", value: "500", note: "The current request." },
+    { label: "Evidence and history", value: "25,172", note: "What remains, before extra serialization overhead." },
+    { label: "Generation reserve", value: "4,096", note: "Set aside first, so the answer has room." }
+  ]}
+/>
+
+## Why a cache is necessary
+
+During decode, the query for a new token can attend to prior tokens' keys and values. Those keys and values depend on earlier activations and are unchanged when future positions are appended to a causal model. A <Term term="KV cache">key/value (KV) cache</Term> stores them instead of recomputing all earlier positions during each decode step.
+
+For a conventional dense KV cache, the approximate footprint in bytes per sequence is
+
+$$
+2 L S H_{kv} D_h b
+$$
+
+Here L is the layer count, S is cached sequence length, H is the number of KV heads, D is the head dimension and b is bytes per element. The factor 2 covers keys and values.
+
+With 32 layers, 4,096 tokens, 8 KV heads, 128 dimensions and 2 bytes, the result is 536,870,912 bytes or 512 MiB. Eight such concurrent sequences need about 4 GiB of cache. Model weights and runtime overhead require extra memory.
+
+<CodeGuide />
+
+```python
+def cache_bytes(layers, length, kv_heads, head_dim, element_bytes, batch=1):
+    return 2 * layers * length * kv_heads * head_dim * element_bytes * batch
+
+assert cache_bytes(32, 4096, 8, 128, 2) == 512 * 1024**2
+```
+
+Some architectures store a reduced representation, share heads, use a sliding window or compress the cache. Padding, fragmentation and block allocation change realized memory.
 
 <KeyIdeas>
 
@@ -57,45 +100,6 @@ status: "draft"
     { title: "Allocate in pages", text: "A paged allocator reduces unused space and can share eligible prefixes. A final partial page still consumes capacity.", nodes: ["paged"], edges: ["admit>paged"] }
   ]}
 />
-
-## A finite working set
-
-The context window limits the tokens that a model can accept or process together. It includes instruction serialization, user messages, tool schemas, retrieved data and prior results. Providers can count generated and internal reasoning tokens differently. Check the provider's contract for input and output limits before constructing a request.
-
-Suppose a model has a 32,768-token context and needs a generation reserve of 4,096 tokens. If instructions and tools use 3,000 and the user message uses 500, the remaining capacity is 25,172 tokens before additional serialization overhead. Allocate it to relevant evidence and recent history.
-
-<Stack
-  title="Splitting a 32,768-token context"
-  layers={[
-    { label: "Instructions and tools", value: "3,000", note: "Fixed cost of every request." },
-    { label: "User message", value: "500", note: "The current request." },
-    { label: "Evidence and history", value: "25,172", note: "What remains, before extra serialization overhead." },
-    { label: "Generation reserve", value: "4,096", note: "Set aside first, so the answer has room." }
-  ]}
-/>
-
-## Why a cache is necessary
-
-During decode, the query for a new token can attend to prior tokens' keys and values. Those keys and values depend on earlier activations and are unchanged when future positions are appended to a causal model. A <Term term="KV cache">key/value (KV) cache</Term> stores them instead of recomputing all earlier positions during each decode step.
-
-For a conventional dense KV cache, the approximate footprint in bytes per sequence is
-
-$$
-2 L S H_{kv} D_h b
-$$
-
-Here L is the layer count, S is cached sequence length, H is the number of KV heads, D is the head dimension and b is bytes per element. The factor 2 covers keys and values.
-
-With 32 layers, 4,096 tokens, 8 KV heads, 128 dimensions and 2 bytes, the result is 536,870,912 bytes or 512 MiB. Eight such concurrent sequences need about 4 GiB of cache. Model weights and runtime overhead require extra memory.
-
-```python
-def cache_bytes(layers, length, kv_heads, head_dim, element_bytes, batch=1):
-    return 2 * layers * length * kv_heads * head_dim * element_bytes * batch
-
-assert cache_bytes(32, 4096, 8, 128, 2) == 512 * 1024**2
-```
-
-Some architectures store a reduced representation, share heads, use a sliding window or compress the cache. Padding, fragmentation and block allocation change realized memory.
 
 ## Caching at different layers
 

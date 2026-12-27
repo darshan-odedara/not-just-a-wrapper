@@ -13,9 +13,23 @@ quiz: [{"question":"Is a streamed text fragment valid JSON automatically?","opti
 lab: {"task":"Implement an adapter consuming mock SSE events with fragmented JSON.","acceptance":["Test split boundaries, incomplete streams, error events and cancellation.","Validate final output before use."],"solution":"Use an incremental UTF-8 decoder, buffer until complete SSE records, decode provider event payloads and maintain an explicit running/completed/failed/cancelled state. Never commit output from an incomplete stream."}
 references: [{"title":"Streaming API responses","url":"https://developers.openai.com/api/docs/guides/streaming-responses","author":"OpenAI","type":"Primary source","version":"Responses API, rolling","verifiedAt":"2026-12-19","status":"verified"},{"title":"Using server-sent events","url":"https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events","author":"MDN contributors","type":"Primary source","version":"Living documentation","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P13","P14","P15","P17"]
+start: {"hook":"When is “Hel” a successful reply?","scene":"Someone passes you two slips, “Hel” and “lo”. Together they spell “Hello”. Without an end signal, you cannot tell whether another slip is coming.","steps":["An application programming interface (API) is the agreement between your app and the service. It says who sent each message and how to recognize an update or a finished reply. Streaming lets the service send updates while it works.","One network delivery might split a Gujarati letter or contain two updates. First turn complete bytes into characters, then find complete messages, then append text changes called deltas. Keep leftovers for the next delivery. While waiting, let other requests run. Only a successful final event confirms completion under this agreement."],"question":"The reader closes the tab after “Hello” but before the end signal. Which state should the app save?","hint":"Consider the difference between what was visible and what was certified.","answer":"Mark the partial response as interrupted and ask the provider to stop. Keep it out of completed history. A closed connection alone gives no proof the provider stopped working.","trace":"Start with an empty output list. The two delta events add Hel and lo. The completed event joins the two without a separator. Remove that event and the final error tells you exactly which signal is missing.","transfer":"Implement the adapter and replay the same response with different boundaries. A broken or cancelled stream must never become a validated final reply."}
 status: "draft"
 ---
+
+## Model request boundaries
+
+An API adapter converts application messages into a provider's request shape. Each message has a role or type and content. A model identifier selects configuration and capabilities. A response may contain text, tool proposals, structured results, usage and stop information. Preserve provider request IDs for support and tracing.
+
+A request can end through normal stop, maximum output budget, refusal, invalid schema, network failure or cancellation. Map these states explicitly rather than interpreting every response as successful.
+
+## Streaming transport
+
+<Term term="SSE">Server-sent events</Term> transport UTF-8 lines over HTTP using the text/event-stream format. Fields such as event, data and id describe an event. A blank line dispatches the accumulated event. Multiple data lines are joined by newlines. Byte chunks delivered by a TCP connection or browser fetch reader have arbitrary boundaries; they do not necessarily align with text characters, SSE records or JSON.
+
+The application may receive text <Term term="Delta">deltas</Term>, function-argument deltas, terminal status and error events. Do not parse growing function arguments as completed JSON until the provider signals completion.
 
 <KeyIdeas>
 
@@ -60,18 +74,6 @@ status: "draft"
   ]}
 />
 
-## Model request boundaries
-
-An API adapter converts application messages into a provider's request shape. Each message has a role or type and content. A model identifier selects configuration and capabilities. A response may contain text, tool proposals, structured results, usage and stop information. Preserve provider request IDs for support and tracing.
-
-A request can end through normal stop, maximum output budget, refusal, invalid schema, network failure or cancellation. Map these states explicitly rather than interpreting every response as successful.
-
-## Streaming transport
-
-<Term term="SSE">Server-sent events</Term> transport UTF-8 lines over HTTP using the text/event-stream format. Fields such as event, data and id describe an event. A blank line dispatches the accumulated event. Multiple data lines are joined by newlines. Byte chunks delivered by a TCP connection or browser fetch reader have arbitrary boundaries; they do not necessarily align with text characters, SSE records or JSON.
-
-The application may receive text <Term term="Delta">deltas</Term>, function-argument deltas, terminal status and error events. Do not parse growing function arguments as completed JSON until the provider signals completion.
-
 ## Worked example
 
 A synthetic event sequence sends text fragments "Hel" and "lo", then a terminal success event. The browser may display "Hel" immediately and update to "Hello". If the connection drops after the first delta, the final state is interrupted. Persisting "Hel" as a completed answer would corrupt the conversation history.
@@ -90,6 +92,8 @@ A synthetic event sequence sends text fragments "Hel" and "lo", then a terminal 
     { from: 1, to: 0, label: "Validated final answer", tone: "ok" }
   ]}
 />
+
+<CodeGuide />
 
 ```python
 def consume(events):

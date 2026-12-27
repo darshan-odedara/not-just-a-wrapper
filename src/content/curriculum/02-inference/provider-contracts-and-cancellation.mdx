@@ -13,9 +13,55 @@ quiz: [{"question":"What does a request ID usually identify?","options":["A spec
 lab: {"task":"Build a provider adapter with fixture contract tests.","acceptance":["Exercise timeout before first token, midstream interruption and cancellation.","Keep partial output separate from terminal outcomes."],"solution":"Model each attempt with request ID, stable operation key, deadline and event state. Cancel the task and invoke server-side cancellation where supported. Treat interrupted or ambiguous work as an explicit recoverable status."}
 references: [{"title":"Python asyncio tasks","url":"https://docs.python.org/3/library/asyncio-task.html","author":"Python","type":"Primary source","version":"3.15.3","verifiedAt":"2026-12-19","status":"verified"},{"title":"Streaming responses","url":"https://developers.openai.com/api/docs/guides/streaming-responses","author":"OpenAI","type":"Primary source","version":"Responses API, rolling","verifiedAt":"2026-12-19","status":"verified"},{"title":"Activities","url":"https://docs.temporal.io/activities","author":"Temporal","type":"Technical documentation","version":"Online edition","status":"verified","verifiedAt":"2026-12-19"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P14","P15","P17","P18"]
+start: {"hook":"Does pressing Stop undo a request?","scene":"A customer sees half a reply and presses Stop. The browser stops drawing text. The shop may still be waiting for the provider, and a ticket might already exist.","steps":["Give the conversation a lasting number. Give each network attempt a fresh request number. Separately name the intended action, such as opening one ticket for parcel 42. That operation keeps the same key across safe retries.","Pass a deadline along the chain. On cancellation ask the provider to stop, close the stream and release local resources. If an action might have reached the provider, find its receipt before sending it again. Record uncertainty explicitly."],"question":"The provider accepted the ticket, then the connection broke. Should a reconnect invent a new action key?","hint":"Which number identifies the same intention across attempts?","answer":"Keep the operation key, use a new request number and reconcile the receipt. A fresh action key might authorize a second ticket. A timeout measures waiting and cannot tell you whether the first ticket exists.","trace":"The simulated service waits two seconds. The caller allows 0.05 seconds, or 50 milliseconds. Python’s timeout interrupts the wait, and the handler returns “timed out”. This local exercise cannot establish what a remote service would have done.","transfer":"Inject failures before sending, after a fragment and after acceptance. Test resource cleanup and prevent blind retries of ambiguous effects."}
 status: "draft"
 ---
+
+## Identity and lifetime
+
+A request ID correlates a particular transport attempt. A conversation or response ID identifies provider-managed state when supported. An <Term>idempotency key</Term> identifies a logical operation so repeated delivery can be deduplicated by a service that implements the corresponding contract. These identifiers serve different purposes, and their lifetime depends on the provider.
+
+<Compare
+  title="Three identifiers in the ticket example"
+  columns={[
+    { title: "Request ID", points: ["Correlates one transport attempt", "R1 and R2 each have their own", "Used for tracing"], verdict: "Names an attempt" },
+    { title: "Conversation ID", points: ["Identifies provider-managed state", "Only when the provider supports it", "R1 and R2 both belong to C4"], verdict: "Names the state" },
+    { title: "Idempotency key", points: ["Identifies the logical operation", "O9 stays the same across attempts", "Deduplicated only by a service that implements it"], verdict: "Names the intent" }
+  ]}
+/>
+
+A deadline is a wall-clock budget for the whole attempt. A per-operation timeout limits one await, often the next event. A <Term>cancellation</Term> can originate from the user, system budget, or parent task. Propagate that intent down to child requests and tools.
+
+## State machine
+
+An adapter can transition from pending to streaming, then to completed, failed, interrupted or cancelled. Completed requires a recognized successful terminal event. A network interruption after a model tool proposal is especially significant if the tool has already run. Track its outcome independently.
+
+<CodeGuide />
+
+```python
+import asyncio
+
+async def fake_provider():
+    await asyncio.sleep(2)
+    return "answer"
+
+async def run():
+    try:
+        async with asyncio.timeout(0.05):
+            return await fake_provider()
+    except TimeoutError:
+        return "timed out"
+
+assert asyncio.run(run()) == "timed out"
+```
+
+The timeout cancels the local await. This fixture does not contact a real provider. Remote work may continue if the service has no cancellation endpoint or if cancellation races with completion.
+
+<Callout kind="pitfall" title="Cancelling is not undoing">
+A local timeout stops your await, and a cancellation request asks the remote side to stop. Neither proves that the remote service reversed an effect, so track the outcome separately.
+</Callout>
 
 <KeyIdeas>
 
@@ -58,48 +104,6 @@ status: "draft"
     { title: "A late success from R1", text: "R1 may still succeed after R2 has started. Accept a single terminal result under a conditional update.", nodes: ["r1", "r2"] }
   ]}
 />
-
-## Identity and lifetime
-
-A request ID correlates a particular transport attempt. A conversation or response ID identifies provider-managed state when supported. An <Term>idempotency key</Term> identifies a logical operation so repeated delivery can be deduplicated by a service that implements the corresponding contract. These identifiers serve different purposes, and their lifetime depends on the provider.
-
-<Compare
-  title="Three identifiers in the ticket example"
-  columns={[
-    { title: "Request ID", points: ["Correlates one transport attempt", "R1 and R2 each have their own", "Used for tracing"], verdict: "Names an attempt" },
-    { title: "Conversation ID", points: ["Identifies provider-managed state", "Only when the provider supports it", "R1 and R2 both belong to C4"], verdict: "Names the state" },
-    { title: "Idempotency key", points: ["Identifies the logical operation", "O9 stays the same across attempts", "Deduplicated only by a service that implements it"], verdict: "Names the intent" }
-  ]}
-/>
-
-A deadline is a wall-clock budget for the whole attempt. A per-operation timeout limits one await, often the next event. A <Term>cancellation</Term> can originate from the user, system budget, or parent task. Propagate that intent down to child requests and tools.
-
-## State machine
-
-An adapter can transition from pending to streaming, then to completed, failed, interrupted or cancelled. Completed requires a recognized successful terminal event. A network interruption after a model tool proposal is especially significant if the tool has already run. Track its outcome independently.
-
-```python
-import asyncio
-
-async def fake_provider():
-    await asyncio.sleep(2)
-    return "answer"
-
-async def run():
-    try:
-        async with asyncio.timeout(0.05):
-            return await fake_provider()
-    except TimeoutError:
-        return "timed out"
-
-assert asyncio.run(run()) == "timed out"
-```
-
-The timeout cancels the local await. This fixture does not contact a real provider. Remote work may continue if the service has no cancellation endpoint or if cancellation races with completion.
-
-<Callout kind="pitfall" title="Cancelling is not undoing">
-A local timeout stops your await, and a cancellation request asks the remote side to stop. Neither proves that the remote service reversed an effect, so track the outcome separately.
-</Callout>
 
 ## Retry decisions
 

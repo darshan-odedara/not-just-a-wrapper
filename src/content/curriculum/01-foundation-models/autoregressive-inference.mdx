@@ -13,9 +13,33 @@ quiz: [{"question":"What occurs during prefill?","options":["Compute prompt repr
 lab: {"task":"Compare sampling settings on structured extraction fixtures with repeated trials.","acceptance":["Use a fixed fixture set and multiple seeds.","Report validity rate and exact extraction accuracy separately.","Compare at least two settings and record model/configuration."],"solution":"Use 10 labeled inputs, run each setting over several trials and validate each returned record with a schema and expected values. Record invalid JSON separately from wrong values, then report trial-level success and latency. Use paired inputs for fair comparison."}
 references: [{"title":"Generation","url":"https://huggingface.co/docs/transformers/main_classes/text_generation","author":"Hugging Face","type":"Documentation","version":"Online edition","verifiedAt":"2026-12-19","status":"verified"},{"title":"Efficient Memory Management with PagedAttention","url":"https://arxiv.org/abs/2309.06180v1","author":"Kwon et al.","type":"Paper","version":"v1","verifiedAt":"2026-12-19","status":"verified","publishedAt":"12 Sep 2023"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P06","P08"]
+start: {"hook":"Why can the same question get two answers?","scene":"Complete “The parcel is…” with ten cards. Six say “here”, three say “late” and one says “lost”. Always taking the largest pile gives “here”. Drawing blindly sometimes gives a different answer.","steps":["After drawing “late”, add it to the sentence. Make a fresh set of cards for what follows “The parcel is late”. This time a card might mean “end here”. Predicting from the growing text is called autoregressive generation.","Processing the initial question is called prefill. Producing new pieces is decoding. Temperature changes how concentrated the chances are. A separate rule called top-p can keep only the most likely pieces until their combined chance reaches a chosen target. At 80% keep the first two piles, then divide each by nine instead of ten."],"question":"With the original piles, what changes when the target falls to 60%?","hint":"Stop as soon as the running share reaches the target.","answer":"The first pile alone reaches 60%, so only “here” survives. It now gets all the chance for this step. A later step gets a fresh distribution.","trace":"For scores 3, 2, 1 and 0 the first two probabilities total about 0.881. The loop adds indices 0 and 1 and stops at the first crossing of 0.8. Dividing by that total leaves roughly 0.731 and 0.269. Check that they add to one.","transfer":"Change one control at a time. Across repeated runs compare token frequencies and extraction validity, then explain why one good reply proves little."}
 status: "draft"
 ---
+
+## Generating a sequence
+
+Autoregressive language generation estimates a conditional distribution for the next token, chooses one token, appends it, and repeats. The likelihood of a particular sequence is the product of the probability assigned to each next token conditioned on the previous tokens. The context grows during generation until a stop condition is reached.
+
+## Prefill and decode
+
+1. Serialize instructions and messages and tokenize them.
+2. Prefill the model on the prompt. This computes activations and key/value caches for prompt positions. The output at the last position supplies first-token <Term term="Logit">logits</Term>.
+3. Convert logits to probabilities, apply any configured constraints or sampling rules, and choose a token.
+4. Append the chosen token and decode its next position using cached keys and values.
+5. Stop after <Term>EOS</Term>, configured stopping criteria, cancellation or output budget.
+
+Prefill processes many positions concurrently, whereas decoding must wait for preceding sampled tokens. Time to first token (TTFT) includes request handling, queue delay and prefill. Inter-token latency describes the gaps during generation.
+
+<Compare
+  title="Two phases with different costs"
+  columns={[
+    { title: "Prefill", points: ["Processes every prompt position at once", "Computes key/value caches for the prompt", "Produces the first-token logits"], verdict: "Counts toward time to first token" },
+    { title: "Decode", points: ["Adds one position per step", "Waits for the preceding sampled token", "Reuses cached keys and values"], verdict: "Sets the inter-token latency" }
+  ]}
+/>
 
 <KeyIdeas>
 
@@ -59,28 +83,6 @@ status: "draft"
   ]}
 />
 
-## Generating a sequence
-
-Autoregressive language generation estimates a conditional distribution for the next token, chooses one token, appends it, and repeats. The likelihood of a particular sequence is the product of the probability assigned to each next token conditioned on the previous tokens. The context grows during generation until a stop condition is reached.
-
-## Prefill and decode
-
-1. Serialize instructions and messages and tokenize them.
-2. Prefill the model on the prompt. This computes activations and key/value caches for prompt positions. The output at the last position supplies first-token <Term term="Logit">logits</Term>.
-3. Convert logits to probabilities, apply any configured constraints or sampling rules, and choose a token.
-4. Append the chosen token and decode its next position using cached keys and values.
-5. Stop after <Term>EOS</Term>, configured stopping criteria, cancellation or output budget.
-
-Prefill processes many positions concurrently, whereas decoding must wait for preceding sampled tokens. Time to first token (TTFT) includes request handling, queue delay and prefill. Inter-token latency describes the gaps during generation.
-
-<Compare
-  title="Two phases with different costs"
-  columns={[
-    { title: "Prefill", points: ["Processes every prompt position at once", "Computes key/value caches for the prompt", "Produces the first-token logits"], verdict: "Counts toward time to first token" },
-    { title: "Decode", points: ["Adds one position per step", "Waits for the preceding sampled token", "Reuses cached keys and values"], verdict: "Sets the inter-token latency" }
-  ]}
-/>
-
 ## Probability and sampling
 
 For logits z and <Term>temperature</Term> T greater than zero, the next-token probability is
@@ -104,6 +106,8 @@ Top-p retains the smallest descending set whose mass reaches p and then normaliz
   ]}
   highlight={2}
 />
+
+<CodeGuide />
 
 ```python
 import math

@@ -13,9 +13,28 @@ quiz: [{"question":"Does schema-valid output prove a price is accurate?","option
 lab: {"task":"Build typed calculator and read-only lookup tools.","acceptance":["Reject unknown tools, invalid types and unauthorized resource access.","Test results and error contracts."],"solution":"Define a registry mapping names to validators and handlers, use strict Pydantic models, authorize per resource, dispatch with timeouts, and wrap responses with call IDs. Include a malformed and unauthorized case."}
 references: [{"title":"Structured model outputs","url":"https://developers.openai.com/api/docs/guides/structured-outputs","author":"OpenAI","type":"Primary source","version":"Responses API, rolling","verifiedAt":"2026-12-19","status":"verified"},{"title":"Function calling","url":"https://developers.openai.com/api/docs/guides/function-calling","author":"OpenAI","type":"Primary source","version":"Responses API, rolling","verifiedAt":"2026-12-19","status":"verified"},{"title":"Transactions","url":"https://www.postgresql.org/docs/19/tutorial-transactions.html","author":"PostgreSQL","type":"Technical documentation","version":"19","status":"verified","verifiedAt":"2026-12-19"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P04","P05","P14","P19"]
+start: {"hook":"Does a neatly filled form prove a request is allowed?","scene":"A customer enters parcel number 42. It passes the “whole number” check. It could still belong to someone else. A model can make the same mistake when filling out an action form.","steps":["A tool is a function the application makes available. A model proposes its name and inputs. A schema describes the fields and types. Check the tool is known, validate its inputs, then check business rules and the signed-in person’s permissions.","For an addition tool, 3 and 5 produce 8. For a parcel lookup, filter by customer as well as number. Run only the approved function and attach the result to the original request number so two simultaneous answers cannot trade places."],"question":"The form asks a read-only tool to redirect parcel 42. The owner is signed in. Is it safe to proceed?","hint":"Which action was actually made available?","answer":"Decline the change. Permission to read and an available lookup function provide no route to redirect the parcel. Adding writes needs its own policy and checks.","trace":"The accepted name selects add. Both required fields are integers, so their sum is eight. The second call has an unknown name. The exception is the expected result. If execution reaches the final assertion, the guard failed.","transfer":"Use the existing Pydantic task. Reject an unknown tool, malformed inputs and a well-formed forbidden request before any action occurs."}
 status: "draft"
 ---
+
+## Two kinds of output
+
+A structured response is model-generated data constrained to a declared shape. An example is a record containing an invoice number and a nonnegative amount. A <Term>tool call</Term> is a proposal to invoke external functionality with a name and arguments. The host may call a registered function and put its result into a subsequent request.
+
+<Term>JSON Schema</Term> defines property types, required fields, arrays and supported constraints. Constrained generation can enforce supported schema constructs in completed non-refusal outputs. Providers differ in which keywords and modes they support. Handle refusal and truncation alongside successful outputs.
+
+## The tool invocation lifecycle
+
+1. The host exposes a minimal set of allowed tool descriptions and schemas.
+2. The model emits a proposal with a call ID, name and arguments.
+3. The host parses and validates the arguments.
+4. The host authorizes the exact caller, action and resource. For sensitive writes it may need approval.
+5. The executor invokes the tool with bounds and stores a typed result.
+6. The application returns a result associated with the corresponding call ID to the model.
+
+A schema might accept any string as a customer identifier, while an access control check permits only customers belonging to the active tenant.
 
 <KeyIdeas>
 
@@ -61,24 +80,9 @@ status: "draft"
   ]}
 />
 
-## Two kinds of output
-
-A structured response is model-generated data constrained to a declared shape. An example is a record containing an invoice number and a nonnegative amount. A <Term>tool call</Term> is a proposal to invoke external functionality with a name and arguments. The host may call a registered function and put its result into a subsequent request.
-
-<Term>JSON Schema</Term> defines property types, required fields, arrays and supported constraints. Constrained generation can enforce supported schema constructs in completed non-refusal outputs. Providers differ in which keywords and modes they support. Handle refusal and truncation alongside successful outputs.
-
-## The tool invocation lifecycle
-
-1. The host exposes a minimal set of allowed tool descriptions and schemas.
-2. The model emits a proposal with a call ID, name and arguments.
-3. The host parses and validates the arguments.
-4. The host authorizes the exact caller, action and resource. For sensitive writes it may need approval.
-5. The executor invokes the tool with bounds and stores a typed result.
-6. The application returns a result associated with the corresponding call ID to the model.
-
-A schema might accept any string as a customer identifier, while an access control check permits only customers belonging to the active tenant.
-
 ## Executable example
+
+<CodeGuide />
 
 ```python
 def dispatch(name, args):

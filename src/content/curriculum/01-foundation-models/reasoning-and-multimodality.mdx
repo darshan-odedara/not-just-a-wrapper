@@ -13,9 +13,40 @@ quiz: [{"question":"What should an application use as evidence of model behavior
 lab: {"task":"Compare two reasoning-effort configurations on ten text or multimodal tasks.","acceptance":["Use observable answers, outcomes, latency and usage.","Include ambiguous or low-quality input fixtures.","Report task-specific success and cost tradeoffs."],"solution":"Create labeled fixtures including a simple extraction, multi-step problem, and image-based reading. Run each configuration with the same task data and record success, elapsed time, token usage if available and refusal/abstention. Compare median and worst latency plus cost per successful task."}
 references: [{"title":"Reasoning models","url":"https://developers.openai.com/api/docs/guides/reasoning","author":"OpenAI","type":"Documentation","version":"Responses API, rolling","verifiedAt":"2026-12-19","status":"verified"},{"title":"Vision Transformer (ViT)","url":"https://huggingface.co/docs/transformers/main/en/model_doc/vit","author":"Hugging Face","type":"Documentation","version":"Online edition","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P02","P13","P22"]
+start: {"hook":"Can thinking longer recover a missing digit?","scene":"A photo of a receipt shows ₹4 followed by an unreadable digit. A voice message says “forty two”. Before asking a model to work harder, decide which pieces it actually received.","steps":["A modality is a form of information, such as text, sound or pictures. Shrinking the photo may erase the final digit. Turning speech into text may lose a correction. Keep a copy of what reached the model and compare with the original under the same privacy rules.","Run the same receipt twice, changing only how much computation the model may use. This allowance is a reasoning budget. More work might help add visible items. If the only total is cropped, require the model to say what it cannot see. Score the visible result against a known receipt."],"question":"A sharper image and a larger budget arrive together. Which change fixed the error?","hint":"Can you find two runs that differ in only one way?","answer":"We cannot tell. Repeat with the old image at the larger budget and the sharper image at the old budget. Compare exact totals and costs on the same receipts.","trace":"Each attempt costs 0.006 in the chosen currency. Ten cost 0.06. Divide by eight successes to get 0.0075 per success, including wasted attempts. The infinity marker rules out a configuration with no successes.","transfer":"Run two configurations on ten paired tasks. Break out cost, latency and correctness by input quality and explain which errors extra budget failed to repair."}
 status: "draft"
 ---
+
+## Inference as a computational budget
+
+A single complete-response call can solve easy problems but struggle on tasks requiring many dependent decisions. Some models expose controls that allocate more effort during inference, such as a reasoning-effort level or token budget. Other approaches sample multiple candidates or use an external verifier. These approaches spend <Term term="Test-time compute">compute at test time</Term> instead of changing weights.
+
+An API may report reasoning token usage or summaries, but its internal reasoning is not a stable application contract. A harness should capture the request, emitted tool proposals, tool results, stop status, usage and final validated outcome. The model may have produced internal computations that are unavailable and unnecessary for this analysis.
+
+## Comparing budgets
+
+Imagine 10 tasks at a given configuration. Low effort solves 6 in 1.2 seconds each at USD 0.002 per call. High effort solves 8 in 4.0 seconds at USD 0.006 per call. These synthetic costs imply USD 0.00333 versus USD 0.00750 per solved task. The second configuration improves success but spends 2.25 times as much per success. For high-value tasks, that improvement may warrant the cost. For simple classification, measure carefully before applying it.
+
+<Compare
+  title="Ten tasks at two effort levels"
+  columns={[
+    { title: "Low effort", points: ["Solves 6 of 10", "1.2 seconds per task", "USD 0.002 per call"], verdict: "USD 0.00333 per solved task" },
+    { title: "High effort", points: ["Solves 8 of 10", "4.0 seconds per task", "USD 0.006 per call"], verdict: "USD 0.00750 per solved task, 2.25 times as much" }
+  ]}
+/>
+
+<CodeGuide />
+
+```python
+def cost_per_success(call_cost, attempted, solved):
+    if solved == 0:
+        return float("inf")
+    return call_cost * attempted / solved
+
+assert round(cost_per_success(.006, 10, 8), 4) == .0075
+```
 
 <KeyIdeas>
 
@@ -57,33 +88,6 @@ status: "draft"
     { title: "If all three fail on addition", text: "Try a deterministic calculator on validated decimal values. Measure these combinations before raising inference effort.", nodes: ["calc"], edges: ["paired>calc"] }
   ]}
 />
-
-## Inference as a computational budget
-
-A single complete-response call can solve easy problems but struggle on tasks requiring many dependent decisions. Some models expose controls that allocate more effort during inference, such as a reasoning-effort level or token budget. Other approaches sample multiple candidates or use an external verifier. These approaches spend <Term term="Test-time compute">compute at test time</Term> instead of changing weights.
-
-An API may report reasoning token usage or summaries, but its internal reasoning is not a stable application contract. A harness should capture the request, emitted tool proposals, tool results, stop status, usage and final validated outcome. The model may have produced internal computations that are unavailable and unnecessary for this analysis.
-
-## Comparing budgets
-
-Imagine 10 tasks at a given configuration. Low effort solves 6 in 1.2 seconds each at USD 0.002 per call. High effort solves 8 in 4.0 seconds at USD 0.006 per call. These synthetic costs imply USD 0.00333 versus USD 0.00750 per solved task. The second configuration improves success but spends 2.25 times as much per success. For high-value tasks, that improvement may warrant the cost. For simple classification, measure carefully before applying it.
-
-<Compare
-  title="Ten tasks at two effort levels"
-  columns={[
-    { title: "Low effort", points: ["Solves 6 of 10", "1.2 seconds per task", "USD 0.002 per call"], verdict: "USD 0.00333 per solved task" },
-    { title: "High effort", points: ["Solves 8 of 10", "4.0 seconds per task", "USD 0.006 per call"], verdict: "USD 0.00750 per solved task, 2.25 times as much" }
-  ]}
-/>
-
-```python
-def cost_per_success(call_cost, attempted, solved):
-    if solved == 0:
-        return float("inf")
-    return call_cost * attempted / solved
-
-assert round(cost_per_success(.006, 10, 8), 4) == .0075
-```
 
 ## How images and other modalities enter the model
 

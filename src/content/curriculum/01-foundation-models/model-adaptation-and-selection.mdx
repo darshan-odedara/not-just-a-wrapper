@@ -13,9 +13,21 @@ quiz: [{"question":"What changes in LoRA training?","options":["Only low-rank fa
 lab: {"task":"Create a model-selection scorecard for an internal documentation assistant and justify whether fine-tuning is appropriate.","acceptance":["Compare a prompt/retrieval baseline and at least one candidate adaptation.","Measure answer correctness, citation support, latency and cost.","Record licenses and data access constraints."],"solution":"Start with permission-filtered retrieval and a structured output contract. Build a holdout of current facts and behavior examples. Consider adaptation only if measured failures are stable behavioral defects after context quality is improved. Select candidates meeting required quality, policy and latency thresholds."}
 references: [{"title":"LoRA: Low-Rank Adaptation of Large Language Models","url":"https://arxiv.org/abs/2106.09685v2","author":"Hu et al.","type":"Paper","version":"v2","verifiedAt":"2026-12-19","status":"verified","publishedAt":"17 Jun 2021"},{"title":"Quantization overview","url":"https://huggingface.co/docs/transformers/main/en/quantization/overview","author":"Hugging Face","type":"Documentation","version":"main (rolling)","verifiedAt":"2026-12-19","status":"verified"},{"title":"Model Cards","url":"https://huggingface.co/docs/hub/model-cards","author":"Hugging Face","type":"Documentation","version":"Online edition","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P12","P19","P22"]
+start: {"hook":"Would you retrain a model whenever a shop changes a price?","scene":"The handbook now says “Replacement label ₹30” in paragraph 4. The assistant still quotes ₹20. Its replies also keep arriving as paragraphs when your form needs three fields. These are two different faults.","steps":["Find paragraph 4 in the current handbook and pass it into the question. This is retrieval. Ask for “₹30, handbook §4” and verify the source. Changing the document can fix tomorrow’s price without changing learned numbers.","Now show several correct three-field replies. If the format still fails on fresh cases, compare changing a small set of learned numbers with changing the whole model. Measure the mistakes each option fixes, its cost and whether its licence permits your use."],"question":"A smaller model reliably fills the form but has no access to today’s price. Should it quote a number?","hint":"Separate a stable skill from changing evidence.","answer":"Keep the format skill and report the price as unavailable until a permitted current source arrives. Training on yesterday’s price would repeat the original problem.","trace":"A square table of width 4,096 has 16,777,216 entries. Two narrow tables of width eight together have 65,536. Divide to get a factor of 256 for the trainable entries of this layer. The original table still occupies memory.","transfer":"Produce a scorecard, select a deployable option, and identify what new evidence would make retraining worth its cost."}
 status: "draft"
 ---
+
+## Adapt behavior or supply information?
+
+An application that answers company policies must keep facts current. A model trained last month can be stale today. Retrieval supplies current documents during inference, while weight adaptation changes learned behavior. For changing knowledge, an indexed source of truth with authorization and provenance is often easier to update and audit.
+
+## Supervised fine-tuning
+
+Supervised fine-tuning (<Term>SFT</Term>) adapts model weights using desired input-output examples. For instance, a corpus of support conversations with consistently formatted valid outputs can teach response patterns. Training data must match the model's tokenizer and chat template. Reserve a holdout dataset to estimate generalization, and measure unintended regressions.
+
+Full fine-tuning updates a large number of parameters. It needs gradients and optimizer states, which make memory requirements larger than inference.
 
 <KeyIdeas>
 
@@ -62,16 +74,6 @@ status: "draft"
   ]}
 />
 
-## Adapt behavior or supply information?
-
-An application that answers company policies must keep facts current. A model trained last month can be stale today. Retrieval supplies current documents during inference, while weight adaptation changes learned behavior. For changing knowledge, an indexed source of truth with authorization and provenance is often easier to update and audit.
-
-## Supervised fine-tuning
-
-Supervised fine-tuning (<Term>SFT</Term>) adapts model weights using desired input-output examples. For instance, a corpus of support conversations with consistently formatted valid outputs can teach response patterns. Training data must match the model's tokenizer and chat template. Reserve a holdout dataset to estimate generalization, and measure unintended regressions.
-
-Full fine-tuning updates a large number of parameters. It needs gradients and optimizer states, which make memory requirements larger than inference.
-
 ## LoRA and parameter efficiency
 
 <Term term="LoRA">Low-rank adaptation</Term> represents a learned weight update as the product of two much smaller matrices. For a dense weight matrix W with input dimension d and output dimension k:
@@ -89,6 +91,8 @@ With d=k=4096 and rank r=8, a full weight update contains 16,777,216 parameters.
     { title: "LoRA, rank 8", points: ["Freezes W and learns B and A", "65,536 trainable entries, about 0.39%", "The update has rank at most eight"], verdict: "256 times fewer trainable entries here" }
   ]}
 />
+
+<CodeGuide />
 
 ```python
 d = k = 4096

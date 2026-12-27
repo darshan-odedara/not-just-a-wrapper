@@ -13,9 +13,31 @@ quiz: [{"question":"What should an adapter do with unsupported features?","optio
 lab: {"task":"Implement fake and two provider adapters over one contract.","acceptance":["Test unsupported features, usage and terminal states.","Add a fallback policy with explicit reasons."],"solution":"Define immutable request and response dataclasses, typed event unions, capability flags and error categories. Build fixture adapters and contract tests first. Only then wire provider calls behind the same interface."}
 references: [{"title":"OpenAI function calling","url":"https://developers.openai.com/api/docs/guides/function-calling","author":"OpenAI","type":"Primary source","version":"Responses API, rolling","verifiedAt":"2026-12-19","status":"verified"},{"title":"Messages API","url":"https://platform.claude.com/docs/en/api/messages","author":"Anthropic","type":"Primary source","version":"API reference, rolling","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P04","P14","P15"]
+start: {"hook":"If a receipt omits a charge, was the service free?","scene":"One supplier prints “0” next to delivery. Another leaves the line blank. Translating both to zero would make the second supplier look cheaper without evidence.","steps":["An adapter translates one supplier’s messages into a shared format. Keep known zero separate from missing information. Keep a failed request separate from a successful empty reply. Preserve the original reason when a supplier stops early.","Before choosing a destination, list the required abilities. A supplier that returns text may still lack the ability to request a tool or enforce a form. Switching providers is safe only when the replacement can honour the requirements."],"question":"A backup supports the form but cannot call tools. Can it handle a job that needs both?","hint":"Write the two requirements in separate columns.","answer":"No. Either choose a route with two checks or return an explicit unsupported result. Silently dropping the lookup could leave a polished answer with invented facts.","trace":"Read each candidate’s two flags in order. The fake provider passes the form test and fails the tool test. The second passes both. If you remove it, the loop ends with an error instead of returning the first name.","transfer":"Run the same contract on two adapters and a deterministic fake. Remove a required capability and show a justified refusal or safe alternative."}
 status: "draft"
 ---
+
+## Why isolate the provider
+
+Models differ in message roles, tool definitions, output event structures, model IDs, token limits and error semantics. A provider abstraction should centralize this difference so downstream code can operate against a typed internal contract. Avoid a lowest-common-denominator model that discards meaningful guarantees.
+
+Define internal types for system instruction, user message, assistant response, tool proposal, tool result, usage and terminal status. Include provider-specific metadata when it is essential for correctness or accounting. Use union types or equivalent tagged variants for text and tool outputs.
+
+## Negotiating capability
+
+The caller can specify requires_structured_output, requires_tools and input modalities. The gateway resolves a model route whose tested <Term term="Capability">capabilities</Term> satisfy the requirements. Capabilities may vary by model version or API mode.
+
+If a primary route fails because of a temporary capacity error, a policy might permit a secondary provider. If a route rejects a required schema, that is a contract mismatch rather than a generic transient failure. A fallback that drops an output constraint can introduce security and quality regressions.
+
+<Compare
+  title="Two failures that need different responses"
+  columns={[
+    { title: "Temporary capacity error", points: ["The route is briefly unable to serve", "A policy might permit a secondary provider", "The secondary must still meet every requirement"], verdict: "A transient failure" },
+    { title: "Required schema rejected", points: ["The route cannot honor the contract", "Dropping the constraint risks security and quality"], verdict: "A contract mismatch, not a transient error" }
+  ]}
+/>
 
 <KeyIdeas>
 
@@ -61,27 +83,9 @@ status: "draft"
   ]}
 />
 
-## Why isolate the provider
-
-Models differ in message roles, tool definitions, output event structures, model IDs, token limits and error semantics. A provider abstraction should centralize this difference so downstream code can operate against a typed internal contract. Avoid a lowest-common-denominator model that discards meaningful guarantees.
-
-Define internal types for system instruction, user message, assistant response, tool proposal, tool result, usage and terminal status. Include provider-specific metadata when it is essential for correctness or accounting. Use union types or equivalent tagged variants for text and tool outputs.
-
-## Negotiating capability
-
-The caller can specify requires_structured_output, requires_tools and input modalities. The gateway resolves a model route whose tested <Term term="Capability">capabilities</Term> satisfy the requirements. Capabilities may vary by model version or API mode.
-
-If a primary route fails because of a temporary capacity error, a policy might permit a secondary provider. If a route rejects a required schema, that is a contract mismatch rather than a generic transient failure. A fallback that drops an output constraint can introduce security and quality regressions.
-
-<Compare
-  title="Two failures that need different responses"
-  columns={[
-    { title: "Temporary capacity error", points: ["The route is briefly unable to serve", "A policy might permit a secondary provider", "The secondary must still meet every requirement"], verdict: "A transient failure" },
-    { title: "Required schema rejected", points: ["The route cannot honor the contract", "Dropping the constraint risks security and quality"], verdict: "A contract mismatch, not a transient error" }
-  ]}
-/>
-
 ## Worked example
+
+<CodeGuide />
 
 ```python
 from dataclasses import dataclass

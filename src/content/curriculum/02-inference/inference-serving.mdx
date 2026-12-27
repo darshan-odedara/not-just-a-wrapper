@@ -13,9 +13,32 @@ quiz: [{"question":"Why is continuous batching beneficial?","options":["It can f
 lab: {"task":"Benchmark local small model or documented mock workload.","acceptance":["Report workload, input/output lengths, concurrency and p50/p95 latency.","Label synthetic and measured values clearly."],"solution":"Run a fixed workload at multiple concurrency settings, record timestamps for request arrival, first token and finish. Calculate throughput and percentiles, track memory and saturation. Do not compare unlike prompt-length distributions."}
 references: [{"title":"PagedAttention","url":"https://arxiv.org/abs/2309.06180v1","author":"Kwon et al.","type":"Primary source","version":"v1","verifiedAt":"2026-12-19","status":"verified","publishedAt":"12 Sep 2023"},{"title":"vLLM user documentation","url":"https://docs.vllm.ai/en/latest/","author":"vLLM project","type":"Primary source","version":"latest (rolling)","verifiedAt":"2026-12-19","status":"verified"}]
 lastReviewed: "2026-12-19"
-contentVersion: 3
+contentVersion: 4
+primerRefs: ["P02","P17","P20","P22"]
+start: {"hook":"Why does a short job wait behind a long one?","scene":"A kitchen has two spaces. Orders A and B start together and take one and five minutes. C arrives after one minute. Should the cook wait for B before starting C?","steps":["Under fixed groups the next group waits until minute five. Refill the free space immediately and C starts at minute one. A model server can do something similar between generation steps. It is called continuous batching.","A graphics processor can work on several sequences together. More active sequences may raise total output per second while using more memory or making each step slower. Measure both the time until a new reader sees anything and the amount everyone receives."],"question":"Four replies advance every 20 milliseconds. Eight advance every 32 milliseconds. Which group produces more pieces per second? Which has longer pauses?","hint":"One second holds 1,000 milliseconds.","answer":"Four times 50 steps makes 200 pieces per second. Eight times 31.25 makes 250. Each existing reader now waits 32 rather than 20 milliseconds between steps in this simplified model.","trace":"The function assumes one new piece per active sequence per iteration. Multiply four by 1,000 and divide by 20 to get 200. Treat this as an ideal rate. It omits idle spaces and time spent reading prompts.","transfer":"Benchmark a labeled mock or local model. Identify a configuration with higher throughput but worse waiting time and justify the trade."}
 status: "draft"
 ---
+
+## From a model to a serving system
+
+A serving engine loads weights onto compute devices, accepts requests, allocates resources, executes prefill and decode, and returns events. The control surface includes request admission, health checks, routing, per-user quotas and cancellation. GPU memory capacity limits model weights plus active request state.
+
+<Stack
+  title="What has to fit in GPU memory"
+  layers={[
+    { label: "Model weights", value: "loaded once", note: "Quantization can reduce them when compatible kernels exist." },
+    { label: "KV cache", value: "grows per sequence", note: "Active request state. PagedAttention allocates it in fixed-size blocks." },
+    { label: "Activations and overhead", value: "runtime", note: "Activations and allocator overhead also need room." }
+  ]}
+/>
+
+For a fixed model and hardware, prefill can be compute-intensive while token-by-token generation is often limited by memory bandwidth or other bottlenecks. The exact profile varies by batch size, architecture and kernel.
+
+## Scheduling requests
+
+Static batching groups requests for processing together. If completion lengths differ, a short request's slot may be wasted until the long request finishes. In <Term>continuous batching</Term>, the scheduler reconsiders active sequences after decode iterations and admits new work when capacity allows.
+
+PagedAttention manages KV cache using fixed-size logical blocks that map to physical blocks. It reduces fragmentation and supports allocation as sequences grow. Sharing cache blocks can also reduce duplicate storage for common prefixes, subject to policy and implementation.
 
 <KeyIdeas>
 
@@ -59,30 +82,11 @@ status: "draft"
   ]}
 />
 
-## From a model to a serving system
-
-A serving engine loads weights onto compute devices, accepts requests, allocates resources, executes prefill and decode, and returns events. The control surface includes request admission, health checks, routing, per-user quotas and cancellation. GPU memory capacity limits model weights plus active request state.
-
-<Stack
-  title="What has to fit in GPU memory"
-  layers={[
-    { label: "Model weights", value: "loaded once", note: "Quantization can reduce them when compatible kernels exist." },
-    { label: "KV cache", value: "grows per sequence", note: "Active request state. PagedAttention allocates it in fixed-size blocks." },
-    { label: "Activations and overhead", value: "runtime", note: "Activations and allocator overhead also need room." }
-  ]}
-/>
-
-For a fixed model and hardware, prefill can be compute-intensive while token-by-token generation is often limited by memory bandwidth or other bottlenecks. The exact profile varies by batch size, architecture and kernel.
-
-## Scheduling requests
-
-Static batching groups requests for processing together. If completion lengths differ, a short request's slot may be wasted until the long request finishes. In <Term>continuous batching</Term>, the scheduler reconsiders active sequences after decode iterations and admits new work when capacity allows.
-
-PagedAttention manages KV cache using fixed-size logical blocks that map to physical blocks. It reduces fragmentation and supports allocation as sequences grow. Sharing cache blocks can also reduce duplicate storage for common prefixes, subject to policy and implementation.
-
 ## Worked workload
 
 Suppose a mock decoder can produce one token for each of four active sequences per 20 ms iteration. Its idealized aggregate <Term>throughput</Term> is 200 tokens per second. A single active sequence uses only 50 tokens per second. A new request waiting 100 ms in the queue adds that amount to time to first token. A real engine has different iteration durations as batch and sequence length change.
+
+<CodeGuide />
 
 ```python
 def ideal_tokens_per_second(active, iteration_ms):
