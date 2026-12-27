@@ -148,6 +148,40 @@ Never estimate model token consumption by splitting on spaces. Use the model's t
 
 A chat model also consumes message-formatting tokens such as role delimiters. The user's visible message count is smaller than the complete serialized input. Tool schemas and retrieved documents may introduce large additional token costs.
 
+### Try a real vocabulary
+
+Look at the second row before counting. The vowel sign combines with the letter on screen. Neither the number of visible characters nor the space count tells us how many pieces this vocabulary will use. Here are measured results for [tiktoken 0.9.0, cl100k_base](https://github.com/openai/tiktoken/blob/0.9.0/tiktoken_ext/openai_public.py). No spaces or accents were changed before encoding.
+
+| Exact input | Token IDs | Count |
+|---|---|---:|
+| `the theater` | 1820, 27803 | 2 |
+| `કિ` | 41814, 243, 41814, 123 | 4 |
+| `return 42` | 693, 220, 2983 | 3 |
+
+Now try `the કિ = 42`. Predict whether the four IDs for the Gujarati text will still appear together. The first one changes from 41814 to 95591 because there is a leading space. Decode the entire sequence. A single piece may hold only part of a character’s bytes.
+
+To reproduce the table, follow [the private environment setup](/primer/running-python/?from=D1.02&at=code). In the last command use `-m pip install tiktoken==0.9.0` in place of the filename. Download the lesson file and use `tokenization.py --real` in that same position. The first real run fetches the public vocabulary. No model key is needed. Ordinary runs use the saved examples offline.
+
+```python
+import sys
+
+samples = [
+    ("the theater", [1820, 27803]),
+    ("કિ", [41814, 243, 41814, 123]),
+    ("return 42", [693, 220, 2983]),
+    ("the કિ = 42", [1820, 95591, 243, 41814, 123, 284, 220, 2983]),
+]
+for text, expected in samples:
+    print(ascii(text), len(expected), expected)
+if "--real" in sys.argv:
+    import tiktoken
+    encoder = tiktoken.get_encoding("cl100k_base")
+    for text, expected in samples:
+        actual = encoder.encode(text)
+        assert actual == expected
+        assert encoder.decode(actual) == text
+```
+
 ## Production relevance
 
 Use a model-compatible tokenizer for budget planning when available. Leave margin for formatting and provider-specific accounting. Compare predicted token usage against usage fields returned by the provider. Store the tokenizer version with cached token IDs, embeddings or preprocessed training data. When displaying token pieces, handle partial Unicode byte sequences carefully and preserve original source offsets for citations.

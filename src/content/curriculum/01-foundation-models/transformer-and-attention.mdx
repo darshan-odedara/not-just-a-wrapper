@@ -102,6 +102,43 @@ print(sum(w*v for w, v in zip(weights, [2, 4, 8])))
 
 Subtracting the maximum before exponentiation is numerically stable because shifting all logits by the same constant preserves softmax.
 
+### Can a later word change an earlier answer?
+
+Keep the same three queries and keys as the numerical example. The first row can see only position one, so its shares must be [1, 0, 0]. Row two can see two entries. Row three can see all three. If the last value rises by four, predict which row changes before reading further.
+
+Only the last row can change. Its increase is four times the final share, about 2.014. The scores use only the queries and keys. A value edit leaves those scores, and therefore the shares, untouched. If a row sums to two, check whether you divided each row by its own total. If position one changes, inspect the mask before looking at rounding.
+
+The following optional check uses [NumPy matrix multiplication](https://numpy.org/doc/2.2/reference/generated/numpy.matmul.html). The `@` sign multiplies two tables. The upper triangle contains positions still in the future. We give those positions a score of negative infinity before turning scores into weights.
+
+Use [the Python environment instructions](/primer/running-python/?from=D1.04&at=code) with `-m pip install numpy==2.2.6` and run the download as `transformer-and-attention.py --matrix`. The earlier arithmetic runs without this package.
+
+```python
+import sys
+
+if "--matrix" in sys.argv:
+    import numpy as np
+    q = np.array([[1., 0.], [0., 1.], [1., 1.]])
+    k = q.copy()
+    values = np.array([2., 4., 8.])
+    future = np.triu(np.ones((3, 3), dtype=bool), k=1)
+
+    def attend(v):
+        scores = q @ k.T / np.sqrt(k.shape[1])
+        scores[future] = -np.inf
+        weights = np.exp(scores - scores.max(axis=1, keepdims=True))
+        weights /= weights.sum(axis=1, keepdims=True)
+        return weights, weights @ v
+
+    weights, before = attend(values)
+    changed, after = attend(values + [0., 0., 4.])
+    assert np.allclose(weights.sum(axis=1), 1., atol=1e-6, rtol=0)
+    assert np.all(weights[future] == 0)
+    assert np.array_equal(weights, changed)
+    assert np.array_equal(before[:2], after[:2])
+    assert np.isclose(after[2] - before[2], 4 * weights[2, 2])
+    print(weights, before, after)
+```
+
 ## Inside the block
 
 Each token ID selects an embedding. Positional information lets the model distinguish order. Position encodings may be additive or modify the query/key interaction, as in rotary approaches. Multiple attention heads use separate learned projections to mix information in different subspaces. The outputs are combined by an output projection.

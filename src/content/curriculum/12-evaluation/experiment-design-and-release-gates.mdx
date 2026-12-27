@@ -124,6 +124,19 @@ When tasks share a customer or repository, resample whole independent groups. Pr
   ]}
 />
 
+### Check both sets of 100 pairs
+
+Keep the direction counts separate from the total task count. In the second set we choose 66 shared successes and six shared misses to keep both headline rates the same. Read each tuple in the order “both pass, both fail, gain, loss”.
+
+```python
+def paired(both, neither, gains, losses):
+    total = both + neither + gains + losses
+    return ((both + losses) / total, (both + gains) / total, gains + losses)
+
+assert paired(70, 10, 14, 6) == (0.76, 0.84, 20)
+assert paired(66, 6, 18, 10) == (0.76, 0.84, 28)
+```
+
 ## Summary
 
 Use paired differences and the right independent sampling unit when deciding whether a measured gain is reliable.
